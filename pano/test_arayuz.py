@@ -56,11 +56,14 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
             self.assertEqual("main", str(projeler.get_row_at(0)[1]))
             wt = app.query_one("#worktreeler")
             self.assertEqual(2, wt.row_count)
-            # yan worktree'yi seç: değişenler sekmesinde yeni dosya
-            wt.focus()
+            self.assertIn("ana klasör", str(app.query_one("#durum").render()))
+            # yan worktree'yi seç (Tab doğrudan worktree tablosuna gider): değişenler sekmesinde yeni dosya
+            await pilot.press("tab")
+            self.assertIs(wt, app.focused)
             await pilot.press("down")
             await self.bekle(app, pilot)
             self.assertTrue(c.ayni_yol(str(self.yan), app.secili_wt))
+            self.assertRegex(str(app.query_one("#durum").render()), r"g → lazygit: proje / .*yan ·")
             dosyalar = app.query_one("#dosyalar")
             self.assertEqual(1, dosyalar.row_count)
             self.assertEqual("yeni.txt", str(dosyalar.get_row_at(0)[1]))

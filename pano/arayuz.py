@@ -10,7 +10,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Static, TabbedContent, TabPane
+from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Static, TabbedContent, Tabs, TabPane
 
 import cekirdek as c
 
@@ -132,6 +132,7 @@ class PanoUygulamasi(App):
         self.query_one("#worktreeler", DataTable).add_columns("Klasör", "Dal", "Değişen", "Upstream", "Not")
         self.query_one("#dallar", DataTable).add_columns("Dal", "Son commit", "Ana dala göre", "Birleşmiş", "Upstream", "Konu")
         self.query_one("#dosyalar", DataTable).add_columns("Kod", "Dosya")
+        self.query_one(TabbedContent).query_one(Tabs).can_focus = False  # Tab: projeler <-> sekmedeki tablo
         self.action_yenile()
 
     def durum_yaz(self, metin: str) -> None:
@@ -166,10 +167,9 @@ class PanoUygulamasi(App):
             return
         self.ozetler[oz.proje.ad] = oz
         self.projeleri_ciz()
-        if len(self.ozetler) == len(self.projeler):
-            self.durum_yaz(f"{len(self.projeler)} proje · Enter/g: lazygit · a: ekle · x: çıkar · r: yenile · 1-4: sekmeler")
         if oz.proje.ad == self.secili:
             self.ayrinti_ciz()
+        self.hedefi_yaz()
 
     # --- proje tablosu -------------------------------------------------------
 
@@ -244,6 +244,7 @@ class PanoUygulamasi(App):
             self.secili_wt = next((y for y in yollar if c.ayni_yol(y, kok)), yollar[0] if yollar else None)
         if self.secili_wt in yollar:
             wt_tablo.move_cursor(row=yollar.index(self.secili_wt))
+        self.hedefi_yaz()
         self.dosyalari_ciz()
         self.devri_ciz(oz)
         if self.dallari_yuklenen != oz.proje.ad:
@@ -256,11 +257,22 @@ class PanoUygulamasi(App):
         yol = olay.row_key.value if olay.row_key else None
         if yol and yol != self.secili_wt:
             self.secili_wt = yol
+            self.hedefi_yaz()
             self.dosyalari_ciz()
 
     @on(DataTable.RowSelected, "#worktreeler")
     def wt_enter(self, olay: DataTable.RowSelected) -> None:
         self.lazygit_ac(olay.row_key.value)
+
+    def hedefi_yaz(self) -> None:
+        if len(self.ozetler) < len(self.projeler):
+            return
+        oz = self.secili_ozet()
+        hedef = self.secili_wt or ""
+        if oz and oz.proje.yerel:
+            hedef = "ana klasör" if c.ayni_yol(hedef, oz.proje.yerel) else hedef.removeprefix(oz.proje.yerel).lstrip("/\\")
+        self.durum_yaz(f"g → lazygit: {oz.proje.ad if oz else '-'} / {hedef or '-'} · Enter: satırdaki yer · "
+                       "a: ekle · x: çıkar · r: yenile · 1-4: sekmeler · Tab: tablolar")
 
     def secili_worktree(self) -> c.Worktree | None:
         oz = self.secili_ozet()
