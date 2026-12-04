@@ -2,7 +2,7 @@
 
 Günlük işler için adım adım anlatım. Bütün komutlar ve ayrıntılar için [README.md](README.md) dosyasına bak.
 
-Kısaca: **pano** hangi projede, hangi worktree'de ne olduğunu gösterir ama hiçbir şeyi değiştirmez. Commit, birleştirme, push gibi işler **lazygit**'te yapılır; pano onu doğru klasörde açar. **devir** asistanlar (Claude, Codex) arasında kimin ne yaptığını tutar.
+Kısaca: **pano** hangi projede, hangi worktree'de ne olduğunu ve ne yapılması gerektiğini gösterir. Kendiliğinden hiçbir şeyi değiştirmez. Commit, birleştirme, push gibi işler **lazygit**'te yapılır; pano onu doğru klasörde açar. **devir** asistanlar (Claude, Codex) arasında kimin ne yaptığını tutar.
 
 Bu rehberi her zaman açabilirsin: terminalde `pano rehber`, panoda `?` (ya da `F1`; `Esc` kapatır).
 
@@ -10,7 +10,7 @@ Komutlar PowerShell'de, Git Bash'te ve WSL'de aynıdır. Kurulumdan sonra ilk ke
 
 ---
 
-## 1. İlk kez: projeyi panoya ekle
+## 1. İlk kez: projeleri panoya ekle
 
 ```powershell
 pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
@@ -18,8 +18,9 @@ pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
 
 - İstediğin klasörü ver; worktree verirsen ana depo eklenir.
 - Proje içindeysen yol vermene gerek yok: `cd` ile gir, `pano ekle` yaz.
+- Bir klasördeki bütün depoları bulmak için: `pano tara C:\Users\Timucin\Documents` (yalnızca listeler; `--ekle` ile yenilerin hepsini ekler). Panoda `T` aynı işi, seçtiklerini ekleyerek yapar.
 - Liste Windows'ta ve WSL'de ortaktır. Birinde eklediğin proje diğerinde de görünür.
-- `pano liste` kayıtlı projeleri gösterir. `pano cikar project` projeyi listeden çıkarır, dosyalara dokunmaz.
+- `pano liste` kayıtlı projeleri gösterir. `pano cikar project` projeyi listeden çıkarır, dosyalara dokunmaz. Panoda: `a` ekle, `x` çıkar.
 
 ## 2. Güne başlarken: panoyu aç
 
@@ -27,35 +28,70 @@ pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
 pano
 ```
 
-Üst tabloda her proje bir satırdır:
+Windows Terminal'in açılır menüsünde (sekme yanındaki ⌄) **pano** ve **pano (WSL)** profilleri de var.
+
+### Renkler ve "Ne yapmalı?"
+
+Her proje ve worktree satırının başında renkli bir nokta, yanında **Ne yapmalı?** sütunu var. En önemli iş başta yazılır; geri kalanların sayısı `+2` gibi görünür.
+
+| Renk | Anlamı | Örnek |
+|---|---|---|
+| kırmızı | sorun: önce bunu çöz | `2 dosyada çakışma: çöz`, `devir: iki asistan aynı alanda`, klasör yok |
+| sarı | iş bekliyor | `15 dosya commit bekliyor`, `2 commit gönderilmedi (push)`, `1 commit çekilmedi (pull)` |
+| camgöbeği | bilgi, fırsat | `ana dala girmiş: silinebilir`, `ana dala göre 3 commit önde: birleştirilebilir`, `codex için 3 okunmamış mesaj` |
+| yeşil | temiz | yapılacak bir şey yok |
+
+Proje satırında işin hangi worktree'de olduğu da yazar: `claude · upbeat-x: 4 dosya commit bekliyor`, iş Claude'un worktree'sinde demektir.
+
+### Proje tablosu
 
 | Sütun | Anlamı |
 |---|---|
 | Dal | ana klasörde açık olan dal |
-| Değişen | commit edilmemiş dosya sayısı (sarı: var, yeşil: temiz) |
-| Upstream | uzak dala göre ↑ gönderilmemiş, ↓ çekilmemiş commit (`-`: uzak dal yok) |
+| Değişen | ana klasörde commit edilmemiş dosya sayısı |
+| Uzak | uzak dala göre ↑ gönderilmemiş, ↓ çekilmemiş commit; `eşit`; `uzak yok` (dalın uzakta karşılığı yok) |
 | Worktree | çalışma klasörü sayısı (Claude'un açtıkları dahil) |
-| Devir | etkin/toplam asistan kartı; kırmızı `ÇAKIŞMA` iki asistanın aynı dosyalara dokunduğu demek |
-| Okunmamış | asistan başına bekleyen devir mesajı |
+| Devir | etkin/toplam asistan kartı, `✉3` okunmamış mesaj, kırmızı `ÇAKIŞMA` |
+| Son commit | ana klasördeki son commit ve ne zaman |
+
+### Sekmeler
 
 ↑/↓ ile proje seç. Alttaki sekmeler seçili projeyi gösterir:
 
-- **1 Worktree'ler**: her çalışma klasörünün dalı ve kaç değişikliği olduğu. Ana klasörde mi, Claude'un worktree'sinde mi iş bekliyor, buradan görürsün.
-- **2 Dallar**: her dal ana dala göre ↑ kaç commit önde, ↓ kaç commit geride ve **birleşmiş** mi. "Birleşmiş: evet" ise dal ana dala tamamen girmiştir, silinebilir.
+- **1 Worktree'ler**: her çalışma klasörü kısa adıyla (`ana klasör`, `claude · upbeat-x`), dalı, ne yapılması gerektiği, ana dala göre durumu (`girmiş`, `↑2 ↓0`) ve en son ne zaman değiştiği.
+- **2 Dallar**: her dal ana dala göre ↑ kaç commit önde, ↓ kaç commit geride ve birleşmiş mi. "evet: silinebilir" ise dal ana dala tamamen girmiştir. Bir dalda `Enter` lazygit'i dallar panelinde açar.
 - **3 Değişenler**: seçili worktree'deki dosyalar. Bir dosyaya gelince sağda farkı görünür.
-- **4 Devir**: asistan kartları (görev, dal, sıradaki adım, açık karar) ve okunmamış mesaj sayısı.
+- **4 Devir**: asistan kartları (görev, dal, sıradaki adım, açık karar), çakışma uyarıları ve son mesajların metni. Mesajı henüz okumamış asistan `✉ yeni: codex` diye işaretlenir. Pano mesajları okundu saymaz.
+- **5 Geçmiş**: bütün dalların commit grafiği. Renkli şeritler dalları, `●` commit'leri gösterir; dal ve etiket adları rozet olarak yazar (mavi zemin: şu an açık dal, açık mavi: diğer dallar, mor: uzak dal, sarı: etiket). Bir commit'e gelince sağda ayrıntısı ve değişen dosyaları görünür; `Enter` lazygit'i commit'ler panelinde açar.
 
-Gezinme: `Tab` proje tablosu ile alt sekmedeki tablo arasında geçer, `1`–`4` sekme değiştirir, `r` yeniler, `?` bu rehberi açar, `q` çıkar.
+### Gezinme ve bulma
 
-En alttaki satır `g`'ye basınca lazygit'in hangi projede ve hangi worktree'de açılacağını gösterir.
+- `Tab`: proje tablosu ile alttaki sekmenin tablosu arasında geçer. `1`–`5`: sekme değiştirir.
+- `/`: proje ara (ad ya da yol). `Enter` aramayı bırakıp tabloya döner, `Esc` aramayı temizler.
+- `b`: yalnızca iş bekleyen (sarı ya da kırmızı) projeleri göster / hepsini göster.
+- `s`: sırala: ada göre → iş bekleyen önce → son commit'e göre.
+- Pano 30 saniyede bir kendini yeniler (alt satırda "yenilendi 12:03:44"). Hemen yenilemek için `r`. Aralığı değiştirmek: `pano --yenile 10`, kapatmak: `pano --yenile 0`.
 
-## 3. Bir worktree'de çalışmak: lazygit'e geç
+En alttaki satır **hedefi** gösterir (`hedef: project / claude · upbeat-x`): `g`, `o`, `c`, `t`, `e`, `k`, `f` tuşları bu projede ve bu worktree'de çalışır.
+
+## 3. Bir worktree'de çalışmak
 
 1. Projeyi seç, `Tab` ile Worktree'ler tablosuna geç, ↑/↓ ile worktree'yi seç.
-2. `Enter` ya da `g` bas: lazygit o klasörde açılır.
-3. İşin bitince lazygit'ten `q` ile çık; pano kendiliğinden yenilenir.
+2. Ne yapacaksan:
+
+| Tuş | Ne açar |
+|---|---|
+| `Enter` / `g` | lazygit (commit, dal, birleştirme, stash, çakışma) |
+| `o` | dosya gezgini |
+| `c` | VS Code |
+| `t` | yeni Windows Terminal sekmesi (pano WSL'deyse WSL sekmesi) |
+| `e` | Godot editörü (klasörde `project.godot` varsa) |
+
+3. lazygit'ten `q` ile çıkınca pano kendiliğinden yenilenir.
 
 Proje satırında `Enter` lazygit'i ana klasörde açar.
+
+Godot'u pano kendisi bulur (`%LOCALAPPDATA%\Programs\Godot` altındaki en yeni sürüm). Başka bir sürüm istersen `GODOT` ortam değişkenine exe yolunu yaz.
 
 ## 4. lazygit'te sık işler
 
@@ -70,7 +106,7 @@ lazygit'te paneller solda numaralıdır: `1` durum, `2` dosyalar (ve `]` ile wor
 | Yeni dal | `3` → `n` |
 | Seçili dalı şu anki dala birleştir | `3` → dal → `M` |
 | Gönder / çek | `P` / `p` |
-| Birleşmiş dalı sil | `3` → dal → `d` |
+| Birleşmiş dalı sil | `3` → dal → `d` (ya da panoda `k`) |
 | Worktree'leri gör, aç, sil | `2` → `]` ile Worktrees sekmesi → `boşluk` ile o worktree'ye geç, `d` sil |
 | Geri al | `z` (yinele: `Z`) |
 
@@ -81,17 +117,18 @@ Pano'nun eklediği iki tuş (yalnızca lazygit pano'dan açılınca çalışır)
 
 ## 5. Claude'un dalını ana dala almak (örnek akış)
 
-1. `pano` → projeyi seç → `2` Dallar: Claude'un dalı ↑ kaç commit önde, bak.
+1. `pano` → projeyi seç. Worktree'ler sekmesinde Claude'un worktree'si "ana dala göre N commit önde: birleştirilebilir" diyorsa iş hazırdır.
 2. `4` Devir: kartında "son test" ve "açık karar" ne diyor, bak. Açık karar varsa önce onu çöz.
-3. Proje satırında `Enter`: lazygit ana klasörde açılır. Ana dalda olduğunu `1` panelinde kontrol et.
-4. Ana klasörde commit edilmemiş değişiklik varsa önce commit'le ya da `s` ile stash'le.
-5. `3` → Claude'un dalı → `M` → birleştirme yöntemini seç.
-6. Çakışma çıkarsa 6. bölüme geç. Çıkmazsa `q` ile pano'ya dön; dal artık "birleşmiş: evet" görünür.
-7. İstersen worktree'yi ve dalı kaldır: lazygit'te `2` → `]` → worktree → `d`, sonra `3` → dal → `d`.
+3. `5` Geçmiş: Claude'un dalının commit'lerine göz at; bir commit'e gelince sağda neyi değiştirdiği görünür.
+4. Proje satırında `Enter`: lazygit ana klasörde açılır. Ana dalda olduğunu `1` panelinde kontrol et.
+5. Ana klasörde commit edilmemiş değişiklik varsa önce commit'le ya da `s` ile stash'le.
+6. `3` → Claude'un dalı → `M` → birleştirme yöntemini seç.
+7. Çakışma çıkarsa 6. bölüme geç. Çıkmazsa `q` ile pano'ya dön; worktree artık "ana dala girmiş: silinebilir" görünür.
+8. Toparlamak için panoda `k` (8. bölüm).
 
 ## 6. Çakışma çözmek
 
-Pano'da çakışan worktree "N çakışma" notuyla görünür; dosyalar Değişenler sekmesinde `UU` koduyla kırmızıdır.
+Pano'da çakışan worktree kırmızı "N dosyada çakışma: çöz" ile görünür; dosyalar Değişenler sekmesinde `UU` koduyla kırmızıdır.
 
 1. O worktree'de lazygit'i aç (`Enter`).
 2. `2` → çakışan dosya → `Enter`.
@@ -100,7 +137,7 @@ Pano'da çakışan worktree "N çakışma" notuyla görünür; dosyalar Değişe
 
 ## 7. Asistanlarla çalışırken: devir
 
-Asistanlar oturum başında ve iş bittiğinde kendi kartlarını günceller; sen çoğunlukla yalnızca okursun.
+Asistanlar oturum başında ve iş bittiğinde kendi kartlarını günceller; sen çoğunlukla yalnızca okursun. Panoda `4` Devir sekmesi kartları ve mesajları okundu saymadan gösterir.
 
 ```powershell
 devir durum                  # bütün kartlar ve çakışma uyarıları
@@ -108,17 +145,34 @@ devir durum --ajan codex --isaretleme   # Codex'e bırakılmış mesajlar (okund
 devir mesaj --ajan ben --kime claude "master'a birleştirdim, yeni worktree aç"
 ```
 
-- Pano'daki **Okunmamış** sayısı, o asistanın bir sonraki oturumunda göreceği mesajlardır. Pano bakarken mesajları okundu saymaz.
+- Proje tablosundaki `✉3`, asistanların bir sonraki oturumunda göreceği mesajlardır.
 - **ÇAKIŞMA** görürsen iki asistan aynı dosya alanını üstlenmiş demektir; birini durdur ya da alanları ayır.
 - Yeni bir projede devir'i kurmak için: `cd <proje>` ve `devir kur`, sonra çıkan dosyaları commit'le.
 
-## 8. Sorun olursa
+## 8. Toparlamak: birleşmiş worktree ve dalları silmek
+
+Claude'un işi ana dala girdikten sonra worktree'si ve dalı kalır. Panoda `k`:
+
+1. Ana dala tamamen girmiş worktree'ler ve dallar listelenir. Değişikliği olan, kilitli ya da öteki ortamın (Windows/WSL) açtığı worktree'ler **Atlananlar** altında nedeniyle yazar ve silinemez.
+2. `boşluk` ile silineceklerini seç, **Seçilenleri sil…** düğmesine bas.
+3. Onay penceresi tam listeyi gösterir; `e` ile onayla, `Esc` ile vazgeç.
+
+Pano güvenli git komutlarını kullanır: değişikliği olan worktree'yi ya da birleşmemiş dalı git de reddeder. Commit'ler ana dalda kalır; yalnızca worktree klasörü ve dal adı gider.
+
+Komut satırında: `pano temizle` yalnızca listeler, `pano temizle --evet` uygun olanların hepsini siler.
+
+Uzaktaki değişiklikleri görmek için `f` (fetch): uzak depoları okur, yerel dallara dokunmaz; ardından Uzak sütunundaki ↓ sayıları güncellenir.
+
+## 9. Sorun olursa
 
 | Belirti | Çözüm |
 |---|---|
 | `pano` ya da `devir` bulunamadı | Yeni bir terminal aç. Hâlâ yoksa: `python kur.py durum` (araclar klasöründe) |
 | "lazygit bulunamadı" | README'deki lazygit bölümüne bak |
+| "Godot bulunamadı" | `GODOT` ortam değişkenine Godot exe'sinin yolunu yaz |
 | WSL'de proje "bu ortamdan erişilemez" | Proje bir Linux yolunda (`/home/...`); Windows'tan açılamaz, yalnızca WSL'de görünür |
 | Worktree'de "klasör yok (budanabilir)" | Klasör silinmiş; lazygit'te `2` → `]` → worktree'yi seç → `d` |
+| Temizlikte "Windows git'i açmış" | O worktree'yi Windows terminalindeki panodan temizle (WSL'nin git'i Windows yollarını çözemez) |
+| fetch "başarısız" | Uzak depo parola istiyor olabilir; bir kez lazygit'te `p` ile çek ya da kimlik bilgisini kaydet |
 | Liste bozuldu | `pano ayar` dosyanın yerini söyler; JSON'u düzelt ya da sil ve projeleri yeniden ekle |
 | Araçları güncellemek | araclar klasöründe `git pull` (varsa), sonra `python kur.py yukle` (WSL'de `python3`) |
