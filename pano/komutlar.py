@@ -72,6 +72,61 @@ def komut_dal(yol: str, dal: str | None) -> int:
     return 0
 
 
+def komut_tara(klasor: str, derinlik: int, ekle: bool) -> int:
+    import eylemler as e
+    kayitli = [p.yerel or p.yol for p in c.projeleri_oku()]
+    bulunan = e.depolari_tara(c.yerel_yol(klasor) or klasor, derinlik)
+    yeni = [b for b in bulunan if not any(c.ayni_yol(b, k) for k in kayitli)]
+    for b in bulunan:
+        print(("  kayıtlı  " if b not in yeni else "  yeni     ") + b)
+    print(f"{len(bulunan)} depo, {len(yeni)} yeni" + ("" if ekle or not yeni else " · eklemek için: --ekle"))
+    if ekle:
+        for b in yeni:
+            try:
+                print(f"eklendi: {c.proje_ekle(b).ad}")
+            except c.Hata as hata:
+                print(f"atlandı: {b} ({hata})")
+    return 0
+
+
+def komut_temizle(yol: str, evet: bool) -> int:
+    import eylemler as e
+    kok = c.ana_klasor(yol)
+    oz = c.proje_ozeti(c.Proje(ad=Path(kok).name, yol=c.saklama_yolu(kok)))
+    if oz.hata:
+        raise c.Hata(oz.hata)
+    adaylar = e.temizlik_adaylari(oz)
+    if not adaylar:
+        print(f"'{oz.ana}' dalına girmiş, silinebilecek worktree ya da dal yok.")
+        return 0
+    for a in adaylar:
+        print(("  silinebilir  " if a.uygun else "  atlanacak   ") + a.etiket + ("" if a.uygun else f"  ({a.neden})"))
+    uygun = [a for a in adaylar if a.uygun]
+    if not evet:
+        print("Silmek için: pano temizle --evet (ya da panoda k ile seçerek)")
+        return 0
+    hata_var = False
+    for a in uygun:
+        try:
+            print(e.temizle(kok, a))
+        except c.Hata as hata:
+            print(f"silinemedi: {hata}", file=sys.stderr)
+            hata_var = True
+    return 1 if hata_var else 0
+
+
+def komut_gecmis(yol: str, sinir: int) -> int:
+    import gecmis as gm
+    for s in gm.gecmis(c.ana_klasor(yol), sinir):
+        cizgi = "".join(k for k, _ in gm.cizgiye_cevir(s.grafik))
+        if s.commit_mi:
+            refler = "".join(f"[{r.ad}] " for r in s.refler)
+            print(f"{cizgi:<12} {s.oid} {refler}{s.konu}  · {s.yazar}, {c.devir.yas(s.tarih)}")
+        else:
+            print(cizgi)
+    return 0
+
+
 def komut_rehber(duz: bool) -> int:
     metin = c.rehber_metni()
     if not duz and sys.stdout.isatty():
@@ -93,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
             akis.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="pano", description="Projeler, dallar, worktree'ler ve devir kartları için terminal panosu.")
     p.add_argument("--surum", action="version", version=f"pano {SURUM}")
+    p.add_argument("--yenile", type=int, default=30, metavar="SN", help="arayüz kendini kaç saniyede bir yenilesin (0: kapalı)")
     alt = p.add_subparsers(dest="komut")
     e = alt.add_parser("ekle", help="proje ekle (varsayılan: bulunulan klasörün deposu)")
     e.add_argument("yol", nargs="?", default=".")
@@ -106,6 +162,16 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("dal", nargs="?")
     d.add_argument("--kok", default=".")
     alt.add_parser("ayar", help="ayar dosyasının yolu")
+    t = alt.add_parser("tara", help="klasör altındaki git depolarını bul (--ekle: listeye ekle)")
+    t.add_argument("klasor", nargs="?", default=".")
+    t.add_argument("--derinlik", type=int, default=3)
+    t.add_argument("--ekle", action="store_true")
+    k = alt.add_parser("temizle", help="ana dala girmiş worktree ve dalları listele (--evet: sil)")
+    k.add_argument("yol", nargs="?", default=".")
+    k.add_argument("--evet", action="store_true")
+    g = alt.add_parser("gecmis", help="commit grafiği")
+    g.add_argument("yol", nargs="?", default=".")
+    g.add_argument("-n", type=int, default=40)
     r = alt.add_parser("rehber", help="kullanım rehberi (arayüzde: ?)")
     r.add_argument("--duz", action="store_true", help="biçimlendirmeden, olduğu gibi yaz")
     args = p.parse_args(argv)
@@ -129,6 +195,12 @@ def main(argv: list[str] | None = None) -> int:
             return komut_ozet(os.path.abspath(args.yol))
         if args.komut == "dal":
             return komut_dal(os.path.abspath(args.kok), args.dal)
+        if args.komut == "tara":
+            return komut_tara(os.path.abspath(args.klasor), args.derinlik, args.ekle)
+        if args.komut == "temizle":
+            return komut_temizle(os.path.abspath(args.yol), args.evet)
+        if args.komut == "gecmis":
+            return komut_gecmis(os.path.abspath(args.yol), args.n)
         if args.komut == "rehber":
             return komut_rehber(args.duz)
         if args.komut == "ayar":
@@ -142,5 +214,5 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError as e:
         print(f"pano: arayüz için Textual gerekli ({e}). Kurulum: python kur.py yukle", file=sys.stderr)
         return 1
-    PanoUygulamasi().run()
+    PanoUygulamasi(aralik=max(0, args.yenile)).run()
     return 0
