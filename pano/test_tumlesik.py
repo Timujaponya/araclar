@@ -1,0 +1,185 @@
+"""Geçici git depolarıyla tümleşik testler: python -m unittest discover -s pano"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import cekirdek as c
+
+PANO = Path(__file__).resolve().parent
+DEVIR = PANO.parent / "devir" / "devir.py"
+
+
+def git(kok, *args):
+    return subprocess.run(["git", "-C", str(kok), *args], check=True, capture_output=True, text=True).stdout
+
+
+def depo_kur(kok: Path) -> None:
+    kok.mkdir(parents=True)
+    git(kok, "init", "-q", "-b", "main")
+    git(kok, "config", "user.email", "t@t")
+    git(kok, "config", "user.name", "t")
+    git(kok, "config", "core.autocrlf", "false")
+    (kok / "a.txt").write_text("bir\n", encoding="utf-8")
+    git(kok, "add", ".")
+    git(kok, "commit", "-q", "-m", "ilk")
+
+
+class DepoTestleri(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.ana = self.tmp / "proje"
+        depo_kur(self.ana)
+        # birleşmiş dal, önde dal, worktree'deki dal
+        git(self.ana, "branch", "eski")
+        git(self.ana, "switch", "-q", "-c", "ozellik")
+        (self.ana / "b.txt").write_text("b\n", encoding="utf-8")
+        git(self.ana, "add", ".")
+        git(self.ana, "commit", "-q", "-m", "özellik commit")
+        git(self.ana, "switch", "-q", "main")
+        self.yan = self.tmp / "yan klasor"
+        git(self.ana, "worktree", "add", "-q", "-b", "yan-dal", str(self.yan))
+        (self.yan / "a.txt").write_text("bir\niki\n", encoding="utf-8")
+        (self.yan / "yeni.txt").write_text("yeni\n", encoding="utf-8")
+        self.ayar = self.tmp / "ayar" / "projeler.json"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_ana_klasor_worktreeden_bulunur(self):
+        self.assertTrue(c.ayni_yol(str(self.ana.resolve()), c.ana_klasor(str(self.yan))))
+
+    def test_worktree_eklenince_ana_depo_kaydedilir_ve_tekrar_reddedilir(self):
+        p = c.proje_ekle(str(self.yan), dosya=self.ayar)
+        self.assertEqual("proje", p.ad)
+        with self.assertRaises(c.Hata):
+            c.proje_ekle(str(self.ana), dosya=self.ayar)
+        with self.assertRaises(c.Hata):
+            c.proje_ekle(str(self.tmp), dosya=self.ayar)  # git deposu değil
+
+    def test_proje_ozeti(self):
+        oz = c.proje_ozeti(c.Proje("proje", c.saklama_yolu(str(self.ana))))
+        self.assertEqual("", oz.hata)
+        self.assertEqual("main", oz.durum.dal)
+        self.assertEqual(0, oz.durum.degisen)
+        self.assertEqual("ilk", oz.son.konu)
+        self.assertEqual(["main", "yan-dal"], [w.dal for w in oz.worktreeler])
+        yan = oz.worktreeler[1]
+        self.assertEqual([(".M", "a.txt"), ("??", "yeni.txt")], sorted(yan.durum.dosyalar))
+
+    def test_erisilemeyen_proje_hatasi(self):
+        oz = c.proje_ozeti(c.Proje("yok", c.saklama_yolu(str(self.tmp / "yok"))))
+        self.assertIn("klasör yok", oz.hata)
+
+    def test_dallar_ana_dala_gore(self):
+        self.assertEqual("main", c.ana_dal(self.ana))
+        dallar = {d.ad: d for d in c.dallar(self.ana)}
+        self.assertTrue(dallar["main"].gecerli)
+        self.assertEqual((1, 0, False), (dallar["ozellik"].onde, dallar["ozellik"].geride, dallar["ozellik"].birlesti))
+        self.assertEqual((0, 0, True), (dallar["eski"].onde, dallar["eski"].geride, dallar["eski"].birlesti))
+
+    def test_ana_dal_master_ise(self):
+        baska = self.tmp / "baska"
+        baska.mkdir()
+        git(baska, "init", "-q", "-b", "master")
+        git(baska, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x")
+        self.assertEqual("master", c.ana_dal(baska))
+
+    def test_fark_onizlemesi(self):
+        self.assertIn("+iki", c.fark(self.yan, "a.txt", ".M"))
+        yeni = c.fark(self.yan, "yeni.txt", "??")
+        self.assertIn("izlenmeyen", yeni)
+        self.assertIn("+yeni", yeni)
+
+    def test_pano_yazan_git_komutu_calistirmaz(self):
+        once = git(self.ana, "for-each-ref")
+        indeks = (self.ana / ".git" / "index").read_bytes()
+        c.proje_ozeti(c.Proje("proje", c.saklama_yolu(str(self.ana))))
+        c.dallar(self.ana)
+        c.fark(self.yan, "a.txt", ".M")
+        self.assertEqual(once, git(self.ana, "for-each-ref"))
+        self.assertEqual(indeks, (self.ana / ".git" / "index").read_bytes())
+
+    def test_devir_kartlari_ve_okunmamis_mesajlar(self):
+        def devir(*args):
+            subprocess.run([sys.executable, str(DEVIR), "--kok", str(self.yan), *args], check=True, capture_output=True)
+        devir("kaydet", "--ajan", "claude", "--gorev", "Pano", "--alan", "src/**")
+        devir("kaydet", "--ajan", "codex", "--gorev", "Başka", "--alan", "src/x/**")
+        devir("mesaj", "--ajan", "claude", "--kime", "codex", "bitti")
+        devir("mesaj", "--ajan", "codex", "--kime", "hepsi", "selam")
+        devir("durum", "--ajan", "codex")  # codex okudu
+        oz = c.proje_ozeti(c.Proje("proje", c.saklama_yolu(str(self.ana))))
+        self.assertEqual({"claude", "codex"}, set(oz.devir.kartlar))
+        self.assertEqual("Pano", oz.devir.kartlar["claude"]["gorev"])
+        self.assertEqual({"claude": 1, "codex": 0}, oz.devir.okunmamis)
+        self.assertTrue(any("ÇAKIŞMA" in u for u in oz.devir.uyarilar))
+
+    def test_devir_kaydi_yoksa_bos(self):
+        dv = c.devir_oku(self.ana)
+        self.assertEqual(({}, {}), (dv.kartlar, dv.okunmamis))
+
+    def test_lazygit_komutu_kullanici_ayarini_korur(self):
+        sahte = self.tmp / "lg"
+        kullanici = self.tmp / "kullanici.yml"
+        os.environ["LG_CONFIG_FILE"] = str(kullanici)
+        try:
+            argv, ortam = c.lazygit_komutu(str(self.ana), exe=str(sahte))
+        finally:
+            del os.environ["LG_CONFIG_FILE"]
+        self.assertEqual([str(sahte), "-p", str(self.ana)], argv)
+        self.assertEqual([str(kullanici), str(c.LAZYGIT_AYARI)], ortam["LG_CONFIG_FILE"].split(","))
+
+    def test_komut_satiri(self):
+        ortam = {**os.environ, "PANO_AYAR": str(self.ayar)}
+
+        def pano(*args):
+            r = subprocess.run([sys.executable, str(PANO), *args], capture_output=True, text=True,
+                               encoding="utf-8", env=ortam)
+            return r.returncode, r.stdout + r.stderr
+        kod, cikti = pano("ekle", str(self.yan), "--ad", "deneme")
+        self.assertEqual(0, kod, cikti)
+        kod, cikti = pano("liste")
+        self.assertIn("deneme", cikti)
+        kod, cikti = pano("ozet", str(self.yan))
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("yan-dal", cikti)
+        self.assertIn("değişen 2", cikti)
+        kod, cikti = pano("dal", "ozellik", "--kok", str(self.ana))
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("↑1 ↓0", cikti)
+        kod, cikti = pano("cikar", "deneme")
+        self.assertEqual(0, kod, cikti)
+        self.assertEqual([], c.projeleri_oku(self.ayar))
+
+
+@unittest.skipUnless(os.name != "nt" and Path("/mnt/c/Users").is_dir(), "yalnızca WSL")
+class WslWindowsWorktreeTesti(unittest.TestCase):
+    """Windows git'in açtığı worktree: .git dosyası ve worktree listesi 'C:/..' yolları içerir."""
+
+    def test_windows_yollu_worktree_okunur(self):
+        kok = Path("/mnt/c/Users") / os.environ.get("PANO_TEST_WIN_KULLANICI", "Public")
+        if not os.access(kok, os.W_OK):
+            self.skipTest(f"{kok} yazılamıyor")
+        with tempfile.TemporaryDirectory(dir=kok, prefix="pano-test-") as tmp:
+            ana = Path(tmp) / "proje"
+            depo_kur(ana)
+            yan = Path(tmp) / "yan"
+            git(ana, "worktree", "add", "-q", "-b", "yan-dal", str(yan))
+            # Windows git'in yazacağı biçime çevir
+            win = c.windows_yolu
+            (yan / ".git").write_text(f"gitdir: {win(str(ana / '.git' / 'worktrees' / 'yan'))}\n", encoding="utf-8")
+            (ana / ".git" / "worktrees" / "yan" / "gitdir").write_text(win(str(yan / ".git")) + "\n", encoding="utf-8")
+            (yan / "yeni.txt").write_text("x\n", encoding="utf-8")
+            oz = c.proje_ozeti(c.Proje("proje", c.saklama_yolu(str(ana))))
+            self.assertEqual("", oz.hata)
+            w = oz.worktreeler[1]
+            self.assertEqual((str(yan), "yan-dal", False), (w.yol, w.dal, w.budanabilir))
+            self.assertEqual([("??", "yeni.txt")], w.durum.dosyalar)
+            self.assertEqual("yan-dal", c.durum_oku(yan).dal)
+
+
+if __name__ == "__main__":
+    unittest.main()

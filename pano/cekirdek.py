@@ -1,0 +1,543 @@
+"""
+pano çekirdeği: proje listesi, yol çevirme, git çıktısı ayrıştırma ve proje özetleri.
+
+Yalnızca Python standart kütüphanesi kullanır (arayüz ayrı modülde, Textual ile). Hiçbir yazan git
+komutu çalıştırmaz; yazan işler lazygit'te yapılır.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+BURASI = Path(__file__).resolve().parent
+POSIX = os.name != "nt"
+EN_FAZLA_ONIZLEME = 400  # izlenmeyen dosya için gösterilen satır
+
+
+class Hata(Exception):
+    pass
+
+
+# --- devir'i yeniden kullan ---------------------------------------------------
+
+def _devir_yukle():
+    """Kardeş klasördeki devir.py (depoda ve kurulumda aynı düzen: <kök>/devir/devir.py)."""
+    yol = BURASI.parent / "devir" / "devir.py"
+    spec = importlib.util.spec_from_file_location("devir_arac", yol)
+    if spec is None or not yol.exists():
+        raise ImportError(f"devir.py bulunamadı: {yol}")
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    return modul
+
+
+devir = _devir_yukle()
+wsl_yolu = devir.wsl_yolu
+
+
+# --- yollar ------------------------------------------------------------------
+
+def windows_yolu(yol: str) -> str | None:
+    """'/mnt/c/a/b' -> 'C:/a/b'. WSL sürücü yolu değilse None."""
+    m = re.match(r"^/mnt/([A-Za-z])(?:/(.*))?$", yol.strip())
+    if not m:
+        return None
+    return f"{m.group(1).upper()}:/" + (m.group(2) or "")
+
+
+def saklama_yolu(yol: str) -> str:
+    """Ayar dosyasındaki ortak biçim: Windows sürücüleri 'C:/a/b', Linux yolları olduğu gibi."""
+    yol = yol.strip()
+    if w := windows_yolu(yol):
+        yol = w
+    m = re.match(r"^([A-Za-z]):[\\/]*(.*)$", yol)
+    if m:
+        govde = m.group(2).replace("\\", "/").rstrip("/")
+        return f"{m.group(1).upper()}:/{govde}"
+    return yol.rstrip("/") or "/"
+
+
+def yerel_yol(saklanan: str, posix: bool = POSIX) -> str | None:
+    """Ortak biçimi bu ortamda açılabilir yola çevirir; erişilemiyorsa (Windows'tan Linux yolu) None."""
+    s = saklama_yolu(saklanan)
+    if re.match(r"^[A-Z]:/", s):
+        return wsl_yolu(s) if posix else s
+    return s if posix else None
+
+
+def ayni_yol(a: str, b: str) -> bool:
+    sa, sb = saklama_yolu(a), saklama_yolu(b)
+    if re.match(r"^[A-Z]:/", sa):  # Windows yolları büyük/küçük harfe duyarsız
+        return sa.lower() == sb.lower()
+    return sa == sb
+
+
+# --- ayar (proje listesi) ----------------------------------------------------
+
+def ayar_dosyasi() -> Path:
+    """PANO_AYAR > ~/.config/pano/projeler.json. WSL kurulumu PANO_AYAR'ı Windows'takine yönlendirir."""
+    if ozel := os.environ.get("PANO_AYAR"):
+        return Path(ozel)
+    return Path.home() / ".config" / "pano" / "projeler.json"
+
+
+@dataclass
+class Proje:
+    ad: str
+    yol: str  # saklama biçimi
+
+    @property
+    def yerel(self) -> str | None:
+        return yerel_yol(self.yol)
+
+
+def projeleri_oku(dosya: Path | None = None) -> list[Proje]:
+    dosya = dosya or ayar_dosyasi()
+    try:
+        veri = json.loads(dosya.read_text("utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, json.JSONDecodeError) as e:
+        raise Hata(f"ayar dosyası okunamadı: {dosya} ({e})") from e
+    sonuc = []
+    for p in veri.get("projeler", []):
+        if isinstance(p, dict) and p.get("yol"):
+            sonuc.append(Proje(ad=str(p.get("ad") or Path(saklama_yolu(p["yol"])).name), yol=saklama_yolu(p["yol"])))
+    return sonuc
+
+
+def projeleri_yaz(projeler: list[Proje], dosya: Path | None = None) -> None:
+    dosya = dosya or ayar_dosyasi()
+    veri = {"surum": 1, "projeler": [{"ad": p.ad, "yol": saklama_yolu(p.yol)} for p in projeler]}
+    dosya.parent.mkdir(parents=True, exist_ok=True)
+    fd, gecici = tempfile.mkstemp(dir=dosya.parent, prefix=".yaz-")
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(veri, ensure_ascii=False, indent=2) + "\n")
+    os.replace(gecici, dosya)
+
+
+def ana_klasor(yol: str) -> str:
+    """Depo içindeki herhangi bir klasörden (worktree dahil) ana çalışma klasörünü bulur."""
+    kok = Path(yol)
+    if not kok.is_dir():
+        raise Hata(f"klasör yok: {yol}")
+    try:
+        ortak = git(kok, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        ust = git(kok, "rev-parse", "--show-toplevel").strip()
+    except Hata as e:
+        raise Hata(f"{yol} bir git deposu değil ({e})") from e
+    ortak_yerel = yerel_yol(ortak) or ortak
+    if Path(ortak_yerel).name == ".git":
+        return str(Path(ortak_yerel).parent)
+    return yerel_yol(ust) or ust  # çıplak/alışılmadık düzen: en azından bulunduğu worktree
+
+
+def proje_ekle(yol: str, ad: str | None = None, dosya: Path | None = None) -> Proje:
+    yerel = yerel_yol(yol) or yol
+    kok = saklama_yolu(ana_klasor(yerel))
+    projeler = projeleri_oku(dosya)
+    for p in projeler:
+        if ayni_yol(p.yol, kok):
+            raise Hata(f"zaten kayıtlı: {p.ad} ({p.yol})")
+    ad = ad or Path(kok).name
+    if any(p.ad == ad for p in projeler):
+        raise Hata(f"bu adda proje var: {ad} (--ad ile başka ad ver)")
+    yeni = Proje(ad=ad, yol=kok)
+    projeleri_yaz([*projeler, yeni], dosya)
+    return yeni
+
+
+def proje_cikar(ad_veya_yol: str, dosya: Path | None = None) -> Proje:
+    projeler = projeleri_oku(dosya)
+    for p in projeler:
+        if p.ad == ad_veya_yol or ayni_yol(p.yol, ad_veya_yol):
+            projeleri_yaz([q for q in projeler if q is not p], dosya)
+            return p
+    raise Hata(f"kayıtlı değil: {ad_veya_yol}")
+
+
+# --- git ---------------------------------------------------------------------
+
+def git_ortami(kok: Path) -> dict[str, str]:
+    return devir.git_ortami(kok)
+
+
+def git(kok: Path | str, *args: str, hata_yok: bool = False) -> str:
+    """Salt okunur git çağrısı. Çıktı olduğu gibi döner (porcelain baştaki boşluğu korunur)."""
+    kok = Path(kok)
+    ek = git_ortami(kok)
+    ortam = {**os.environ, **ek, "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"}
+    on = ["git", "-C", str(kok)]
+    if POSIX and str(kok).startswith("/mnt/"):
+        # Windows'un açtığı checkout CRLF içerir; Windows git gibi karşılaştır ki her dosya değişmiş görünmesin.
+        on += ["-c", "core.autocrlf=input"]
+    try:
+        r = subprocess.run([*on, *args], capture_output=True, env=ortam)
+    except FileNotFoundError as e:
+        raise Hata("git bulunamadı") from e
+    cikti = r.stdout.decode("utf-8", errors="replace")
+    if r.returncode != 0 and not hata_yok:
+        raise Hata(f"git {' '.join(args)}: {r.stderr.decode('utf-8', 'replace').strip() or 'başarısız'}")
+    return cikti
+
+
+# --- ayrıştırıcılar (saf) ----------------------------------------------------
+
+@dataclass
+class Durum:
+    dal: str = ""  # "" = ayrık HEAD
+    oid: str = ""
+    upstream: str = ""
+    onde: int | None = None
+    geride: int | None = None
+    dosyalar: list[tuple[str, str]] = field(default_factory=list)  # (kod, yol)
+
+    @property
+    def degisen(self) -> int:
+        return len(self.dosyalar)
+
+    @property
+    def cakisma(self) -> int:
+        return sum(1 for k, _ in self.dosyalar if k == "UU" or "U" in k)
+
+
+def durum_ayristir(metin: str) -> Durum:
+    """`git status --porcelain=v2 --branch -z` çıktısı."""
+    d = Durum()
+    parcalar = metin.split("\0")
+    i = 0
+    while i < len(parcalar):
+        s = parcalar[i]
+        i += 1
+        if not s:
+            continue
+        if s.startswith("# branch.oid "):
+            oid = s.split(" ", 2)[2]
+            d.oid = "" if oid == "(initial)" else oid
+        elif s.startswith("# branch.head "):
+            bas = s.split(" ", 2)[2]
+            d.dal = "" if bas == "(detached)" else bas
+        elif s.startswith("# branch.upstream "):
+            d.upstream = s.split(" ", 2)[2]
+        elif s.startswith("# branch.ab "):
+            m = re.match(r"# branch\.ab \+(\d+) -(\d+)", s)
+            if m:
+                d.onde, d.geride = int(m.group(1)), int(m.group(2))
+        elif s.startswith("1 "):
+            alan = s.split(" ", 8)
+            d.dosyalar.append((alan[1], alan[8]))
+        elif s.startswith("2 "):
+            alan = s.split(" ", 9)
+            d.dosyalar.append((alan[1], alan[9]))
+            i += 1  # ardından eski ad gelir
+        elif s.startswith("u "):
+            alan = s.split(" ", 10)
+            d.dosyalar.append((alan[1], alan[10]))
+        elif s.startswith("? "):
+            d.dosyalar.append(("??", s[2:]))
+    return d
+
+
+@dataclass
+class Worktree:
+    yol: str
+    head: str = ""
+    dal: str = ""
+    ayrik: bool = False
+    ciplak: bool = False
+    kilitli: bool = False
+    budanabilir: bool = False
+    durum: Durum | None = None
+    hata: str = ""
+
+    @property
+    def erisilebilir(self) -> bool:
+        return Path(self.yol).is_dir()
+
+
+def worktree_ayristir(metin: str, posix: bool = POSIX) -> list[Worktree]:
+    """`git worktree list --porcelain`. Yollar bu ortama çevrilir (Windows git 'C:/..' yazar)."""
+    sonuc: list[Worktree] = []
+    for blok in re.split(r"\n\s*\n", metin.strip()):
+        w: Worktree | None = None
+        for satir in blok.splitlines():
+            anahtar, _, deger = satir.partition(" ")
+            if anahtar == "worktree":
+                w = Worktree(yol=yerel_yol(deger, posix) or deger)
+            elif w is None:
+                continue
+            elif anahtar == "HEAD":
+                w.head = deger
+            elif anahtar == "branch":
+                w.dal = deger.removeprefix("refs/heads/")
+            elif anahtar == "detached":
+                w.ayrik = True
+            elif anahtar == "bare":
+                w.ciplak = True
+            elif anahtar == "locked":
+                w.kilitli = True
+            elif anahtar == "prunable":
+                w.budanabilir = True
+        if w:
+            sonuc.append(w)
+    return sonuc
+
+
+@dataclass
+class Dal:
+    ad: str
+    oid: str = ""
+    tarih: str = ""  # ISO
+    konu: str = ""
+    upstream: str = ""
+    onde: int | None = None   # ana dala göre
+    geride: int | None = None
+    birlesti: bool = False
+    gecerli: bool = False
+
+
+DAL_BICIMI = "%(refname:short)%00%(objectname:short)%00%(committerdate:iso-strict)%00%(upstream:short)%00%(HEAD)%00%(subject)"
+
+
+def dallar_ayristir(metin: str) -> list[Dal]:
+    sonuc = []
+    for satir in metin.splitlines():
+        alan = satir.split("\0")
+        if len(alan) < 6:
+            continue
+        sonuc.append(Dal(ad=alan[0], oid=alan[1], tarih=alan[2], upstream=alan[3], gecerli=alan[4] == "*", konu=alan[5]))
+    return sonuc
+
+
+def onde_geride_ayristir(metin: str) -> tuple[int, int]:
+    """`git rev-list --left-right --count A...B` -> (A'da olup B'de olmayan, B'de olup A'da olmayan)."""
+    a, b = metin.split()
+    return int(a), int(b)
+
+
+@dataclass
+class Commit:
+    oid: str
+    konu: str
+    yazar: str
+    goreli: str
+    tarih: str
+
+
+def son_commit_ayristir(metin: str) -> Commit | None:
+    alan = metin.rstrip("\n").split("\0")
+    if len(alan) < 5 or not alan[0]:
+        return None
+    return Commit(*alan[:5])
+
+
+# --- veri toplama ------------------------------------------------------------
+
+def durum_oku(kok: str | Path) -> Durum:
+    return durum_ayristir(git(kok, "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"))
+
+
+def son_commit(kok: str | Path, ref: str = "HEAD") -> Commit | None:
+    return son_commit_ayristir(git(kok, "log", "-1", "--format=%h%x00%s%x00%an%x00%cr%x00%cI", ref, "--", hata_yok=True))
+
+
+def worktreeler(kok: str | Path) -> list[Worktree]:
+    liste = worktree_ayristir(git(kok, "worktree", "list", "--porcelain"))
+    for w in liste:
+        if w.budanabilir and w.erisilebilir:
+            w.budanabilir = False  # öteki ortamın yolu yüzünden "bulunamadı" sanıldı; klasör yerinde
+    return liste
+
+
+def ana_dal(kok: str | Path) -> str:
+    """origin/HEAD > main > master > geçerli dal."""
+    uzak = git(kok, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", hata_yok=True).strip()
+    if uzak.startswith("origin/"):
+        ad = uzak.removeprefix("origin/")
+        if git(kok, "rev-parse", "--verify", "--quiet", f"refs/heads/{ad}", hata_yok=True).strip():
+            return ad
+    for ad in ("main", "master"):
+        if git(kok, "rev-parse", "--verify", "--quiet", f"refs/heads/{ad}", hata_yok=True).strip():
+            return ad
+    return git(kok, "branch", "--show-current", hata_yok=True).strip()
+
+
+def onde_geride(kok: str | Path, dal: str, ana: str) -> tuple[int, int] | None:
+    cikti = git(kok, "rev-list", "--left-right", "--count", f"refs/heads/{dal}...refs/heads/{ana}", hata_yok=True)
+    try:
+        return onde_geride_ayristir(cikti)
+    except ValueError:
+        return None
+
+
+def dallar(kok: str | Path, ana: str | None = None) -> list[Dal]:
+    ana = ana or ana_dal(kok)
+    liste = dallar_ayristir(git(kok, "for-each-ref", "--sort=-committerdate", f"--format={DAL_BICIMI}", "refs/heads"))
+    birlesmis = set()
+    if ana:
+        birlesmis = set(git(kok, "branch", "--format=%(refname:short)", "--merged", f"refs/heads/{ana}", hata_yok=True).split())
+    for d in liste:
+        if ana and d.ad != ana:
+            if og := onde_geride(kok, d.ad, ana):
+                d.onde, d.geride = og
+            d.birlesti = d.ad in birlesmis
+    return liste
+
+
+def fark(kok: str | Path, yol: str, kod: str) -> str:
+    """Değişen bir dosyanın fark önizlemesi (yalnızca okur)."""
+    if kod == "??":
+        dosya = Path(kok) / yol
+        if dosya.is_dir():
+            return f"(izlenmeyen klasör) {yol}"
+        try:
+            with open(dosya, "rb") as f:
+                ham = f.read(200_000)
+        except OSError as e:
+            return f"(okunamadı: {e})"
+        if b"\0" in ham[:8000]:
+            return f"(izlenmeyen ikili dosya, {dosya.stat().st_size} bayt)"
+        satirlar = ham.decode("utf-8", "replace").splitlines()
+        govde = "\n".join("+" + s for s in satirlar[:EN_FAZLA_ONIZLEME])
+        ek = f"\n… ({len(satirlar) - EN_FAZLA_ONIZLEME} satır daha)" if len(satirlar) > EN_FAZLA_ONIZLEME else ""
+        return f"(yeni, izlenmeyen dosya) {yol}\n{govde}{ek}"
+    if git(kok, "rev-parse", "--verify", "--quiet", "HEAD", hata_yok=True).strip():
+        metin = git(kok, "diff", "--no-color", "--no-ext-diff", "HEAD", "--", yol, hata_yok=True)
+    else:
+        metin = git(kok, "diff", "--no-color", "--no-ext-diff", "--cached", "--", yol, hata_yok=True)
+    return metin or "(metin farkı yok: yalnızca kip/izin değişmiş olabilir)"
+
+
+# --- devir kayıtları ---------------------------------------------------------
+
+@dataclass
+class DevirOzeti:
+    kartlar: dict[str, dict] = field(default_factory=dict)
+    okunmamis: dict[str, int] = field(default_factory=dict)
+    uyarilar: list[str] = field(default_factory=list)
+
+    @property
+    def toplam_okunmamis(self) -> int:
+        return sum(self.okunmamis.values())
+
+
+def okunmamis_say(mesajlar: list[dict], okundu: dict[str, int], ajanlar: set[str]) -> dict[str, int]:
+    sonuc = {}
+    for ajan in sorted(ajanlar):
+        bas = okundu.get(ajan, 0)
+        sonuc[ajan] = sum(1 for m in mesajlar[bas:] if m.get("kime") in (ajan, "hepsi") and m.get("kimden") != ajan)
+    return sonuc
+
+
+def devir_oku(kok: str | Path) -> DevirOzeti:
+    ortak = git(kok, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+    kayit = Path(yerel_yol(ortak) or ortak) / "devir"
+    if not kayit.is_dir():
+        return DevirOzeti()
+    kartlar = devir.kartlar(kayit)
+    mesajlar = devir.mesajlar(kayit)
+    okundu = {}
+    for dosya in (kayit / "okundu").glob("*.txt") if (kayit / "okundu").is_dir() else []:
+        try:
+            okundu[dosya.stem] = int(dosya.read_text("utf-8").strip())
+        except (OSError, ValueError):
+            pass
+    ajanlar = set(kartlar) | set(okundu) | {m.get("kime") for m in mesajlar if m.get("kime") not in (None, "hepsi")}
+    uyarilar = [u for ad, k in kartlar.items() for u in devir.cakismalar(ad, k, kartlar)]
+    return DevirOzeti(kartlar=kartlar, okunmamis=okunmamis_say(mesajlar, okundu, ajanlar), uyarilar=uyarilar)
+
+
+# --- proje özeti -------------------------------------------------------------
+
+@dataclass
+class ProjeOzeti:
+    proje: Proje
+    hata: str = ""
+    durum: Durum | None = None
+    son: Commit | None = None
+    worktreeler: list[Worktree] = field(default_factory=list)
+    devir: DevirOzeti = field(default_factory=DevirOzeti)
+
+
+def proje_ozeti(proje: Proje) -> ProjeOzeti:
+    oz = ProjeOzeti(proje=proje)
+    yerel = proje.yerel
+    if yerel is None:
+        oz.hata = "bu ortamdan erişilemez (Linux yolu)"
+        return oz
+    if not Path(yerel).is_dir():
+        oz.hata = f"klasör yok: {yerel}"
+        return oz
+    try:
+        oz.durum = durum_oku(yerel)
+        oz.son = son_commit(yerel)
+        oz.worktreeler = worktreeler(yerel)
+        for w in oz.worktreeler:
+            if w.ciplak:
+                continue
+            if not w.erisilebilir:
+                w.hata = "klasör yok (budanabilir)"
+                continue
+            try:
+                w.durum = oz.durum if ayni_yol(w.yol, yerel) else durum_oku(w.yol)
+            except Hata as e:
+                w.hata = str(e)
+        oz.devir = devir_oku(yerel)
+    except Hata as e:
+        oz.hata = str(e)
+    return oz
+
+
+# --- lazygit -----------------------------------------------------------------
+
+LAZYGIT_AYARI = BURASI / "lazygit.yml"
+
+
+def lazygit_yolu() -> str | None:
+    bulunan = shutil.which("lazygit")
+    if bulunan:
+        return bulunan
+    adaylar = []
+    if os.name == "nt":
+        yerel = os.environ.get("LOCALAPPDATA", "")
+        adaylar.append(Path(yerel) / "Microsoft" / "WinGet" / "Links" / "lazygit.exe")
+    else:
+        adaylar.append(Path.home() / ".local" / "bin" / "lazygit")
+    return next((str(a) for a in adaylar if a.exists()), None)
+
+
+def lazygit_kurulum_yardimi() -> str:
+    if os.name == "nt":
+        return "lazygit bulunamadı. Kurmak için (PowerShell):  winget install --id JesseDuffield.lazygit -e"
+    return ("lazygit bulunamadı. Ubuntu için resmi yöntem (README 'lazygit' bölümüne bakın):\n"
+            "  https://github.com/jesseduffield/lazygit#ubuntu")
+
+
+def lazygit_komutu(kok: str, exe: str | None = None) -> tuple[list[str], dict[str, str]]:
+    """lazygit'i kullanıcının kendi ayarı + pano eklemeleriyle (customCommands) açan komut ve ortam."""
+    exe = exe or lazygit_yolu()
+    if not exe:
+        raise Hata(lazygit_kurulum_yardimi())
+    ortam = {**os.environ, **git_ortami(Path(kok))}
+    ayarlar = []
+    if ortam.get("LG_CONFIG_FILE"):
+        ayarlar = [a for a in ortam["LG_CONFIG_FILE"].split(",") if a]
+    else:
+        try:
+            ayar_klasoru = subprocess.run([exe, "--print-config-dir"], capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            ayar_klasoru = ""
+        if ayar_klasoru and (Path(ayar_klasoru) / "config.yml").exists():
+            ayarlar.append(str(Path(ayar_klasoru) / "config.yml"))
+    if LAZYGIT_AYARI.exists() and str(LAZYGIT_AYARI) not in ayarlar:
+        ayarlar.append(str(LAZYGIT_AYARI))
+    if ayarlar:
+        ortam["LG_CONFIG_FILE"] = ",".join(ayarlar)
+    return [exe, "-p", kok] if "GIT_DIR" not in ortam else [exe], ortam
