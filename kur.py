@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -24,7 +25,8 @@ from pathlib import Path
 BURASI = Path(__file__).resolve().parent
 ISARET = "araclar-baslatici"  # yalnızca bu işareti taşıyan başlatıcılar silinir/üzerine yazılır
 DEVIR_DOSYALARI = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
-PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "lazygit.yml")
+PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "ekranlar.py", "eylemler.py", "gecmis.py",
+                  "lazygit.yml")
 KOMUTLAR = ("devir", "pano")
 WINDOWS = os.name == "nt"
 
@@ -139,6 +141,41 @@ def baslaticilari_yaz(klasor: Path, bin_: Path, ayar: str | None) -> list[Path]:
     return yazilan
 
 
+def wt_parca_dosyasi() -> Path:
+    """Windows Terminal "fragment": profilleri kullanıcının settings.json'una dokunmadan ekler."""
+    yerel = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    return yerel / "Microsoft" / "Windows Terminal" / "Fragments" / "araclar" / "araclar.json"
+
+
+def wt_profilleri(bin_: Path, wsl_var: bool) -> dict:
+    import uuid
+    profiller = [{"guid": "{%s}" % uuid.uuid5(uuid.NAMESPACE_URL, "araclar/pano"), "name": "pano",
+                  "commandline": f'"{bin_ / "pano.cmd"}"', "startingDirectory": "%USERPROFILE%", "icon": "🗂️"}]
+    if wsl_var:
+        profiller.append({"guid": "{%s}" % uuid.uuid5(uuid.NAMESPACE_URL, "araclar/pano-wsl"), "name": "pano (WSL)",
+                          "commandline": "wsl.exe -e bash -lc pano", "icon": "🗂️"})
+    return {"profiles": profiller}
+
+
+def wt_profili_yaz(bin_: Path) -> str:
+    dosya = wt_parca_dosyasi()
+    if not dosya.parent.parent.is_dir():
+        return "Windows Terminal yok, profil eklenmedi"
+    dosya.parent.mkdir(parents=True, exist_ok=True)
+    wsl_var = shutil.which("wsl") is not None
+    dosya.write_text(json.dumps(wt_profilleri(bin_, wsl_var), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return "Windows Terminal'e 'pano'" + (" ve 'pano (WSL)'" if wsl_var else "") + " profili eklendi (açılır menüde)"
+
+
+def wt_profili_sil() -> None:
+    dosya = wt_parca_dosyasi()
+    dosya.unlink(missing_ok=True)
+    try:
+        dosya.parent.rmdir()
+    except OSError:
+        pass
+
+
 def path_te_mi(bin_: Path) -> bool:
     if str(bin_) in os.environ.get("PATH", "").split(os.pathsep):
         return True
@@ -203,6 +240,8 @@ def komut_yukle(args) -> int:
         plan.append(f"proje listesi: {ayar}")
     if not args.path_ekleme:
         plan.append(f"PATH: {bin_} " + ("kullanıcı PATH'ine eklenecek" if WINDOWS else "PATH'te değilse ~/.bashrc'ye eklenecek"))
+    if WINDOWS and not ozel and not args.terminal_profili_yok:
+        plan.append(f"Windows Terminal profili: {wt_parca_dosyasi()}")
     print("Kurulum planı:\n  " + "\n  ".join(plan))
     onay("Devam edilsin mi?", args.evet)
 
@@ -214,6 +253,8 @@ def komut_yukle(args) -> int:
     print("  komutlar: " + ", ".join(str(y) for y in yazilan))
     if not args.path_ekleme:
         print(f"  PATH: {path_guncelle(bin_, True)}")
+    if WINDOWS and not ozel and not args.terminal_profili_yok:
+        print(f"  {wt_profili_yaz(bin_)}")
     print(f"  {lazygit_durumu()}")
     print("Yeni bir terminal aç; ardından:  pano ekle <proje>  ·  pano")
     return 0
@@ -237,6 +278,8 @@ def komut_kaldir(args) -> int:
             bos.rmdir()
         except OSError:
             pass
+    if WINDOWS and not ozel:
+        wt_profili_sil()
     print("Kaldırıldı. Proje listesi (pano ayar) ve projelerdeki .git/devir/ kayıtları yerinde kalır.")
     if not args.path_ekleme and (WINDOWS or ozel):
         print(f"  PATH: {path_guncelle(bin_, False)}")
@@ -270,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
         if ad == "yukle":
             a.add_argument("--ayar", help="pano proje listesi dosyası (WSL varsayılanı: Windows'taki)")
             a.add_argument("--pip-yok", action="store_true", help=argparse.SUPPRESS)  # testler için
+            a.add_argument("--terminal-profili-yok", action="store_true", help="Windows Terminal profili ekleme")
     args = p.parse_args(argv)
     try:
         return {"yukle": komut_yukle, "kaldir": komut_kaldir, "durum": komut_durum}[args.komut](args)
