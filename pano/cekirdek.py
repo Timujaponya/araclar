@@ -14,10 +14,21 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 BURASI = Path(__file__).resolve().parent
 POSIX = os.name != "nt"
+
+
+def _wsl_mi() -> bool:
+    try:
+        return POSIX and "microsoft" in Path("/proc/version").read_text().lower()
+    except OSError:
+        return False
+
+
+WSL = _wsl_mi()
 EN_FAZLA_ONIZLEME = 400  # izlenmeyen dosya için gösterilen satır
 
 
@@ -256,10 +267,25 @@ class Worktree:
     budanabilir: bool = False
     durum: Durum | None = None
     hata: str = ""
+    ham_yol: str = ""  # git'in yazdığı biçim (öteki ortamın yolu olabilir)
+    ana_onde: int | None = None  # ana dala göre
+    ana_geride: int | None = None
+    ana_birlesti: bool = False
+    son_zaman: str = ""  # en son değişiklik (değişen dosya ya da commit), ISO
 
     @property
     def erisilebilir(self) -> bool:
         return Path(self.yol).is_dir()
+
+    @property
+    def yerli(self) -> bool:
+        """Bu ortamın git'i mi açmış? Öteki ortamın worktree'si (WSL'de 'C:/..', Windows'ta '/mnt/..')
+        buradan silinmez: git yolu çözemez."""
+        if not self.ham_yol:
+            return True
+        if POSIX:
+            return not re.match(r"^[A-Za-z]:[\\/]", self.ham_yol)
+        return not self.ham_yol.startswith("/")
 
 
 def worktree_ayristir(metin: str, posix: bool = POSIX) -> list[Worktree]:
@@ -270,7 +296,7 @@ def worktree_ayristir(metin: str, posix: bool = POSIX) -> list[Worktree]:
         for satir in blok.splitlines():
             anahtar, _, deger = satir.partition(" ")
             if anahtar == "worktree":
-                w = Worktree(yol=yerel_yol(deger, posix) or deger)
+                w = Worktree(yol=yerel_yol(deger, posix) or deger, ham_yol=deger)
             elif w is None:
                 continue
             elif anahtar == "HEAD":
@@ -422,6 +448,7 @@ class DevirOzeti:
     kartlar: dict[str, dict] = field(default_factory=dict)
     okunmamis: dict[str, int] = field(default_factory=dict)
     uyarilar: list[str] = field(default_factory=list)
+    mesajlar: list[dict] = field(default_factory=list)  # son mesajlar; "yeni": okumamış alıcılar
 
     @property
     def toplam_okunmamis(self) -> int:
@@ -433,6 +460,17 @@ def okunmamis_say(mesajlar: list[dict], okundu: dict[str, int], ajanlar: set[str
     for ajan in sorted(ajanlar):
         bas = okundu.get(ajan, 0)
         sonuc[ajan] = sum(1 for m in mesajlar[bas:] if m.get("kime") in (ajan, "hepsi") and m.get("kimden") != ajan)
+    return sonuc
+
+
+def mesajlari_isaretle(mesajlar: list[dict], okundu: dict[str, int], ajanlar: set[str], son: int = 20) -> list[dict]:
+    """Son `son` mesaj; her birine onu henüz okumamış alıcıların listesi ("yeni") eklenir."""
+    sonuc = []
+    bas = max(0, len(mesajlar) - son)
+    for i, m in enumerate(mesajlar[bas:], start=bas):
+        alicilar = ajanlar - {m.get("kimden")} if m.get("kime") == "hepsi" else {m.get("kime")}
+        yeni = sorted(a for a in alicilar if a and i >= okundu.get(a, 0))
+        sonuc.append({**m, "yeni": yeni})
     return sonuc
 
 
@@ -451,7 +489,8 @@ def devir_oku(kok: str | Path) -> DevirOzeti:
             pass
     ajanlar = set(kartlar) | set(okundu) | {m.get("kime") for m in mesajlar if m.get("kime") not in (None, "hepsi")}
     uyarilar = [u for ad, k in kartlar.items() for u in devir.cakismalar(ad, k, kartlar)]
-    return DevirOzeti(kartlar=kartlar, okunmamis=okunmamis_say(mesajlar, okundu, ajanlar), uyarilar=uyarilar)
+    return DevirOzeti(kartlar=kartlar, okunmamis=okunmamis_say(mesajlar, okundu, ajanlar), uyarilar=uyarilar,
+                      mesajlar=mesajlari_isaretle(mesajlar, okundu, ajanlar))
 
 
 # --- proje özeti -------------------------------------------------------------
@@ -462,8 +501,30 @@ class ProjeOzeti:
     hata: str = ""
     durum: Durum | None = None
     son: Commit | None = None
+    ana: str = ""  # ana dal
     worktreeler: list[Worktree] = field(default_factory=list)
     devir: DevirOzeti = field(default_factory=DevirOzeti)
+
+    def ana_worktree(self) -> Worktree | None:
+        kok = self.proje.yerel or ""
+        return next((w for w in self.worktreeler if ayni_yol(w.yol, kok)), None)
+
+
+def iso_simdi_degil(zaman: float) -> str:
+    return datetime.fromtimestamp(zaman, timezone.utc).isoformat(timespec="seconds")
+
+
+def son_degisiklik(w: Worktree, en_fazla: int = 300) -> str:
+    """Değişen dosyaların en yenisinin zamanı; temizse HEAD commit'inin zamanı."""
+    enyeni = 0.0
+    for _, yol in (w.durum.dosyalar if w.durum else [])[:en_fazla]:
+        try:
+            enyeni = max(enyeni, (Path(w.yol) / yol).stat().st_mtime)
+        except OSError:
+            pass
+    if enyeni:
+        return iso_simdi_degil(enyeni)
+    return git(w.yol, "log", "-1", "--format=%cI", hata_yok=True).strip()
 
 
 def proje_ozeti(proje: Proje) -> ProjeOzeti:
@@ -478,21 +539,116 @@ def proje_ozeti(proje: Proje) -> ProjeOzeti:
     try:
         oz.durum = durum_oku(yerel)
         oz.son = son_commit(yerel)
+        oz.ana = ana_dal(yerel)
+        birlesmis = set()
+        if oz.ana:
+            birlesmis = set(git(yerel, "branch", "--format=%(refname:short)", "--merged", f"refs/heads/{oz.ana}",
+                                hata_yok=True).split())
         oz.worktreeler = worktreeler(yerel)
         for w in oz.worktreeler:
             if w.ciplak:
                 continue
+            if w.dal and oz.ana and w.dal != oz.ana:
+                if og := onde_geride(yerel, w.dal, oz.ana):
+                    w.ana_onde, w.ana_geride = og
+                w.ana_birlesti = w.dal in birlesmis
             if not w.erisilebilir:
                 w.hata = "klasör yok (budanabilir)"
                 continue
             try:
                 w.durum = oz.durum if ayni_yol(w.yol, yerel) else durum_oku(w.yol)
+                w.son_zaman = son_degisiklik(w)
             except Hata as e:
                 w.hata = str(e)
         oz.devir = devir_oku(yerel)
     except Hata as e:
         oz.hata = str(e)
     return oz
+
+
+# --- okunur gösterim ---------------------------------------------------------
+
+def kisa_ad(wt_yol: str, proje_yol: str) -> str:
+    """'.../.claude/worktrees/upbeat-x' -> 'claude · upbeat-x'; proje içindeyse göreli yol; ana klasör 'ana klasör'."""
+    if ayni_yol(wt_yol, proje_yol):
+        return "ana klasör"
+    s = saklama_yolu(wt_yol)
+    m = re.search(r"/\.([A-Za-z0-9_-]+)/worktrees/([^/]+)$", s)
+    if m:
+        return f"{m.group(1)} · {m.group(2)}"
+    p = saklama_yolu(proje_yol).rstrip("/") + "/"
+    if s.lower().startswith(p.lower()):
+        return s[len(p):]
+    return s
+
+
+def uzak_metni(d: Durum | None) -> str:
+    if d is None:
+        return "?"
+    if not d.upstream:
+        return "uzak yok"
+    if d.onde is None:
+        return f"{d.upstream} (yok)"
+    if not d.onde and not d.geride:
+        return "eşit"
+    return f"↑{d.onde} ↓{d.geride}"
+
+
+@dataclass(order=True)
+class Oneri:
+    seviye: int  # 0 temiz, 1 bilgi, 2 iş bekliyor, 3 sorun
+    metin: str = field(compare=False)
+
+
+TEMIZ, BILGI, IS, SORUN = 0, 1, 2, 3
+
+
+def worktree_onerileri(w: Worktree, ana: str, ana_klasor: bool = False) -> list[Oneri]:
+    """Worktree için "ne yapmalı?" listesi, en önemlisi başta."""
+    o: list[Oneri] = []
+    if w.hata:
+        o.append(Oneri(SORUN, w.hata))
+    d = w.durum
+    if d:
+        if d.cakisma:
+            o.append(Oneri(SORUN, f"{d.cakisma} dosyada çakışma: çöz"))
+        degisen = d.degisen - d.cakisma
+        if degisen:
+            o.append(Oneri(IS, f"{degisen} dosya commit bekliyor"))
+        if d.onde:
+            o.append(Oneri(IS, f"{d.onde} commit gönderilmedi (push)"))
+        if d.geride:
+            o.append(Oneri(IS, f"{d.geride} commit çekilmedi (pull)"))
+    if not w.dal and not w.ciplak and not w.hata:
+        o.append(Oneri(BILGI, "ayrık HEAD (dalda değil)"))
+    elif w.dal and ana and w.dal != ana and not ana_klasor:
+        if w.ana_birlesti and d and not d.degisen:
+            o.append(Oneri(BILGI, "ana dala girmiş: silinebilir"))
+        elif w.ana_onde:
+            o.append(Oneri(BILGI, f"ana dala göre {w.ana_onde} commit önde: birleştirilebilir"))
+        elif w.ana_geride:
+            o.append(Oneri(BILGI, f"ana daldan {w.ana_geride} commit geride"))
+    o.sort(reverse=True)
+    return o or [Oneri(TEMIZ, "temiz")]
+
+
+def proje_onerileri(oz: ProjeOzeti) -> list[Oneri]:
+    if oz.hata:
+        return [Oneri(SORUN, oz.hata)]
+    kok = oz.proje.yerel or ""
+    o: list[Oneri] = []
+    for w in oz.worktreeler:
+        ana_mi = ayni_yol(w.yol, kok)
+        for x in worktree_onerileri(w, oz.ana, ana_mi):
+            if x.seviye > TEMIZ:
+                o.append(x if ana_mi else Oneri(x.seviye, f"{kisa_ad(w.yol, kok)}: {x.metin}"))
+    if oz.devir.uyarilar:
+        o.append(Oneri(SORUN, "devir: iki asistan aynı alanda"))
+    for ajan, n in oz.devir.okunmamis.items():
+        if n:
+            o.append(Oneri(BILGI, f"{ajan} için {n} okunmamış mesaj"))
+    o.sort(reverse=True)
+    return o or [Oneri(TEMIZ, "temiz")]
 
 
 # --- rehber -----------------------------------------------------------------
@@ -532,8 +688,9 @@ def lazygit_kurulum_yardimi() -> str:
             "  https://github.com/jesseduffield/lazygit#ubuntu")
 
 
-def lazygit_komutu(kok: str, exe: str | None = None) -> tuple[list[str], dict[str, str]]:
-    """lazygit'i kullanıcının kendi ayarı + pano eklemeleriyle (customCommands) açan komut ve ortam."""
+def lazygit_komutu(kok: str, exe: str | None = None, panel: str | None = None) -> tuple[list[str], dict[str, str]]:
+    """lazygit'i kullanıcının kendi ayarı + pano eklemeleriyle (customCommands) açan komut ve ortam.
+    panel: açılışta odaklanacak panel (status, branch, log, stash)."""
     exe = exe or lazygit_yolu()
     if not exe:
         raise Hata(lazygit_kurulum_yardimi())
@@ -552,4 +709,5 @@ def lazygit_komutu(kok: str, exe: str | None = None) -> tuple[list[str], dict[st
         ayarlar.append(str(LAZYGIT_AYARI))
     if ayarlar:
         ortam["LG_CONFIG_FILE"] = ",".join(ayarlar)
-    return [exe, "-p", kok] if "GIT_DIR" not in ortam else [exe], ortam
+    argv = [exe, "-p", kok] if "GIT_DIR" not in ortam else [exe]
+    return argv + ([panel] if panel else []), ortam
