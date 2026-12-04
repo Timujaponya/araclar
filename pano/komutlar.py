@@ -72,6 +72,21 @@ def komut_dal(yol: str, dal: str | None) -> int:
     return 0
 
 
+def komut_rehber(duz: bool) -> int:
+    metin = c.rehber_metni()
+    if not duz and sys.stdout.isatty():
+        try:
+            from rich.console import Console
+            from rich.markdown import Markdown
+        except ImportError:
+            pass
+        else:
+            Console().print(Markdown(metin))
+            return 0
+    print(metin)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for akis in (sys.stdout, sys.stderr):
         if hasattr(akis, "reconfigure"):
@@ -91,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("dal", nargs="?")
     d.add_argument("--kok", default=".")
     alt.add_parser("ayar", help="ayar dosyasının yolu")
+    r = alt.add_parser("rehber", help="kullanım rehberi (arayüzde: ?)")
+    r.add_argument("--duz", action="store_true", help="biçimlendirmeden, olduğu gibi yaz")
     args = p.parse_args(argv)
     try:
         if args.komut == "ekle":
@@ -112,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
             return komut_ozet(os.path.abspath(args.yol))
         if args.komut == "dal":
             return komut_dal(os.path.abspath(args.kok), args.dal)
+        if args.komut == "rehber":
+            return komut_rehber(args.duz)
         if args.komut == "ayar":
             print(c.ayar_dosyasi())
             return 0

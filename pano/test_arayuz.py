@@ -84,6 +84,25 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
             await pilot.press("g")
             await self.bekle(app, pilot)
 
+    async def test_soru_isareti_rehberi_acar_ve_kapatir(self):
+        from arayuz import RehberEkrani
+        app = self.uygulama()
+        async with app.run_test(size=(140, 40)) as pilot:
+            await self.bekle(app, pilot)
+            await pilot.press("question_mark")
+            await pilot.pause()
+            self.assertIsInstance(app.screen, RehberEkrani)
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertNotIsInstance(app.screen, RehberEkrani)
+            await pilot.press("f1")
+            await pilot.pause()
+            self.assertIsInstance(app.screen, RehberEkrani)
+            await pilot.press("q")  # rehberde q uygulamayı değil rehberi kapatır
+            await pilot.pause()
+            self.assertNotIsInstance(app.screen, RehberEkrani)
+            self.assertTrue(app.is_running)
+
     async def test_ekle_ve_cikar(self):
         app = self.uygulama()
         async with app.run_test(size=(140, 40)) as pilot:

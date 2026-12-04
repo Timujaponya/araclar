@@ -10,7 +10,8 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Static, TabbedContent, Tabs, TabPane
+from textual.widgets import (Button, DataTable, Footer, Header, Input, Label, MarkdownViewer, Static, TabbedContent,
+                             Tabs, TabPane)
 
 import cekirdek as c
 
@@ -69,6 +70,26 @@ class OnayEkrani(ModalScreen[bool]):
         self.dismiss(False)
 
 
+class RehberEkrani(ModalScreen[None]):
+    BINDINGS = [Binding("escape", "kapat", "Kapat"), Binding("q", "kapat", "Kapat"),
+                Binding("question_mark", "kapat", "Kapat", show=False)]
+
+    def compose(self) -> ComposeResult:
+        try:
+            metin = c.rehber_metni()
+        except c.Hata as e:
+            metin = "# Rehber yok\n\n" + str(e)
+        with Vertical(id="rehber-kutu"):
+            yield MarkdownViewer(metin, show_table_of_contents=True, id="rehber")
+            yield Label("Esc / q: kapat · ↑↓ PgUp PgDn: kaydır · Tab: içindekiler", id="rehber-alt")
+
+    def on_mount(self) -> None:
+        self.query_one("#rehber").focus()
+
+    def action_kapat(self) -> None:
+        self.dismiss(None)
+
+
 class PanoUygulamasi(App):
     TITLE = "pano"
     SUB_TITLE = "projeler · dallar · worktree'ler · devir"
@@ -78,7 +99,9 @@ class PanoUygulamasi(App):
     #dosyalar { width: 2fr; }
     #fark-kaydir { width: 3fr; border-left: solid $primary-background; }
     #durum { height: 1; padding: 0 1; color: $text-muted; }
-    EkleEkrani, OnayEkrani { align: center middle; }
+    EkleEkrani, OnayEkrani, RehberEkrani { align: center middle; }
+    #rehber-kutu { width: 95%; height: 95%; border: thick $primary; background: $surface; }
+    #rehber-alt { height: 1; padding: 0 1; color: $text-muted; }
     #kutu { width: 80%; max-width: 100; height: auto; padding: 1 2; border: thick $primary; background: $surface; }
     .dugmeler { height: auto; margin-top: 1; }
     .dugmeler Button { margin-right: 2; }
@@ -89,6 +112,8 @@ class PanoUygulamasi(App):
         Binding("g", "lazygit", "lazygit"),
         Binding("a", "ekle", "Proje ekle"),
         Binding("x", "cikar", "Çıkar"),
+        Binding("question_mark", "rehber", "Rehber (?)", key_display="?"),
+        Binding("f1", "rehber", "Rehber", show=False),
         Binding("1", "sekme('sekme-wt')", "Worktree", show=False),
         Binding("2", "sekme('sekme-dal')", "Dallar", show=False),
         Binding("3", "sekme('sekme-deg')", "Değişenler", show=False),
@@ -272,7 +297,7 @@ class PanoUygulamasi(App):
         if oz and oz.proje.yerel:
             hedef = "ana klasör" if c.ayni_yol(hedef, oz.proje.yerel) else hedef.removeprefix(oz.proje.yerel).lstrip("/\\")
         self.durum_yaz(f"g → lazygit: {oz.proje.ad if oz else '-'} / {hedef or '-'} · Enter: satırdaki yer · "
-                       "a: ekle · x: çıkar · r: yenile · 1-4: sekmeler · Tab: tablolar")
+                       "a: ekle · x: çıkar · r: yenile · 1-4: sekmeler · Tab: tablolar · ?: rehber")
 
     def secili_worktree(self) -> c.Worktree | None:
         oz = self.secili_ozet()
@@ -354,6 +379,9 @@ class PanoUygulamasi(App):
         self.query_one("#devir", Static).update(t)
 
     # --- eylemler ------------------------------------------------------------
+
+    def action_rehber(self) -> None:
+        self.push_screen(RehberEkrani())
 
     def action_sekme(self, kimlik: str) -> None:
         self.query_one(TabbedContent).active = kimlik

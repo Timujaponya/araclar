@@ -495,6 +495,18 @@ def proje_ozeti(proje: Proje) -> ProjeOzeti:
     return oz
 
 
+# --- rehber -----------------------------------------------------------------
+
+REHBER = BURASI.parent / "REHBER.md"  # depoda ve kurulumda aynı yer
+
+
+def rehber_metni() -> str:
+    try:
+        return REHBER.read_text("utf-8")
+    except OSError as e:
+        raise Hata(f"rehber bulunamadı: {REHBER}") from e
+
+
 # --- lazygit -----------------------------------------------------------------
 
 LAZYGIT_AYARI = BURASI / "lazygit.yml"

@@ -150,6 +150,9 @@ class DepoTestleri(unittest.TestCase):
         kod, cikti = pano("dal", "ozellik", "--kok", str(self.ana))
         self.assertEqual(0, kod, cikti)
         self.assertIn("↑1 ↓0", cikti)
+        kod, cikti = pano("rehber")
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("# Kullanım rehberi", cikti)  # tty değilken olduğu gibi
         kod, cikti = pano("cikar", "deneme")
         self.assertEqual(0, kod, cikti)
         self.assertEqual([], c.projeleri_oku(self.ayar))

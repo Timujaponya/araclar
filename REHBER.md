@@ -4,6 +4,8 @@ Günlük işler için adım adım anlatım. Bütün komutlar ve ayrıntılar iç
 
 Kısaca: **pano** hangi projede, hangi worktree'de ne olduğunu gösterir ama hiçbir şeyi değiştirmez. Commit, birleştirme, push gibi işler **lazygit**'te yapılır; pano onu doğru klasörde açar. **devir** asistanlar (Claude, Codex) arasında kimin ne yaptığını tutar.
 
+Bu rehberi her zaman açabilirsin: terminalde `pano rehber`, panoda `?` (ya da `F1`; `Esc` kapatır).
+
 Komutlar PowerShell'de, Git Bash'te ve WSL'de aynıdır. Kurulumdan sonra ilk kez yeni bir terminal aç.
 
 ---
@@ -43,7 +45,7 @@ pano
 - **3 Değişenler**: seçili worktree'deki dosyalar. Bir dosyaya gelince sağda farkı görünür.
 - **4 Devir**: asistan kartları (görev, dal, sıradaki adım, açık karar) ve okunmamış mesaj sayısı.
 
-Gezinme: `Tab` proje tablosu ile alt sekmedeki tablo arasında geçer, `1`–`4` sekme değiştirir, `r` yeniler, `q` çıkar.
+Gezinme: `Tab` proje tablosu ile alt sekmedeki tablo arasında geçer, `1`–`4` sekme değiştirir, `r` yeniler, `?` bu rehberi açar, `q` çıkar.
 
 En alttaki satır `g`'ye basınca lazygit'in hangi projede ve hangi worktree'de açılacağını gösterir.
 

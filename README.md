@@ -64,6 +64,7 @@ pano liste                kayıtlı projeler
 pano ozet [YOL]           bir deponun özeti: worktree'ler, devir kartları, okunmamış mesajlar
 pano dal [DAL] [--kok YOL] dalların ana dala göre önde/geride ve birleşmiş durumu
 pano ayar                 proje listesi dosyasının yolu
+pano rehber [--duz]       kullanım rehberi (REHBER.md)
 ```
 
 ### Arayüz
@@ -82,6 +83,7 @@ pano ayar                 proje listesi dosyasının yolu
 | `a` / `x` | proje ekle / listeden çıkar (onaylı) |
 | `r` | yenile (lazygit'ten dönünce kendiliğinden yenilenir) |
 | `1`–`4` | sekmeler |
+| `?` / `F1` | kullanım rehberi (Esc ile kapanır) |
 | `Tab` | tablolar arasında gezin |
 | `q` | çık |
 

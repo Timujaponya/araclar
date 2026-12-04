@@ -99,7 +99,8 @@ def dosyalari_kopyala(klasor: Path) -> None:
         hedef.mkdir(parents=True, exist_ok=True)
         for ad in adlar:
             shutil.copy2(BURASI / alt / ad, hedef / ad)
-    shutil.copy2(BURASI / "gereksinimler.txt", klasor / "gereksinimler.txt")
+    for ad in ("gereksinimler.txt", "REHBER.md"):
+        shutil.copy2(BURASI / ad, klasor / ad)
 
 
 def venv_kur(klasor: Path, pip: bool) -> None:
@@ -229,7 +230,8 @@ def komut_kaldir(args) -> int:
             b.unlink()
     for alt in ("devir", "pano", "venv"):
         shutil.rmtree(klasor / alt, ignore_errors=True)
-    (klasor / "gereksinimler.txt").unlink(missing_ok=True)
+    for ad in ("gereksinimler.txt", "REHBER.md"):
+        (klasor / ad).unlink(missing_ok=True)
     for bos in (klasor / "bin", klasor):
         try:
             bos.rmdir()
