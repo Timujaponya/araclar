@@ -65,12 +65,16 @@ def wsl_mi() -> bool:
 
 def windows_ev_klasoru() -> Path | None:
     """WSL içinden Windows kullanıcı klasörü (/mnt/c/Users/<ad>)."""
-    try:
-        r = subprocess.run(["cmd.exe", "/c", "echo %USERPROFILE%"], capture_output=True, text=True, timeout=20, cwd="/mnt/c")
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    yol = _devir().wsl_yolu(r.stdout.strip())
-    return Path(yol) if yol and Path(yol).is_dir() else None
+    # Windows PATH'i WSL'e aktarılmıyor olabilir (appendWindowsPath=false): tam yolu da dene.
+    for cmd in ("cmd.exe", "/mnt/c/Windows/System32/cmd.exe"):
+        try:
+            r = subprocess.run([cmd, "/c", "echo %USERPROFILE%"], capture_output=True, text=True, timeout=20, cwd="/mnt/c")
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        yol = _devir().wsl_yolu(r.stdout.strip())
+        if yol and Path(yol).is_dir():
+            return Path(yol)
+    return None
 
 
 def baslaticilar(bin_: Path) -> list[Path]:
