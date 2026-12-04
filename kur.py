@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""
+araclar: devir + pano'yu bu makineye tek komutla kurar.
+
+  python kur.py yukle  [--klasor DIR] [--path-ekleme] [--evet] [--ayar DOSYA]
+  python kur.py kaldir [--klasor DIR] [--path-ekleme] [--evet]
+  python kur.py durum  [--klasor DIR]
+
+Windows: %LOCALAPPDATA%\\araclar (venv dahil), komutlar %LOCALAPPDATA%\\araclar\\bin (kullanıcı PATH'ine
+eklenir): devir.cmd/pano.cmd (PowerShell, cmd) ve devir/pano (Git Bash).
+WSL/Linux: ~/.local/share/araclar, komutlar ~/.local/bin/{devir,pano}. WSL'de proje listesi Windows'takiyle
+ortaktır (PANO_AYAR -> /mnt/c/Users/<ad>/.config/pano/projeler.json).
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+BURASI = Path(__file__).resolve().parent
+ISARET = "araclar-baslatici"  # yalnızca bu işareti taşıyan başlatıcılar silinir/üzerine yazılır
+DEVIR_DOSYALARI = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
+PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "lazygit.yml")
+KOMUTLAR = ("devir", "pano")
+WINDOWS = os.name == "nt"
+
+
+def _devir():
+    spec = importlib.util.spec_from_file_location("devir_arac", BURASI / "devir" / "devir.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class Hata(Exception):
+    pass
+
+
+# --- yerler ------------------------------------------------------------------
+
+def varsayilan_klasor() -> Path:
+    if WINDOWS:
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "araclar"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "araclar"
+
+
+def bin_klasoru(klasor: Path, ozel: bool) -> Path:
+    return klasor / "bin" if WINDOWS or ozel else Path.home() / ".local" / "bin"
+
+
+def venv_python(klasor: Path) -> Path:
+    return klasor / "venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+
+
+def wsl_mi() -> bool:
+    try:
+        return not WINDOWS and "microsoft" in Path("/proc/version").read_text().lower()
+    except OSError:
+        return False
+
+
+def windows_ev_klasoru() -> Path | None:
+    """WSL içinden Windows kullanıcı klasörü (/mnt/c/Users/<ad>)."""
+    try:
+        r = subprocess.run(["cmd.exe", "/c", "echo %USERPROFILE%"], capture_output=True, text=True, timeout=20, cwd="/mnt/c")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    yol = _devir().wsl_yolu(r.stdout.strip())
+    return Path(yol) if yol and Path(yol).is_dir() else None
+
+
+def baslaticilar(bin_: Path) -> list[Path]:
+    sonuc = []
+    for ad in KOMUTLAR:
+        sonuc += [bin_ / f"{ad}.cmd", bin_ / ad] if WINDOWS else [bin_ / ad]
+    return sonuc
+
+
+def bizim_mi(dosya: Path) -> bool:
+    try:
+        return ISARET in dosya.read_text("utf-8", errors="replace")[:500]
+    except OSError:
+        return False
+
+
+# --- adımlar -----------------------------------------------------------------
+
+def dosyalari_kopyala(klasor: Path) -> None:
+    for alt, adlar in (("devir", DEVIR_DOSYALARI), ("pano", PANO_DOSYALARI)):
+        hedef = klasor / alt
+        hedef.mkdir(parents=True, exist_ok=True)
+        for ad in adlar:
+            shutil.copy2(BURASI / alt / ad, hedef / ad)
+    shutil.copy2(BURASI / "gereksinimler.txt", klasor / "gereksinimler.txt")
+
+
+def venv_kur(klasor: Path, pip: bool) -> None:
+    py = venv_python(klasor)
+    if not py.exists():
+        print("  venv oluşturuluyor…")
+        argv = [sys.executable, "-m", "venv", str(klasor / "venv")] + ([] if pip else ["--without-pip"])
+        if subprocess.run(argv).returncode != 0:
+            raise Hata("venv oluşturulamadı (Ubuntu'da: sudo apt install python3-venv)")
+    if pip:
+        print("  Textual kuruluyor (venv içine)…")
+        r = subprocess.run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check",
+                            "-r", str(klasor / "gereksinimler.txt")])
+        if r.returncode != 0:
+            raise Hata("pip install başarısız")
+
+
+def baslaticilari_yaz(klasor: Path, bin_: Path, ayar: str | None) -> list[Path]:
+    bin_.mkdir(parents=True, exist_ok=True)
+    py = venv_python(klasor)
+    hedefler = {"devir": klasor / "devir" / "devir.py", "pano": klasor / "pano"}
+    yazilan = []
+    for ad, hedef in hedefler.items():
+        if WINDOWS:
+            cmd = bin_ / f"{ad}.cmd"
+            cmd.write_text(f'@rem {ISARET}\r\n@"{py}" "{hedef}" %*\r\n', encoding="utf-8")
+            yazilan.append(cmd)
+        sh = bin_ / ad
+        if sh.exists() and not bizim_mi(sh):
+            raise Hata(f"{sh} başka bir araca ait; üzerine yazılmadı (--klasor ile başka yere kur)")
+        ortam = f': "${{PANO_AYAR:={ayar}}}"; export PANO_AYAR\n' if ayar and ad == "pano" else ""
+        sh.write_text(f'#!/bin/sh\n# {ISARET}\n{ortam}exec "{py.as_posix()}" "{hedef.as_posix()}" "$@"\n',
+                      encoding="utf-8", newline="\n")
+        sh.chmod(0o755)
+        yazilan.append(sh)
+    return yazilan
+
+
+def path_te_mi(bin_: Path) -> bool:
+    if str(bin_) in os.environ.get("PATH", "").split(os.pathsep):
+        return True
+    if WINDOWS:
+        return False
+    try:  # oturum açılışında (.profile) ekleniyor mu?
+        r = subprocess.run(["bash", "-lc", 'printf %s "$PATH"'], capture_output=True, text=True, timeout=20)
+        return str(bin_) in r.stdout.split(":")
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def path_guncelle(bin_: Path, ekle: bool) -> str:
+    d = _devir()
+    if WINDOWS:
+        return d._windows_path(bin_, ekle)
+    if ekle and path_te_mi(bin_):
+        return "PATH'te zaten var"
+    return d._unix_path(bin_, ekle)
+
+
+def lazygit_durumu() -> str:
+    sys.path.insert(0, str(BURASI / "pano"))
+    import cekirdek
+    yol = cekirdek.lazygit_yolu()
+    if yol:
+        try:
+            surum = subprocess.run([yol, "--version"], capture_output=True, text=True, timeout=20).stdout
+            surum = next((p.split("=", 1)[1] for p in surum.split(", ") if p.startswith("version=")), "?")
+        except (OSError, subprocess.TimeoutExpired):
+            surum = "?"
+        return f"lazygit {surum}: {yol}"
+    return cekirdek.lazygit_kurulum_yardimi()
+
+
+def onay(soru: str, evet: bool) -> None:
+    if evet:
+        return
+    if not sys.stdin.isatty():
+        raise Hata("onay gerekli: etkileşimsiz çalıştırmada --evet ver")
+    try:
+        cevap = input(f"{soru} [e/H] ")
+    except EOFError:  # Windows'ta NUL da "tty" sayılır
+        raise Hata("onay gerekli: etkileşimsiz çalıştırmada --evet ver") from None
+    if cevap.strip().lower() not in ("e", "evet", "y", "yes"):
+        raise Hata("vazgeçildi")
+
+
+# --- komutlar ----------------------------------------------------------------
+
+def komut_yukle(args) -> int:
+    ozel = args.klasor is not None
+    klasor = (args.klasor or varsayilan_klasor()).resolve()
+    bin_ = bin_klasoru(klasor, ozel)
+    ayar = args.ayar
+    if ayar is None and wsl_mi():
+        ev = windows_ev_klasoru()
+        ayar = str(ev / ".config" / "pano" / "projeler.json") if ev else None
+    plan = [f"araçlar: {klasor}", f"komutlar: {bin_} ({', '.join(KOMUTLAR)})",
+            "bağımlılık: " + ("Textual, ayrı venv'e (pip, internet gerekir)" if not args.pip_yok else "yok (--pip-yok)")]
+    if ayar:
+        plan.append(f"proje listesi: {ayar}")
+    if not args.path_ekleme:
+        plan.append(f"PATH: {bin_} " + ("kullanıcı PATH'ine eklenecek" if WINDOWS else "PATH'te değilse ~/.bashrc'ye eklenecek"))
+    print("Kurulum planı:\n  " + "\n  ".join(plan))
+    onay("Devam edilsin mi?", args.evet)
+
+    klasor.mkdir(parents=True, exist_ok=True)
+    dosyalari_kopyala(klasor)
+    venv_kur(klasor, not args.pip_yok)
+    yazilan = baslaticilari_yaz(klasor, bin_, ayar)
+    print(f"Kuruldu: {klasor}")
+    print("  komutlar: " + ", ".join(str(y) for y in yazilan))
+    if not args.path_ekleme:
+        print(f"  PATH: {path_guncelle(bin_, True)}")
+    print(f"  {lazygit_durumu()}")
+    print("Yeni bir terminal aç; ardından:  pano ekle <proje>  ·  pano")
+    return 0
+
+
+def komut_kaldir(args) -> int:
+    ozel = args.klasor is not None
+    klasor = (args.klasor or varsayilan_klasor()).resolve()
+    bin_ = bin_klasoru(klasor, ozel)
+    print(f"Kaldırılacak: {klasor} (devir/, pano/, venv/) ve {bin_} içindeki devir/pano başlatıcıları")
+    onay("Devam edilsin mi?", args.evet)
+    for b in baslaticilar(bin_):
+        if b.exists() and bizim_mi(b):
+            b.unlink()
+    for alt in ("devir", "pano", "venv"):
+        shutil.rmtree(klasor / alt, ignore_errors=True)
+    (klasor / "gereksinimler.txt").unlink(missing_ok=True)
+    for bos in (klasor / "bin", klasor):
+        try:
+            bos.rmdir()
+        except OSError:
+            pass
+    print("Kaldırıldı. Proje listesi (pano ayar) ve projelerdeki .git/devir/ kayıtları yerinde kalır.")
+    if not args.path_ekleme and (WINDOWS or ozel):
+        print(f"  PATH: {path_guncelle(bin_, False)}")
+    return 0
+
+
+def komut_durum(args) -> int:
+    ozel = args.klasor is not None
+    klasor = (args.klasor or varsayilan_klasor()).resolve()
+    bin_ = bin_klasoru(klasor, ozel)
+    print(f"kurulum: {klasor} ({'var' if (klasor / 'pano').is_dir() else 'yok'})")
+    for b in baslaticilar(bin_):
+        print(f"  {b}: {'var' if b.exists() else 'yok'}")
+    print(f"  PATH: {'evet' if path_te_mi(bin_) else 'hayır'}")
+    print(f"  {lazygit_durumu()}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    for akis in (sys.stdout, sys.stderr):
+        if hasattr(akis, "reconfigure"):
+            akis.reconfigure(encoding="utf-8")
+    p = argparse.ArgumentParser(prog="kur.py", description="devir + pano kurulumu")
+    alt = p.add_subparsers(dest="komut", required=True)
+    for ad in ("yukle", "kaldir", "durum"):
+        a = alt.add_parser(ad)
+        a.add_argument("--klasor", type=Path, help="kurulum klasörü (komutlar <klasor>/bin)")
+        if ad != "durum":
+            a.add_argument("--path-ekleme", action="store_true", help="PATH'e dokunma")
+            a.add_argument("--evet", action="store_true", help="onay sorma")
+        if ad == "yukle":
+            a.add_argument("--ayar", help="pano proje listesi dosyası (WSL varsayılanı: Windows'taki)")
+            a.add_argument("--pip-yok", action="store_true", help=argparse.SUPPRESS)  # testler için
+    args = p.parse_args(argv)
+    try:
+        return {"yukle": komut_yukle, "kaldir": komut_kaldir, "durum": komut_durum}[args.komut](args)
+    except Hata as e:
+        print(f"kur: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
