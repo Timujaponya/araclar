@@ -160,11 +160,12 @@ class Aday:
     ham_yol: str = ""  # git'e verilecek biçim
     uygun: bool = True
     neden: str = ""  # uygun değilse
+    gorunen: str = ""  # worktree'nin kısa adı (claude · x)
 
     @property
     def etiket(self) -> str:
         if self.tur == "worktree":
-            return f"worktree {self.yol}  +  dal {self.dal}"
+            return f"worktree {self.gorunen or self.yol} + dal {self.dal}"
         return f"dal {self.dal}"
 
 
@@ -176,7 +177,7 @@ def temizlik_adaylari(oz: c.ProjeOzeti, dallar: list[c.Dal] | None = None) -> li
     for w in oz.worktreeler:
         if c.ayni_yol(w.yol, kok) or not w.dal or w.dal == oz.ana or not w.ana_birlesti:
             continue
-        a = Aday("worktree", w.dal, w.yol, w.ham_yol or w.yol)
+        a = Aday("worktree", w.dal, w.yol, w.ham_yol or w.yol, gorunen=c.kisa_ad(w.yol, kok))
         if not w.erisilebilir:
             a.uygun, a.neden = False, "klasör yok: lazygit'te worktree'yi kaldır ya da 'git worktree prune'"
         elif not w.yerli:

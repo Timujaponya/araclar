@@ -20,6 +20,7 @@ EkleEkrani, OnayEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani { align: cent
 .alt-not { height: auto; padding: 0 1; color: $text-muted; }
 .kutu { width: 85%; max-width: 120; height: auto; max-height: 90%; padding: 1 2; border: thick $primary;
         background: $surface; }
+.kutu Label, .kutu Static { width: 100%; }
 .kutu SelectionList { height: auto; max-height: 20; margin-top: 1; }
 .kutu .liste-bos { color: $text-muted; margin-top: 1; }
 .dugmeler { height: auto; margin-top: 1; }
