@@ -1,139 +1,124 @@
-"""pano'nun Textual arayüzü. Yalnızca okur; yazan git işleri lazygit'te (g / Enter)."""
+"""pano'nun Textual arayüzü. Yalnızca okur; yazan git işleri lazygit'te (g / Enter) ya da onaylı
+temizlikte (k)."""
 from __future__ import annotations
 
 import subprocess
+from datetime import datetime
 
 from rich.syntax import Syntax
 from rich.text import Text
 from textual import on, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import (Button, DataTable, Footer, Header, Input, Label, MarkdownViewer, Static, TabbedContent,
-                             Tabs, TabPane)
+from textual.widgets import DataTable, Footer, Header, Input, Static, TabbedContent, Tabs, TabPane
 
 import cekirdek as c
+import eylemler as e
+import gecmis as gm
+from ekranlar import CSS as EKRAN_CSS
+from ekranlar import EkleEkrani, OnayEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani
 
-
-def _og(d: c.Durum | None) -> str:
-    if d is None or d.onde is None:
-        return "-"
-    return f"↑{d.onde} ↓{d.geride}"
+RENK = {c.SORUN: "bold red", c.IS: "yellow", c.BILGI: "cyan", c.TEMIZ: "green"}
+SERIT = ["#4ea1ff", "#f07178", "#c3e88d", "#ffcb6b", "#c792ea", "#89ddff", "#f78c6c", "#82aaff"]
+SIRALAR = [("ad", "ada göre"), ("is", "iş bekleyen önce"), ("zaman", "son commit'e göre")]
 
 
 def _kisa_tarih(iso: str) -> str:
     return iso[:16].replace("T", " ")
 
 
-class EkleEkrani(ModalScreen[str | None]):
-    BINDINGS = [Binding("escape", "iptal", "Vazgeç")]
-
-    def compose(self) -> ComposeResult:
-        with Vertical(id="kutu"):
-            yield Label("Proje ekle: depo yolu (Windows 'C:/..' veya WSL '/mnt/c/..'; worktree verilirse ana depo eklenir)")
-            yield Input(placeholder="C:/Users/.../proje", id="yol")
-            with Horizontal(classes="dugmeler"):
-                yield Button("Ekle", variant="primary", id="tamam")
-                yield Button("Vazgeç", id="iptal")
-
-    @on(Input.Submitted)
-    @on(Button.Pressed, "#tamam")
-    def tamam(self) -> None:
-        self.dismiss(self.query_one("#yol", Input).value.strip() or None)
-
-    @on(Button.Pressed, "#iptal")
-    def action_iptal(self) -> None:
-        self.dismiss(None)
+def _oneri_metni(oneriler: list[c.Oneri], en_fazla: int = 1) -> Text:
+    ilk = oneriler[0]
+    t = Text(" · ".join(o.metin for o in oneriler[:en_fazla]), style=RENK[ilk.seviye])
+    if len(oneriler) > en_fazla:
+        t.append(f"  +{len(oneriler) - en_fazla}", style="dim")
+    return t
 
 
-class OnayEkrani(ModalScreen[bool]):
-    BINDINGS = [Binding("escape", "hayir", "Vazgeç"), Binding("e", "evet", "Evet")]
-
-    def __init__(self, soru: str) -> None:
-        super().__init__()
-        self.soru = soru
-
-    def compose(self) -> ComposeResult:
-        with Vertical(id="kutu"):
-            yield Label(self.soru)
-            with Horizontal(classes="dugmeler"):
-                yield Button("Evet (e)", variant="error", id="evet")
-                yield Button("Vazgeç (Esc)", id="hayir")
-
-    @on(Button.Pressed, "#evet")
-    def action_evet(self) -> None:
-        self.dismiss(True)
-
-    @on(Button.Pressed, "#hayir")
-    def action_hayir(self) -> None:
-        self.dismiss(False)
+def _nokta(seviye: int) -> Text:
+    return Text("●", style=RENK[seviye])
 
 
-class RehberEkrani(ModalScreen[None]):
-    BINDINGS = [Binding("escape", "kapat", "Kapat"), Binding("q", "kapat", "Kapat"),
-                Binding("question_mark", "kapat", "Kapat", show=False)]
+def grafik_metni(satir: gm.GrafikSatiri) -> Text:
+    t = Text()
+    for karakter, serit in gm.cizgiye_cevir(satir.grafik):
+        t.append(karakter, style=SERIT[serit % len(SERIT)] if karakter.strip() else "")
+    return t
 
-    def compose(self) -> ComposeResult:
-        try:
-            metin = c.rehber_metni()
-        except c.Hata as e:
-            metin = "# Rehber yok\n\n" + str(e)
-        with Vertical(id="rehber-kutu"):
-            yield MarkdownViewer(metin, show_table_of_contents=True, id="rehber")
-            yield Label("Esc / q: kapat · ↑↓ PgUp PgDn: kaydır · Tab: içindekiler", id="rehber-alt")
 
-    def on_mount(self) -> None:
-        self.query_one("#rehber").focus()
-
-    def action_kapat(self) -> None:
-        self.dismiss(None)
+def refler_metni(refler: list[gm.Ref]) -> Text:
+    t = Text()
+    stil = {"head": "bold reverse #4ea1ff", "dal": "bold #89ddff", "uzak": "#c792ea", "etiket": "bold #ffcb6b",
+            "ayrik": "bold reverse red"}
+    for r in refler:
+        t.append(f" {r.ad} ", style=stil[r.tur])
+        t.append(" ")
+    return t
 
 
 class PanoUygulamasi(App):
     TITLE = "pano"
     SUB_TITLE = "projeler · dallar · worktree'ler · devir"
-    CSS = """
+    CSS = EKRAN_CSS + """
+    #filtre { display: none; height: 3; }
+    #filtre.acik { display: block; }
     #projeler { height: 1fr; min-height: 5; }
     #ayrinti { height: 2fr; }
     #dosyalar { width: 2fr; }
     #fark-kaydir { width: 3fr; border-left: solid $primary-background; }
+    #gecmis { width: 3fr; }
+    #commit-kaydir { width: 2fr; border-left: solid $primary-background; padding: 0 1; }
     #durum { height: 1; padding: 0 1; color: $text-muted; }
-    EkleEkrani, OnayEkrani, RehberEkrani { align: center middle; }
-    #rehber-kutu { width: 95%; height: 95%; border: thick $primary; background: $surface; }
-    #rehber-alt { height: 1; padding: 0 1; color: $text-muted; }
-    #kutu { width: 80%; max-width: 100; height: auto; padding: 1 2; border: thick $primary; background: $surface; }
-    .dugmeler { height: auto; margin-top: 1; }
-    .dugmeler Button { margin-right: 2; }
     """
     BINDINGS = [
         Binding("q", "quit", "Çık"),
-        Binding("r", "yenile", "Yenile"),
         Binding("g", "lazygit", "lazygit"),
-        Binding("a", "ekle", "Proje ekle"),
-        Binding("x", "cikar", "Çıkar"),
-        Binding("question_mark", "rehber", "Rehber (?)", key_display="?"),
+        Binding("o", "ac('gezgin')", "Klasör"),
+        Binding("c", "ac('vscode')", "VS Code"),
+        Binding("t", "ac('terminal')", "Terminal"),
+        Binding("e", "ac('godot')", "Godot"),
+        Binding("k", "temizle", "Temizle"),
+        Binding("f", "fetch", "Fetch"),
+        Binding("slash", "ara", "Ara", key_display="/"),
+        Binding("question_mark", "rehber", "Rehber", key_display="?"),
+        Binding("r", "yenile", "Yenile", show=False),
+        Binding("a", "ekle", "Proje ekle", show=False),
+        Binding("T", "tara", "Depo tara", show=False),
+        Binding("x", "cikar", "Listeden çıkar", show=False),
+        Binding("b", "is_bekleyenler", "Yalnız iş bekleyenler", show=False),
+        Binding("s", "sirala", "Sırala", show=False),
         Binding("f1", "rehber", "Rehber", show=False),
         Binding("1", "sekme('sekme-wt')", "Worktree", show=False),
         Binding("2", "sekme('sekme-dal')", "Dallar", show=False),
         Binding("3", "sekme('sekme-deg')", "Değişenler", show=False),
         Binding("4", "sekme('sekme-devir')", "Devir", show=False),
+        Binding("5", "sekme('sekme-gecmis')", "Geçmiş", show=False),
     ]
 
-    def __init__(self, ayar=None, lazygit_calistir=None) -> None:
+    def __init__(self, ayar=None, lazygit_calistir=None, baslat=None, aralik: int = 30) -> None:
         super().__init__()
         self.ayar = ayar  # testlerde geçici ayar dosyası
         self.projeler: list[c.Proje] = []
         self.ozetler: dict[str, c.ProjeOzeti] = {}
         self.secili: str | None = None
         self.secili_wt: str | None = None
-        self.dallari_yuklenen: str | None = None
+        self.ayrinti_imzasi: tuple | None = None  # dallar/geçmiş hangi duruma göre yüklendi
+        self.bekleyen = 0  # süren özet okumaları
+        self.son_yenileme = ""
+        self.filtre = ""
+        self.sadece_is = False
+        self.sira = 0
+        self.aralik = aralik
         self.lazygit_calistir = lazygit_calistir or self._lazygit_calistir
+        self.baslat = baslat or e.baslat
 
     # --- düzen ---------------------------------------------------------------
 
     def compose(self) -> ComposeResult:
         yield Header()
+        yield Input(placeholder="proje ara (ad ya da yol) · Enter: tamam · Esc: temizle", id="filtre")
         yield DataTable(id="projeler", cursor_type="row", zebra_stripes=True)
         with TabbedContent(id="ayrinti", initial="sekme-wt"):
             with TabPane("1 Worktree'ler", id="sekme-wt"):
@@ -148,17 +133,29 @@ class PanoUygulamasi(App):
             with TabPane("4 Devir", id="sekme-devir"):
                 with VerticalScroll():
                     yield Static(id="devir")
+            with TabPane("5 Geçmiş", id="sekme-gecmis"):
+                with Horizontal():
+                    yield DataTable(id="gecmis", cursor_type="row", show_header=False)
+                    with VerticalScroll(id="commit-kaydir"):
+                        yield Static(id="commit")
         yield Static(id="durum")
         yield Footer()
 
     def on_mount(self) -> None:
         self.query_one("#projeler", DataTable).add_columns(
-            "Proje", "Dal", "Değişen", "Upstream", "Worktree", "Devir", "Okunmamış", "Son commit")
-        self.query_one("#worktreeler", DataTable).add_columns("Klasör", "Dal", "Değişen", "Upstream", "Not")
-        self.query_one("#dallar", DataTable).add_columns("Dal", "Son commit", "Ana dala göre", "Birleşmiş", "Upstream", "Konu")
+            "", "Proje", "Ne yapmalı?", "Dal", "Değişen", "Uzak", "Worktree", "Devir", "Son commit")
+        self.query_one("#worktreeler", DataTable).add_columns(
+            "", "Worktree", "Dal", "Ne yapmalı?", "Değişen", "Uzak", "Ana dala göre", "Son değişiklik")
+        self.query_one("#dallar", DataTable).add_columns(
+            "Dal", "Son commit", "Ana dala göre", "Birleşmiş", "Uzak", "Konu")
         self.query_one("#dosyalar", DataTable).add_columns("Kod", "Dosya")
+        self.query_one("#gecmis", DataTable).add_columns("Grafik", "Commit", "Yazar", "Ne zaman")
         self.query_one(TabbedContent).query_one(Tabs).can_focus = False  # Tab: projeler <-> sekmedeki tablo
+        self.query_one("#filtre", Input).can_focus = False  # yalnızca / ile açılınca
+        self.query_one("#projeler", DataTable).focus()
         self.action_yenile()
+        if self.aralik > 0:
+            self.set_interval(self.aralik, self.otomatik_yenile)
 
     def durum_yaz(self, metin: str) -> None:
         self.query_one("#durum", Static).update(Text(metin))
@@ -166,19 +163,27 @@ class PanoUygulamasi(App):
     # --- yükleme -------------------------------------------------------------
 
     def action_yenile(self) -> None:
+        self.ayrinti_imzasi = None  # dallar ve geçmiş de yeniden okunsun
+        self.yenile()
+
+    def otomatik_yenile(self) -> None:
+        if isinstance(self.screen, ModalScreen) or self.bekleyen:
+            return
+        self.yenile()
+
+    def yenile(self) -> None:
         try:
             self.projeler = c.projeleri_oku(self.ayar)
-        except c.Hata as e:
-            self.notify(str(e), severity="error")
+        except c.Hata as hata:
+            self.notify(str(hata), severity="error")
             self.projeler = []
         adlar = {p.ad for p in self.projeler}
         self.ozetler = {a: o for a, o in self.ozetler.items() if a in adlar}
-        self.dallari_yuklenen = None
         if not self.projeler:
-            self.durum_yaz(f"Kayıtlı proje yok · 'a' ile ekle · ayar: {c.ayar_dosyasi() if self.ayar is None else self.ayar}")
-        else:
-            self.durum_yaz(f"{len(self.projeler)} proje okunuyor…")
+            yer = c.ayar_dosyasi() if self.ayar is None else self.ayar
+            self.durum_yaz(f"Kayıtlı proje yok · a: ekle · T: klasörde depo tara · ?: rehber · ayar: {yer}")
         self.projeleri_ciz()
+        self.bekleyen = len(self.projeler)
         for p in self.projeler:
             self.ozet_yukle(p)
 
@@ -188,6 +193,9 @@ class PanoUygulamasi(App):
         self.call_from_thread(self.ozet_geldi, oz)
 
     def ozet_geldi(self, oz: c.ProjeOzeti) -> None:
+        self.bekleyen = max(0, self.bekleyen - 1)
+        if not self.bekleyen:
+            self.son_yenileme = datetime.now().strftime("%H:%M:%S")
         if not any(p.ad == oz.proje.ad for p in self.projeler):
             return
         self.ozetler[oz.proje.ad] = oz
@@ -198,30 +206,55 @@ class PanoUygulamasi(App):
 
     # --- proje tablosu -------------------------------------------------------
 
+    def gorunen_projeler(self) -> list[c.Proje]:
+        liste = list(self.projeler)
+        if self.filtre:
+            f = self.filtre.lower()
+            liste = [p for p in liste if f in p.ad.lower() or f in p.yol.lower()]
+        if self.sadece_is:
+            liste = [p for p in liste if (oz := self.ozetler.get(p.ad)) is None
+                     or c.proje_onerileri(oz)[0].seviye >= c.IS]
+        anahtar = SIRALAR[self.sira][0]
+        if anahtar == "is":
+            liste.sort(key=lambda p: -c.proje_onerileri(self.ozetler[p.ad])[0].seviye if p.ad in self.ozetler else 0)
+        elif anahtar == "zaman":
+            liste.sort(key=lambda p: (self.ozetler.get(p.ad) and self.ozetler[p.ad].son
+                                      and self.ozetler[p.ad].son.tarih) or "", reverse=True)
+        return liste
+
     def projeleri_ciz(self) -> None:
         tablo = self.query_one("#projeler", DataTable)
         tablo.clear()
-        for p in self.projeler:
+        gorunen = self.gorunen_projeler()
+        for p in gorunen:
             oz = self.ozetler.get(p.ad)
             if oz is None:
-                tablo.add_row(p.ad, "…", "", "", "", "", "", "", key=p.ad)
-            elif oz.hata:
-                tablo.add_row(p.ad, Text("! " + oz.hata, style="red"), "", "", "", "", "", "", key=p.ad)
-            else:
-                d = oz.durum
-                kartlar = oz.devir.kartlar
-                aktif = sum(1 for k in kartlar.values() if k.get("durum") in ("aktif", "beklemede"))
-                devir = f"{aktif}/{len(kartlar)}" if kartlar else "-"
-                if oz.devir.uyarilar:
-                    devir = Text(devir + " ÇAKIŞMA", style="bold red")
-                okunmamis = ", ".join(f"{a} {n}" for a, n in oz.devir.okunmamis.items() if n) or "-"
-                degisen = Text(str(d.degisen), style="yellow" if d.degisen else "green")
-                tablo.add_row(p.ad, d.dal or "(ayrık)", degisen, _og(d), str(len(oz.worktreeler)), devir, okunmamis,
-                              f"{oz.son.oid} {oz.son.konu}" if oz.son else "-", key=p.ad)
-        if self.projeler:
-            adlar = [p.ad for p in self.projeler]
+                tablo.add_row(Text("○", style="dim"), p.ad, Text("okunuyor…", style="dim"), "", "", "", "", "", "",
+                              key=p.ad)
+                continue
+            oneriler = c.proje_onerileri(oz)
+            if oz.hata:
+                tablo.add_row(_nokta(c.SORUN), p.ad, _oneri_metni(oneriler), "", "", "", "", "", "", key=p.ad)
+                continue
+            d = oz.durum
+            kartlar = oz.devir.kartlar
+            aktif = sum(1 for k in kartlar.values() if k.get("durum") in ("aktif", "beklemede"))
+            devir = Text(f"{aktif}/{len(kartlar)}" if kartlar else "-")
+            if oz.devir.toplam_okunmamis:
+                devir.append(f" ✉{oz.devir.toplam_okunmamis}", style="cyan")
+            if oz.devir.uyarilar:
+                devir.append(" ÇAKIŞMA", style="bold red")
+            degisen = Text(str(d.degisen), style="yellow" if d.degisen else "green")
+            son = Text(f"{oz.son.konu} ", overflow="ellipsis") if oz.son else Text("-")
+            if oz.son:
+                son.append(c.devir.yas(oz.son.tarih), style="dim")
+            tablo.add_row(_nokta(oneriler[0].seviye), Text(p.ad, style="bold"), _oneri_metni(oneriler),
+                          d.dal or "(ayrık)", degisen, c.uzak_metni(d), str(len(oz.worktreeler)), devir, son, key=p.ad)
+        adlar = [p.ad for p in gorunen]
+        if adlar:
             if self.secili not in adlar:
                 self.secili = adlar[0]
+                self.secili_wt = None
             tablo.move_cursor(row=adlar.index(self.secili))
         else:
             self.secili = None
@@ -233,6 +266,7 @@ class PanoUygulamasi(App):
         if ad and ad != self.secili:
             self.secili = ad
             self.secili_wt = None
+            self.ayrinti_imzasi = None
         self.ayrinti_ciz()
 
     @on(DataTable.RowSelected, "#projeler")
@@ -251,19 +285,26 @@ class PanoUygulamasi(App):
         wt_tablo = self.query_one("#worktreeler", DataTable)
         wt_tablo.clear()
         if oz is None or oz.hata:
-            self.query_one("#dallar", DataTable).clear()
-            self.query_one("#dosyalar", DataTable).clear()
+            for kimlik in ("#dallar", "#dosyalar", "#gecmis"):
+                self.query_one(kimlik, DataTable).clear()
             self.query_one("#fark", Static).update("")
+            self.query_one("#commit", Static).update("")
             self.query_one("#devir", Static).update(Text(oz.hata if oz else ""))
             return
         kok = oz.proje.yerel or ""
         for w in oz.worktreeler:
-            gorunen = "(ana) " + w.yol if c.ayni_yol(w.yol, kok) else w.yol.removeprefix(kok).lstrip("/\\") or w.yol
-            not_ = w.hata or ("kilitli" if w.kilitli else "")
-            if w.durum and w.durum.cakisma:
-                not_ = f"{w.durum.cakisma} çakışma"
-            degisen = str(w.durum.degisen) if w.durum else "?"
-            wt_tablo.add_row(gorunen, w.dal or f"(ayrık {w.head[:8]})", degisen, _og(w.durum), not_, key=w.yol)
+            ana_mi = c.ayni_yol(w.yol, kok)
+            oneriler = c.worktree_onerileri(w, oz.ana, ana_mi)
+            if ana_mi or not w.dal or w.dal == oz.ana:
+                ana_ile = Text("(ana dal)" if w.dal == oz.ana else "-", style="dim")
+            elif w.ana_birlesti:
+                ana_ile = Text("girmiş", style="green")
+            else:
+                ana_ile = Text("?" if w.ana_onde is None else f"↑{w.ana_onde} ↓{w.ana_geride}")
+            degisen = Text(str(w.durum.degisen), style="yellow" if w.durum.degisen else "green") if w.durum else "?"
+            wt_tablo.add_row(_nokta(oneriler[0].seviye), Text(c.kisa_ad(w.yol, kok), style="bold" if ana_mi else ""),
+                             w.dal or f"(ayrık {w.head[:8]})", _oneri_metni(oneriler, 2), degisen, c.uzak_metni(w.durum),
+                             ana_ile, c.devir.yas(w.son_zaman) if w.son_zaman else "-", key=w.yol)
         yollar = [w.yol for w in oz.worktreeler]
         if self.secili_wt not in yollar:
             self.secili_wt = next((y for y in yollar if c.ayni_yol(y, kok)), yollar[0] if yollar else None)
@@ -272,10 +313,11 @@ class PanoUygulamasi(App):
         self.hedefi_yaz()
         self.dosyalari_ciz()
         self.devri_ciz(oz)
-        if self.dallari_yuklenen != oz.proje.ad:
-            self.dallari_yuklenen = oz.proje.ad
-            self.query_one("#dallar", DataTable).clear()
+        imza = (oz.proje.ad, tuple((w.yol, w.head) for w in oz.worktreeler))
+        if imza != self.ayrinti_imzasi:  # yeni proje ya da yeni commit: dalları ve grafiği yeniden oku
+            self.ayrinti_imzasi = imza
             self.dallar_yukle(oz.proje.ad, kok)
+            self.gecmis_yukle(oz.proje.ad, kok)
 
     @on(DataTable.RowHighlighted, "#worktreeler")
     def wt_secildi(self, olay: DataTable.RowHighlighted) -> None:
@@ -289,15 +331,24 @@ class PanoUygulamasi(App):
     def wt_enter(self, olay: DataTable.RowSelected) -> None:
         self.lazygit_ac(olay.row_key.value)
 
+    def hedef_yol(self) -> str | None:
+        oz = self.secili_ozet()
+        return self.secili_wt or (oz.proje.yerel if oz else None)
+
     def hedefi_yaz(self) -> None:
-        if len(self.ozetler) < len(self.projeler):
+        if self.bekleyen:
+            self.durum_yaz(f"{len(self.projeler)} proje okunuyor…")
             return
         oz = self.secili_ozet()
-        hedef = self.secili_wt or ""
-        if oz and oz.proje.yerel:
-            hedef = "ana klasör" if c.ayni_yol(hedef, oz.proje.yerel) else hedef.removeprefix(oz.proje.yerel).lstrip("/\\")
-        self.durum_yaz(f"g → lazygit: {oz.proje.ad if oz else '-'} / {hedef or '-'} · Enter: satırdaki yer · "
-                       "a: ekle · x: çıkar · r: yenile · 1-4: sekmeler · Tab: tablolar · ?: rehber")
+        hedef = c.kisa_ad(self.secili_wt, oz.proje.yerel) if oz and oz.proje.yerel and self.secili_wt else "-"
+        parcalar = [f"hedef: {oz.proje.ad if oz else '-'} / {hedef}"]
+        if self.filtre:
+            parcalar.append(f"arama: '{self.filtre}'")
+        if self.sadece_is:
+            parcalar.append("yalnız iş bekleyenler (b)")
+        parcalar.append(f"sıra: {SIRALAR[self.sira][1]} (s)")
+        yenileme = f"yenilendi {self.son_yenileme}" + (f", her {self.aralik} sn" if self.aralik else "")
+        self.durum_yaz(" · ".join(parcalar) + f" · {yenileme} · ?: rehber ve bütün tuşlar")
 
     def secili_worktree(self) -> c.Worktree | None:
         oz = self.secili_ozet()
@@ -310,13 +361,14 @@ class PanoUygulamasi(App):
         tablo.clear()
         self.query_one("#fark", Static).update("")
         w = self.secili_worktree()
+        sekme = self.query_one(TabbedContent).get_tab("sekme-deg")
         if not w or not w.durum:
+            sekme.label = "3 Değişenler"
             return
         for kod, yol in w.durum.dosyalar:
             renk = "red" if "U" in kod else "green" if kod == "??" else "yellow"
             tablo.add_row(Text(kod, style=renk), yol, key=f"{kod}\0{yol}")
-        sekmeler = self.query_one(TabbedContent)
-        sekmeler.get_tab("sekme-deg").label = f"3 Değişenler ({len(w.durum.dosyalar)})"
+        sekme.label = f"3 Değişenler ({len(w.durum.dosyalar)})"
 
     @on(DataTable.RowHighlighted, "#dosyalar")
     def dosya_secildi(self, olay: DataTable.RowHighlighted) -> None:
@@ -330,18 +382,20 @@ class PanoUygulamasi(App):
     def fark_yukle(self, kok: str, yol: str, kod: str) -> None:
         try:
             metin = c.fark(kok, yol, kod)
-        except c.Hata as e:
-            metin = f"(fark alınamadı: {e})"
+        except c.Hata as hata:
+            metin = f"(fark alınamadı: {hata})"
         self.call_from_thread(self.query_one("#fark", Static).update,
                               Syntax(metin, "diff", theme="ansi_dark", word_wrap=False))
+
+    # --- dallar --------------------------------------------------------------
 
     @work(thread=True, exclusive=True, group="dallar")
     def dallar_yukle(self, ad: str, kok: str) -> None:
         try:
             ana = c.ana_dal(kok)
             liste = c.dallar(kok, ana)
-        except c.Hata as e:
-            self.call_from_thread(self.notify, f"dallar okunamadı: {e}", severity="error")
+        except c.Hata as hata:
+            self.call_from_thread(self.notify, f"dallar okunamadı: {hata}", severity="error")
             return
         self.call_from_thread(self.dallari_ciz, ad, ana, liste)
 
@@ -349,33 +403,101 @@ class PanoUygulamasi(App):
         if ad != self.secili:
             return
         tablo = self.query_one("#dallar", DataTable)
+        imlec = tablo.cursor_row
         tablo.clear()
         for d in liste:
             if d.ad == ana:
-                iliski, birlesti = "(ana dal)", ""
+                iliski, birlesti = Text("(ana dal)", style="dim"), ""
             else:
                 iliski = "?" if d.onde is None else f"↑{d.onde} ↓{d.geride}"
-                birlesti = Text("evet", style="green") if d.birlesti else Text("hayır", style="yellow")
+                birlesti = Text("evet: silinebilir", style="green") if d.birlesti else Text("hayır", style="yellow")
             ad_metni = Text(("* " if d.gecerli else "  ") + d.ad, style="bold" if d.ad == ana else "")
-            tablo.add_row(ad_metni, _kisa_tarih(d.tarih), iliski, birlesti, d.upstream or "-", d.konu, key=d.ad)
+            tarih = Text(_kisa_tarih(d.tarih) + "  ")
+            tarih.append(c.devir.yas(d.tarih), style="dim")
+            tablo.add_row(ad_metni, tarih, iliski, birlesti, d.upstream or Text("uzak yok", style="dim"), d.konu,
+                          key=d.ad)
+        if liste:
+            tablo.move_cursor(row=min(imlec, len(liste) - 1))
+
+    @on(DataTable.RowSelected, "#dallar")
+    def dal_enter(self, olay: DataTable.RowSelected) -> None:
+        oz = self.secili_ozet()
+        if oz and oz.proje.yerel:
+            self.lazygit_ac(oz.proje.yerel, panel="branch")
+
+    # --- geçmiş (commit grafiği) ---------------------------------------------
+
+    @work(thread=True, exclusive=True, group="gecmis")
+    def gecmis_yukle(self, ad: str, kok: str) -> None:
+        try:
+            satirlar = gm.gecmis(kok)
+        except c.Hata as hata:
+            self.call_from_thread(self.notify, f"geçmiş okunamadı: {hata}", severity="error")
+            return
+        self.call_from_thread(self.gecmisi_ciz, ad, satirlar)
+
+    def gecmisi_ciz(self, ad: str, satirlar: list[gm.GrafikSatiri]) -> None:
+        if ad != self.secili:
+            return
+        tablo = self.query_one("#gecmis", DataTable)
+        tablo.clear()
+        self.query_one("#commit", Static).update(Text("Bir commit seç: ayrıntısı burada görünür.", style="dim"))
+        for i, s in enumerate(satirlar):
+            if s.commit_mi:
+                konu = refler_metni(s.refler)
+                konu.append(s.konu)
+                tablo.add_row(grafik_metni(s), konu, Text(s.yazar, style="dim"),
+                              Text(c.devir.yas(s.tarih), style="dim"), key=f"{s.oid}\0{i}")
+            else:
+                tablo.add_row(grafik_metni(s), "", "", "", key=f"\0{i}")
+        commitler = sum(1 for s in satirlar if s.commit_mi)
+        self.query_one(TabbedContent).get_tab("sekme-gecmis").label = f"5 Geçmiş ({commitler})"
+
+    @on(DataTable.RowHighlighted, "#gecmis")
+    def commit_secildi(self, olay: DataTable.RowHighlighted) -> None:
+        oz = self.secili_ozet()
+        oid = (olay.row_key.value or "").split("\0", 1)[0] if olay.row_key else ""
+        if oz and oz.proje.yerel and oid:
+            self.commit_yukle(oz.proje.yerel, oid)
+
+    @work(thread=True, exclusive=True, group="commit")
+    def commit_yukle(self, kok: str, oid: str) -> None:
+        metin = gm.commit_ayrinti(kok, oid)
+        self.call_from_thread(self.query_one("#commit", Static).update, Text(metin))
+
+    @on(DataTable.RowSelected, "#gecmis")
+    def gecmis_enter(self, olay: DataTable.RowSelected) -> None:
+        oz = self.secili_ozet()
+        if oz and oz.proje.yerel:
+            self.lazygit_ac(oz.proje.yerel, panel="log")
+
+    # --- devir ---------------------------------------------------------------
 
     def devri_ciz(self, oz: c.ProjeOzeti) -> None:
         dv = oz.devir
-        if not dv.kartlar and not dv.okunmamis:
+        if not dv.kartlar and not dv.mesajlar:
             self.query_one("#devir", Static).update(Text("Bu depoda devir kaydı yok (.git/devir/). Kurmak için: devir kur"))
             return
         t = Text()
+        for u in dv.uyarilar:
+            t.append(u + "\n", style="bold red")
+        if dv.uyarilar:
+            t.append("\n")
         for ad, k in dv.kartlar.items():
-            t.append(f"{ad}", style="bold")
-            t.append(f" · {k.get('durum', '?')} · {c.devir.yas(k.get('zaman'))}\n")
+            durum = k.get("durum", "?")
+            t.append(f"● {ad}", style="bold " + {"aktif": "yellow", "beklemede": "cyan", "bitti": "green"}.get(durum, "dim"))
+            t.append(f" · {durum} · {c.devir.yas(k.get('zaman'))}\n")
             for satir in c.devir.kart_metni(ad, k, kisa=False)[1:]:
                 t.append(satir + "\n")
             t.append("\n")
-        if dv.okunmamis:
-            t.append("Okunmamış mesaj: " + ", ".join(f"{a} {n}" for a, n in dv.okunmamis.items()) + "\n")
-            t.append("(okumak için ilgili asistanın oturumunda: devir durum --ajan <ad>)\n", style="dim")
-        for u in dv.uyarilar:
-            t.append(u + "\n", style="bold red")
+        if dv.mesajlar:
+            t.append("Mesajlar (yeniden eskiye; okundu sayılmaz)\n", style="bold")
+            for m in reversed(dv.mesajlar):
+                t.append(f"  {c.devir.yas(m.get('zaman')):>12}  {m.get('kimden')} → {m.get('kime')}", style="dim")
+                if m.get("yeni"):
+                    t.append(f"  ✉ yeni: {', '.join(m['yeni'])}", style="cyan")
+                t.append(f"\n    {m.get('metin', '')}\n")
+            t.append("\nAsistan kendi oturumunda 'devir durum --ajan <ad>' ile okuyunca okundu sayılır.\n", style="dim")
         self.query_one("#devir", Static).update(t)
 
     # --- eylemler ------------------------------------------------------------
@@ -387,22 +509,122 @@ class PanoUygulamasi(App):
         self.query_one(TabbedContent).active = kimlik
 
     def action_lazygit(self) -> None:
-        hedef = self.secili_wt or (self.secili_ozet().proje.yerel if self.secili_ozet() else None)
-        if hedef:
+        if hedef := self.hedef_yol():
             self.lazygit_ac(hedef)
 
     def _lazygit_calistir(self, argv: list[str], kok: str, ortam: dict[str, str]) -> None:
         with self.suspend():
             subprocess.run(argv, cwd=kok, env=ortam)
 
-    def lazygit_ac(self, kok: str) -> None:
+    def lazygit_ac(self, kok: str, panel: str | None = None) -> None:
         try:
-            argv, ortam = c.lazygit_komutu(kok)
-        except c.Hata as e:
-            self.notify(str(e), severity="error", timeout=15)
+            argv, ortam = c.lazygit_komutu(kok, panel=panel)
+        except c.Hata as hata:
+            self.notify(str(hata), severity="error", timeout=15)
             return
         self.lazygit_calistir(argv, kok, ortam)
         self.action_yenile()
+
+    def action_ac(self, nereye: str) -> None:
+        hedef = self.hedef_yol()
+        if not hedef:
+            return
+        kurucu = {"gezgin": e.gezgin_komutu, "vscode": e.vscode_komutu, "terminal": e.terminal_komutu,
+                  "godot": e.godot_komutu}[nereye]
+        try:
+            self.baslat(kurucu(hedef))
+        except c.Hata as hata:
+            self.notify(str(hata), severity="error", timeout=10)
+            return
+        ad = {"gezgin": "dosya gezgininde", "vscode": "VS Code'da", "terminal": "yeni terminalde", "godot": "Godot'ta"}
+        oz = self.secili_ozet()
+        self.notify(f"{ad[nereye]} açılıyor: {c.kisa_ad(hedef, oz.proje.yerel) if oz and oz.proje.yerel else hedef}")
+
+    def action_ara(self) -> None:
+        kutu = self.query_one("#filtre", Input)
+        kutu.add_class("acik")
+        kutu.can_focus = True
+        kutu.focus()
+
+    @on(Input.Changed, "#filtre")
+    def filtre_degisti(self, olay: Input.Changed) -> None:
+        self.filtre = olay.value.strip()
+        self.projeleri_ciz()
+        self.hedefi_yaz()
+
+    @on(Input.Submitted, "#filtre")
+    def filtre_tamam(self) -> None:
+        kutu = self.query_one("#filtre", Input)
+        if not kutu.value.strip():
+            kutu.remove_class("acik")
+        kutu.can_focus = False
+        self.query_one("#projeler", DataTable).focus()
+
+    def on_key(self, olay) -> None:
+        kutu = self.query_one("#filtre", Input)
+        if olay.key == "escape" and kutu.has_class("acik"):
+            kutu.value = ""
+            kutu.remove_class("acik")
+            kutu.can_focus = False
+            self.query_one("#projeler", DataTable).focus()
+            olay.stop()
+
+    def action_is_bekleyenler(self) -> None:
+        self.sadece_is = not self.sadece_is
+        self.projeleri_ciz()
+        self.hedefi_yaz()
+
+    def action_sirala(self) -> None:
+        self.sira = (self.sira + 1) % len(SIRALAR)
+        self.projeleri_ciz()
+        self.hedefi_yaz()
+        self.notify(f"sıra: {SIRALAR[self.sira][1]}")
+
+    @work(thread=True, exclusive=True, group="fetch")
+    def action_fetch(self) -> None:
+        oz = self.secili_ozet()
+        if not oz or not oz.proje.yerel:
+            return
+        self.call_from_thread(self.notify, f"{oz.proje.ad}: uzak depolar okunuyor…")
+        try:
+            sonuc = e.fetch(oz.proje.yerel)
+        except c.Hata as hata:
+            self.call_from_thread(self.notify, str(hata), severity="error", timeout=15)
+            return
+        self.call_from_thread(self.notify, f"{oz.proje.ad}: {sonuc}")
+        self.call_from_thread(self.action_yenile)
+
+    # temizlik: adayları oku -> seçtir -> onaylat -> sil
+    @work(thread=True, exclusive=True, group="temizlik")
+    def action_temizle(self) -> None:
+        oz = self.secili_ozet()
+        if not oz or oz.hata or not oz.proje.yerel:
+            return
+        try:
+            adaylar = e.temizlik_adaylari(oz)
+        except c.Hata as hata:
+            self.call_from_thread(self.notify, str(hata), severity="error")
+            return
+        self.call_from_thread(self.temizlik_sor, oz, adaylar)
+
+    def temizlik_sor(self, oz: c.ProjeOzeti, adaylar: list[e.Aday]) -> None:
+        def secildi(secilen: list[e.Aday] | None) -> None:
+            if not secilen:
+                return
+            liste = "\n".join(f"  • {a.etiket}" for a in secilen)
+            self.push_screen(OnayEkrani(f"Şunlar silinsin mi?\n{liste}\n\nBu işlem geri alınamaz.", "Sil (e)"),
+                             lambda evet: evet and self.temizlik_yap(oz.proje.yerel, secilen))
+
+        self.push_screen(TemizlikEkrani(oz.proje.ad, oz.ana, adaylar), secildi)
+
+    @work(thread=True, exclusive=True, group="temizlik")
+    def temizlik_yap(self, kok: str, secilen: list[e.Aday]) -> None:
+        for a in secilen:
+            try:
+                self.call_from_thread(self.notify, e.temizle(kok, a))
+            except c.Hata as hata:
+                self.call_from_thread(self.notify, str(hata), severity="error", timeout=15)
+        self.call_from_thread(self.action_yenile)
 
     def action_ekle(self) -> None:
         def sonuc(yol: str | None) -> None:
@@ -410,14 +632,29 @@ class PanoUygulamasi(App):
                 return
             try:
                 p = c.proje_ekle(yol, dosya=self.ayar)
-            except c.Hata as e:
-                self.notify(str(e), severity="error", timeout=10)
+            except c.Hata as hata:
+                self.notify(str(hata), severity="error", timeout=10)
                 return
             self.secili = p.ad
             self.notify(f"eklendi: {p.ad}")
             self.action_yenile()
 
         self.push_screen(EkleEkrani(), sonuc)
+
+    def action_tara(self) -> None:
+        def sonuc(yollar: list[str] | None) -> None:
+            eklenen = []
+            for yol in yollar or []:
+                try:
+                    eklenen.append(c.proje_ekle(yol, dosya=self.ayar).ad)
+                except c.Hata as hata:
+                    self.notify(str(hata), severity="warning", timeout=8)
+            if eklenen:
+                self.notify("eklendi: " + ", ".join(eklenen))
+                self.action_yenile()
+
+        kayitli = [p.yerel or p.yol for p in self.projeler]
+        self.push_screen(TaramaEkrani(kayitli), sonuc)
 
     def action_cikar(self) -> None:
         oz = self.secili_ozet()
@@ -430,8 +667,8 @@ class PanoUygulamasi(App):
                 return
             try:
                 c.proje_cikar(ad, dosya=self.ayar)
-            except c.Hata as e:
-                self.notify(str(e), severity="error")
+            except c.Hata as hata:
+                self.notify(str(hata), severity="error")
                 return
             self.secili = None
             self.notify(f"listeden çıkarıldı: {ad} (dosyalara dokunulmadı)")
