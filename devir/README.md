@@ -46,7 +46,11 @@ Proje bir git deposu olmalı. Hedefe şunları yazar:
 - `.claude/skills/devir/SKILL.md` (Claude Code, `/devir`) ve `.agents/skills/devir/SKILL.md` (Codex, `$devir`); ikisi aynı metin
 - `CLAUDE.md` ve `AGENTS.md` sonuna `<!-- devir:basla -->` … `<!-- devir:bitti -->` bloğu (dosya yoksa oluşturur; yeniden kurulumda blok güncellenir, çoğalmaz)
 
-Bunları commit'le. İsteğe bağlı: asistanın oturum başlangıç hook'una `python tools/devir/devir.py durum --ajan <ad> --kisa` ekle; mesajlar oturum açılırken bağlama girer.
+Bunları commit'le.
+
+Arkadaşlarınla paylaştığın bir depoda bu dosyaları git'e sokmak istemiyorsan: `devir kur --yerel`. Dosyalar yazılır ama deponun yerel dışlama listesine (`.git/info/exclude`; commit'lenmez, push'lanmaz) eklenir; `.gitignore`'a ve `exclude`'daki önceki satırlara dokunulmaz. Depoda izlenen `CLAUDE.md` değiştirilmez, blok `CLAUDE.local.md`'ye yazılır; izlenen `AGENTS.md` değiştirilmez (Codex skill'i kullanır). `pano ekle` bu kipi varsayılan olarak kullanır.
+
+İsteğe bağlı: asistanın oturum başlangıç hook'una `python tools/devir/devir.py durum --ajan <ad> --kisa` ekle; mesajlar oturum açılırken bağlama girer.
 
 ## Komutlar
 

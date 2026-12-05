@@ -156,6 +156,56 @@ class DevirTestleri(unittest.TestCase):
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
 
+    def paylasilan_depo(self):
+        """Arkadaşlarla ortak depo: CLAUDE.md ve .gitignore commit'li, exclude'da kullanıcının kendi satırı var."""
+        hedef = self.tmp / "ortak"
+        hedef.mkdir()
+        git(hedef, "init", "-q", "-b", "main")
+        for k, v in (("user.email", "t@t"), ("user.name", "t"), ("core.autocrlf", "false")):
+            git(hedef, "config", k, v)
+        (hedef / "CLAUDE.md").write_text("# Ekip kuralları\n", encoding="utf-8")
+        (hedef / ".gitignore").write_text("node_modules/\n.env\n", encoding="utf-8")
+        git(hedef, "add", ".")
+        git(hedef, "commit", "-q", "-m", "ilk")
+        with open(hedef / ".git" / "info" / "exclude", "a", encoding="utf-8") as f:
+            f.write("benim-notlarim.txt\n")
+        return hedef
+
+    def durum(self, hedef):
+        r = subprocess.run(["git", "-C", str(hedef), "status", "--porcelain", "--untracked-files=all"],
+                           capture_output=True, text=True, check=True)
+        return r.stdout.strip()
+
+    def test_yerel_kurulum_git_disi_kalir_paylasilan_dosyalara_dokunmaz(self):
+        hedef = self.paylasilan_depo()
+        kod, cikti = devir(self.ana, "kur", str(hedef), "--yerel")
+        self.assertEqual(0, kod, cikti)
+        self.assertEqual("", self.durum(hedef))  # push'lanacak bir şey yok
+        self.assertEqual("# Ekip kuralları\n", (hedef / "CLAUDE.md").read_text("utf-8"))
+        self.assertEqual("node_modules/\n.env\n", (hedef / ".gitignore").read_text("utf-8"))
+        self.assertIn("devir:basla", (hedef / "CLAUDE.local.md").read_text("utf-8"))
+        self.assertIn("devir:basla", (hedef / "AGENTS.md").read_text("utf-8"))  # izlenmiyordu
+        self.assertTrue((hedef / "tools" / "devir" / "devir.py").is_file())
+        dislama = (hedef / ".git" / "info" / "exclude").read_text("utf-8")
+        self.assertIn("benim-notlarim.txt", dislama)  # önceki satırlar korunur
+        self.assertIn("/tools/devir/", dislama)
+        # tekrar kurulum bloğu çoğaltmaz
+        devir(self.ana, "kur", str(hedef), "--yerel")
+        dislama2 = (hedef / ".git" / "info" / "exclude").read_text("utf-8")
+        self.assertEqual(dislama, dislama2)
+        self.assertEqual(1, (hedef / "CLAUDE.local.md").read_text("utf-8").count("devir:basla"))
+        self.assertEqual("", self.durum(hedef))
+
+    def test_yerel_kurulum_paylasilan_dosyadaki_commitlenmemis_blogu_tasir(self):
+        hedef = self.paylasilan_depo()
+        devir(self.ana, "kur", str(hedef))  # önce eski (paylaşılan) kurulum
+        self.assertIn("CLAUDE.md", self.durum(hedef))
+        kod, cikti = devir(self.ana, "kur", str(hedef), "--yerel")
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("çıkarıldı", cikti)
+        self.assertEqual("# Ekip kuralları\n", (hedef / "CLAUDE.md").read_text("utf-8"))
+        self.assertEqual("", self.durum(hedef))
+
 
 class WslYoluTestleri(unittest.TestCase):
     """Windows git'in açtığı worktree'nin .git dosyası 'gitdir: C:/...' içerir; WSL git bunu çözemez."""

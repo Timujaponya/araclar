@@ -128,10 +128,10 @@ def ad_dogrula(ad: str, ne: str = "ajan") -> str:
     return ad
 
 
-def yaz_atomik(yol: Path, metin: str) -> None:
+def yaz_atomik(yol: Path, metin: str, satir_sonu: str = "\n") -> None:
     yol.parent.mkdir(parents=True, exist_ok=True)
     fd, gecici = tempfile.mkstemp(dir=yol.parent, prefix=".yaz-")
-    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+    with os.fdopen(fd, "w", encoding="utf-8", newline=satir_sonu) as f:
         f.write(metin)
     os.replace(gecici, yol)
 
@@ -310,6 +310,14 @@ def komut_mesaj(kok: Path, ajan: str, kime: str, metin: str) -> int:
     return 0
 
 
+def satir_sonu(dosya: Path) -> str:
+    """Var olan dosyanın satır sonu (CRLF'li dosya CRLF kalsın, git'te boşuna değişmiş görünmesin)."""
+    try:
+        return "\r\n" if b"\r\n" in dosya.read_bytes() else "\n"
+    except OSError:
+        return "\n"
+
+
 def blok_ekle(dosya: Path, blok: str, baslik: str) -> None:
     eski = dosya.read_text("utf-8") if dosya.exists() else f"# {baslik}\n"
     yeni_blok = f"{BLOK_BAS}\n{blok.strip()}\n{BLOK_SON}"
@@ -319,14 +327,92 @@ def blok_ekle(dosya: Path, blok: str, baslik: str) -> None:
         metin = bas + yeni_blok + son
     else:
         metin = eski.rstrip() + "\n\n" + yeni_blok + "\n"
+    yaz_atomik(dosya, metin, satir_sonu(dosya))
+
+
+def blok_cikar(dosya: Path) -> bool:
+    """Dosyadaki devir bloğunu (ve önündeki boş satırları) siler; değiştiyse True."""
+    if not dosya.is_file():
+        return False
+    eski = dosya.read_text("utf-8")
+    if BLOK_BAS not in eski or BLOK_SON not in eski:
+        return False
+    bas, kalan = eski.split(BLOK_BAS, 1)
+    _, son = kalan.split(BLOK_SON, 1)
+    metin = bas.rstrip("\n") + ("\n" if bas.strip() else "") + son.lstrip("\n")
+    yaz_atomik(dosya, metin, satir_sonu(dosya))
+    return True
+
+
+# --- yalnızca bu bilgisayarda kurulum (.git/info/exclude) ---------------------
+# Paylaşılan depoda devir dosyaları git'e girmesin diye deponun kendi, yerel dışlama listesine
+# (.git/info/exclude) yazılır. Bu dosya commit'lenmez, push'lanmaz; .gitignore'a dokunulmaz.
+
+DISLAMA_BAS = "# devir:basla - yalnızca bu bilgisayar (devir kur --yerel / pano ekle yazdı)"
+DISLAMA_SON = "# devir:bitti"
+YEREL_DOSYALAR = {"CLAUDE.md": "CLAUDE.local.md", "AGENTS.md": None}  # izleniyorsa bloğun yazılacağı yer
+
+
+def dislama_dosyasi(kok: Path) -> Path:
+    return Path(git(kok, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "info" / "exclude"
+
+
+def izleniyor(kok: Path, yol: str) -> bool:
+    """Dosya depoda izleniyor mu (commit'li ya da eklenmiş)?"""
+    try:
+        return bool(git(kok, "ls-files", "--", yol))
+    except Hata:
+        return False
+
+
+def head_icerigi(kok: Path, yol: str) -> str:
+    try:
+        return git(kok, "show", f"HEAD:{yol}")
+    except Hata:
+        return ""
+
+
+def dislama_yaz(kok: Path, desenler: list[str]) -> Path:
+    """Desenleri .git/info/exclude'daki kendi bloğumuza yazar; dosyadaki diğer satırlar olduğu gibi kalır."""
+    dosya = dislama_dosyasi(kok)
+    eski = dosya.read_text("utf-8") if dosya.exists() else ""
+    blok = "\n".join([DISLAMA_BAS, *desenler, DISLAMA_SON])
+    if DISLAMA_BAS in eski and DISLAMA_SON in eski:
+        bas, kalan = eski.split(DISLAMA_BAS, 1)
+        _, son = kalan.split(DISLAMA_SON, 1)
+        metin = bas + blok + son
+    else:
+        metin = (eski.rstrip("\n") + "\n\n" if eski.strip() else "") + blok + "\n"
+    dosya.parent.mkdir(parents=True, exist_ok=True)
     yaz_atomik(dosya, metin)
+    return dosya
 
 
-def komut_kur(hedef: Path) -> int:
+def dislama_var(kok: Path) -> bool:
+    try:
+        dosya = dislama_dosyasi(kok)
+        return dosya.is_file() and DISLAMA_BAS in dosya.read_text("utf-8", errors="replace")
+    except Hata:
+        return False
+
+
+def komut_kur(hedef: Path, yerel: bool = False) -> int:
     try:
         hedef = Path(git(hedef.resolve(), "rev-parse", "--show-toplevel"))
     except Hata as e:
         raise Hata(f"{hedef} bir git deposu değil; önce 'git init' ({e})") from e
+    if yerel:
+        return yerel_kur(hedef)
+    arac_ve_skill_yaz(hedef)
+    blok = (BURASI / "yonerge.md").read_text("utf-8")
+    blok_ekle(hedef / "CLAUDE.md", blok, "CLAUDE.md")
+    blok_ekle(hedef / "AGENTS.md", blok, "AGENTS.md")
+    print(f"devir kuruldu: {hedef}")
+    print("  tools/devir/, .claude/skills/devir/, .agents/skills/devir/, CLAUDE.md ve AGENTS.md devir bloğu")
+    return 0
+
+
+def arac_ve_skill_yaz(hedef: Path) -> None:
     arac = hedef / "tools" / "devir"
     arac.mkdir(parents=True, exist_ok=True)
     for ad in DAGITIM:
@@ -336,12 +422,61 @@ def komut_kur(hedef: Path) -> int:
     skill = (BURASI / "SKILL.md").read_text("utf-8")
     for klasor in (".claude/skills/devir", ".agents/skills/devir"):
         yaz_atomik(hedef / klasor / "SKILL.md", skill)
+
+
+def yerel_kur(hedef: Path) -> int:
+    """Yalnızca bu bilgisayarda: dosyalar yazılır ve .git/info/exclude ile git dışında bırakılır.
+    Depoda izlenen (arkadaşlarınla paylaşılan) CLAUDE.md/AGENTS.md değiştirilmez: Claude için blok
+    CLAUDE.local.md'ye yazılır; AGENTS.md izleniyorsa Codex devir'i .agents/skills/devir skill'inden bulur.
+    Daha önce izlenen dosyaya eklenip commit'lenmemiş blok oradan alınır."""
+    arac_ve_skill_yaz(hedef)
     blok = (BURASI / "yonerge.md").read_text("utf-8")
-    blok_ekle(hedef / "CLAUDE.md", blok, "CLAUDE.md")
-    blok_ekle(hedef / "AGENTS.md", blok, "AGENTS.md")
-    print(f"devir kuruldu: {hedef}")
-    print("  tools/devir/, .claude/skills/devir/, .agents/skills/devir/, CLAUDE.md ve AGENTS.md devir bloğu")
+    desenler = ["/tools/devir/", "/.claude/skills/devir/", "/.agents/skills/devir/"]
+    notlar = []
+    for ad, yedek in YEREL_DOSYALAR.items():
+        if not izleniyor(hedef, ad):
+            blok_ekle(hedef / ad, blok, ad)
+            desenler.append(f"/{ad}")
+            continue
+        if BLOK_BAS in head_icerigi(hedef, ad):
+            notlar.append(f"{ad}: depoda zaten devir bloğu var, dokunulmadı")
+            continue
+        if blok_cikar(hedef / ad):
+            notlar.append(f"{ad}: commit'lenmemiş devir bloğu çıkarıldı (depodaki dosya paylaşılıyor)")
+        if yedek:
+            blok_ekle(hedef / yedek, blok, yedek)
+            desenler.append(f"/{yedek}")
+            notlar.append(f"{ad} depoda paylaşılıyor: blok {yedek} dosyasına yazıldı")
+        else:
+            notlar.append(f"{ad} depoda paylaşılıyor: değiştirilmedi (Codex devir'i skill'den bulur)")
+    dosya = dislama_yaz(hedef, desenler)
+    print(f"devir kuruldu (yalnızca bu bilgisayar): {hedef}")
+    print(f"  git dışı: {', '.join(d.strip('/') for d in desenler)} ({dosya})")
+    for n in notlar:
+        print(f"  {n}")
     return 0
+
+
+def yerel_eksikler(hedef: Path) -> list[str]:
+    """Yerel kurulumda eksik olanlar (boşsa tam)."""
+    eksik = [p for p in ("tools/devir/devir.py", ".claude/skills/devir/SKILL.md", ".agents/skills/devir/SKILL.md")
+             if not (hedef / p).is_file()]
+    for ad, yedek in YEREL_DOSYALAR.items():
+        if izleniyor(hedef, ad):
+            if BLOK_BAS in head_icerigi(hedef, ad):
+                continue
+            if BLOK_BAS in ((hedef / ad).read_text("utf-8", errors="replace") if (hedef / ad).is_file() else ""):
+                eksik.append(f"{ad} (paylaşılan dosyada commit'lenmemiş devir bloğu)")
+                continue
+            ad = yedek
+            if ad is None:
+                continue
+        dosya = hedef / ad
+        if not (dosya.is_file() and BLOK_BAS in dosya.read_text("utf-8", errors="replace")):
+            eksik.append(ad)
+    if not dislama_var(hedef):
+        eksik.append(".git/info/exclude")
+    return eksik
 
 
 # --- makineye kurulum -------------------------------------------------------
@@ -483,6 +618,9 @@ def main(argv: list[str] | None = None) -> int:
 
     kr = alt.add_parser("kur")
     kr.add_argument("hedef", type=Path, nargs="?", help="depo (varsayılan: --kok / şu anki klasörün deposu)")
+    kr.add_argument("--yerel", action="store_true",
+                    help="yalnızca bu bilgisayar: dosyaları .git/info/exclude ile git dışı bırak, paylaşılan "
+                         "CLAUDE.md/AGENTS.md'ye dokunma (paylaşılan depolar için)")
 
     for ad, yardim in (("yukle", "bu makineye kur"), ("kaldir", "bu makineden kaldır")):
         y = alt.add_parser(ad, help=yardim)
@@ -500,7 +638,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.komut == "mesaj":
             return komut_mesaj(args.kok, ad_dogrula(args.ajan), args.kime, " ".join(args.metin))
         if args.komut == "kur":
-            return komut_kur(args.hedef or args.kok)
+            return komut_kur(args.hedef or args.kok, args.yerel)
         if args.komut == "yukle":
             return komut_yukle(args.klasor, not args.path_ekleme)
         if args.komut == "kaldir":
