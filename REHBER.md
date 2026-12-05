@@ -17,13 +17,15 @@ pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
 ```
 
 - İstediğin klasörü ver; worktree verirsen ana depo eklenir.
-- `pano ekle` projeye devir dosyalarını da yazar: `CLAUDE.md` ve `AGENTS.md` (sonuna devir bloğu; içinde yazdıkların korunur, dosya yoksa oluşturulur), `.claude/skills/devir/`, `.agents/skills/devir/` ve `tools/devir/`. Böylece Claude ve Codex o projede devir'i kendiliğinden kullanır. Bu dosyaları commit'lemeyi unutma. İstemiyorsan `pano ekle --devirsiz`.
+- `pano ekle` projeye devir dosyalarını da yazar: `tools/devir/`, `.claude/skills/devir/`, `.agents/skills/devir/` ve `CLAUDE.md`/`AGENTS.md` devir bloğu. Böylece Claude ve Codex o projede devir'i kendiliğinden kullanır.
+- Bu dosyalar **yalnızca senin bilgisayarında** kalır, push'lanmaz: hepsi deponun yerel dışlama listesine (`.git/info/exclude`) eklenir. `.gitignore`'a dokunulmaz, `exclude`'da önceden ne varsa kalır. Arkadaşlarınla paylaştığın `CLAUDE.md` depoda zaten varsa ona dokunulmaz, devir bloğu senin kişisel `CLAUDE.local.md` dosyana yazılır. `git status` temiz kalır.
+- Kendi projende devir'i depoya koymak istersen: `pano ekle --paylasilan`, sonra dosyaları commit'le. Hiç istemiyorsan: `pano ekle --devirsiz`.
 - Zaten kayıtlı bir projede `pano ekle` (yol ya da ad ile) yalnızca eksik devir dosyalarını tamamlar. Panoda eksikleri olan projenin Ne yapmalı? sütununda "devir dosyaları eksik: i ile kur" yazar; `i` onay sorup kurar.
 - Proje içindeysen yol vermene gerek yok: `cd` ile gir, `pano ekle` yaz.
 - Klasör henüz git deposu değilse `pano ekle` uyarır ve terminalde "Burada git deposu oluşturulsun mu?" diye sorar; `e` dersen `git init -b main` yapar, ardından ekler. Sormadan yapmak için `pano ekle --depo-yap`, yalnızca depo yapmak için `pano depo`. Dosyalara dokunulmaz, commit atılmaz; ilk commit'i lazygit'te yaparsın. Ev klasörü ve sürücü kökü depo yapılmaz. Panoda `a` ile eklerken de aynı soru çıkar.
 - Bir klasördeki bütün depoları bulmak için: `pano tara C:\Users\Timucin\Documents` (yalnızca listeler; `--ekle` ile yenilerin hepsini ekler). Panoda `T` aynı işi, seçtiklerini ekleyerek yapar.
 - Liste Windows'ta ve WSL'de ortaktır. Birinde eklediğin proje diğerinde de görünür.
-- `pano liste` kayıtlı projeleri gösterir. `pano cikar project` projeyi listeden çıkarır, dosyalara dokunmaz. Panoda: `a` ekle (devir kutusu işaretli gelir), `x` çıkar.
+- `pano liste` kayıtlı projeleri gösterir. `pano cikar project` projeyi listeden çıkarır, dosyalara dokunmaz. Panoda: `a` ekle (devir kutusu ve altındaki "yalnızca bu bilgisayarda" kutusu işaretli gelir), `x` çıkar.
 
 ## 2. Güne başlarken: panoyu aç
 
@@ -150,7 +152,7 @@ devir mesaj --ajan ben --kime claude "master'a birleştirdim, yeni worktree aç"
 
 - Proje tablosundaki `✉3`, asistanların bir sonraki oturumunda göreceği mesajlardır.
 - **ÇAKIŞMA** görürsen iki asistan aynı dosya alanını üstlenmiş demektir; birini durdur ya da alanları ayır.
-- Yeni bir projede devir'i kurmak için: `pano ekle <proje>` (ya da panoda `i`, ya da proje içinde `devir kur`), sonra çıkan dosyaları commit'le.
+- Yeni bir projede devir'i kurmak için: `pano ekle <proje>` ya da panoda `i` (yalnızca bu bilgisayar, git dışı). Depoya koymak için `pano ekle --paylasilan` ya da proje içinde `devir kur`, sonra çıkan dosyaları commit'le.
 
 ## 8. Toparlamak: birleşmiş worktree ve dalları silmek
 

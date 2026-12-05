@@ -59,10 +59,10 @@ tar xf "lazygit_${V}_linux_x86_64.tar.gz" lazygit && install -D -t ~/.local/bin 
 
 ```
 pano [--yenile SN]        arayüz (SN saniyede bir kendini yeniler; 0: kapalı; varsayılan 30)
-pano ekle [YOL|AD] [--ad AD] [--devirsiz]
+pano ekle [YOL|AD] [--ad AD] [--devirsiz] [--paylasilan]
                           projeyi listeye ekle (worktree verilirse ana depo eklenir; varsayılan: bulunulan klasör)
-                          ve devir dosyalarını yaz: CLAUDE.md, AGENTS.md (devir bloğu), .claude/ ve .agents/
-                          skill'leri, tools/devir/ (zaten kayıtlıysa eksikleri tamamlar; --devirsiz: yazma)
+                          ve devir dosyalarını yalnızca bu bilgisayar için yaz (git dışı, push'lanmaz; aşağıya bak).
+                          Zaten kayıtlıysa eksikleri tamamlar. --devirsiz: yazma. --paylasilan: commit'lenecek biçimde yaz
 pano ekle YOL --depo-yap  klasör git deposu değilse sormadan git init -b main yapıp ekle
 pano depo [YOL]           klasörü yalnızca git deposu yap (dosyalara dokunmaz, commit atmaz, listeye eklemez)
 pano cikar AD|YOL         listeden çıkar (dosyalara dokunmaz)
@@ -98,7 +98,7 @@ pano rehber [--duz]       kullanım rehberi (REHBER.md)
 | `b` | yalnızca iş bekleyen projeler / hepsi |
 | `s` | sırala: ad → iş bekleyen önce → son commit |
 | `a` / `T` / `x` | proje ekle / klasörde depo tara / listeden çıkar (onaylı); ekle ve tara devir dosyalarını da yazar (kutu işaretliyse) |
-| `i` | seçili projeye eksik devir dosyalarını kur (onaylı) |
+| `i` | seçili projeye eksik devir dosyalarını yalnızca bu bilgisayar için kur (onaylı; git dışı) |
 | `r` | hemen yenile (ayrıca 30 sn'de bir ve lazygit'ten dönünce) |
 | `1`–`5` | sekmeler |
 | `Tab` | proje tablosu ↔ sekmedeki tablo |
@@ -108,6 +108,19 @@ pano rehber [--duz]       kullanım rehberi (REHBER.md)
 Alt satır hedefi gösterir: tuşlar o projede ve o worktree'de çalışır. Godot `GODOT` ortam değişkeninden, PATH'ten ya da `%LOCALAPPDATA%\Programs\Godot` altından bulunur.
 
 Pano kendiliğinden hiçbir şeyi değiştirmez. Yazan işlemler: lazygit'te (commit, birleştirme, push, dal silme; kendi onay pencereleriyle), panoda yalnızca açık onayla temizlikte (`k`) ve proje eklerken ya da `i` ile devir dosyalarını yazarken (commit atmaz). Temizlik `git worktree remove` (değişiklik varsa reddeder) ve `git branch -d` (birleşmemişse reddeder) kullanır, `--force` kullanmaz; öteki ortamın (Windows/WSL) açtığı worktree'leri silmez.
+
+### Proje eklerken devir dosyaları: yalnızca bu bilgisayar
+
+`pano ekle` projeye devir dosyalarını yazar ama **git'e sokmaz**; arkadaşlarınla paylaştığın depoda bu dosyalar push'lanmaz:
+
+- `tools/devir/`, `.claude/skills/devir/`, `.agents/skills/devir/` yazılır.
+- `CLAUDE.md` ve `AGENTS.md` depoda yoksa (izlenmiyorsa) oluşturulur ya da sonuna devir bloğu eklenir.
+- Depoda izlenen (paylaşılan) `CLAUDE.md`'ye dokunulmaz; blok `CLAUDE.local.md`'ye (Claude Code'un kişisel dosyası) yazılır. İzlenen `AGENTS.md`'ye de dokunulmaz; Codex devir'i `.agents/skills/devir` skill'inden bulur. Daha önce paylaşılan dosyaya eklenmiş ama commit'lenmemiş blok oradan alınır.
+- Yazılanların hepsi deponun yerel dışlama listesine, `.git/info/exclude`'a eklenir. Bu dosya `.gitignore` gibi çalışır ama commit'lenmez, push'lanmaz, yalnızca senin klonunda geçerlidir. `.gitignore`'a hiç dokunulmaz; `exclude`'daki önceki satırlar korunur, devir kendi işaretli bloğunu ekler (yeniden kurulumda blok güncellenir, çoğalmaz).
+
+Kendi projende devir'i depoya koymak (herkes kullansın) istersen: `pano ekle --paylasilan` ve dosyaları commit'le. Panoda **Ne yapmalı?** sütunu, devir dosyaları commit'lenmemiş ve git dışı da bırakılmamışsa (push'lanmaya açıksa) "devir dosyaları eksik: i ile kur" der.
+
+Not: git dışı dosyalar yeni worktree'lere gelmez; asistanlar worktree'de devir'i makineye kurulu `devir` komutuyla kullanır.
 
 ### Windows Terminal profili
 
