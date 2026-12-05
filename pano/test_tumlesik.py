@@ -157,6 +157,45 @@ class DepoTestleri(unittest.TestCase):
         self.assertEqual(0, kod, cikti)
         self.assertEqual([], c.projeleri_oku(self.ayar))
 
+    def pano(self, *args):
+        ortam = {**os.environ, "PANO_AYAR": str(self.ayar)}
+        r = subprocess.run([sys.executable, str(PANO), *args], capture_output=True, text=True,
+                           encoding="utf-8", env=ortam)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_ekle_devir_dosyalarini_yazar_ve_tekrarda_bozmaz(self):
+        (self.ana / "CLAUDE.md").write_text("# Kendi notlarım\n", encoding="utf-8")
+        self.assertEqual(list(c.DEVIR_PARCALARI), c.devir_eksikleri(str(self.ana)))
+        kod, cikti = self.pano("ekle", str(self.yan))  # worktree verilir, ana klasöre yazılır
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("devir kuruldu", cikti)
+        self.assertEqual([], c.devir_eksikleri(str(self.ana)))
+        for parca in c.DEVIR_PARCALARI:
+            self.assertTrue((self.ana / parca).is_file(), parca)
+        self.assertFalse((self.yan / "CLAUDE.md").exists())
+        claude = (self.ana / "CLAUDE.md").read_text("utf-8")
+        self.assertTrue(claude.startswith("# Kendi notlarım"))
+        # zaten kayıtlıyken hata vermez, bloğu ikinci kez yazmaz
+        kod, cikti = self.pano("ekle", "proje")
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("zaten kayıtlı", cikti)
+        self.assertIn("zaten kurulu", cikti)
+        self.assertEqual(claude, (self.ana / "CLAUDE.md").read_text("utf-8"))
+        self.assertEqual(1, claude.count("devir:basla"))
+        self.assertEqual(1, len(c.projeleri_oku(self.ayar)))
+
+    def test_ekle_devirsiz_dosya_yazmaz_sonra_tamamlanir(self):
+        kod, cikti = self.pano("ekle", str(self.ana), "--devirsiz")
+        self.assertEqual(0, kod, cikti)
+        self.assertFalse((self.ana / "CLAUDE.md").exists())
+        self.assertFalse((self.ana / "tools").exists())
+        oz = c.proje_ozeti(c.projeleri_oku(self.ayar)[0])
+        self.assertTrue(oz.devir_eksik)
+        self.assertIn("devir dosyaları eksik", " ".join(o.metin for o in c.proje_onerileri(oz)))
+        kod, cikti = self.pano("ekle", str(self.ana))  # kayıtlı projede eksikleri tamamlar
+        self.assertEqual(0, kod, cikti)
+        self.assertEqual([], c.devir_eksikleri(str(self.ana)))
+
 
 @unittest.skipUnless(os.name != "nt" and Path("/mnt/c/Users").is_dir(), "yalnızca WSL")
 class WslWindowsWorktreeTesti(unittest.TestCase):

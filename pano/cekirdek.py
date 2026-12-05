@@ -493,6 +493,42 @@ def devir_oku(kok: str | Path) -> DevirOzeti:
                       mesajlar=mesajlari_isaretle(mesajlar, okundu, ajanlar))
 
 
+# --- devir'in projeye kurulumu ---------------------------------------------
+
+DEVIR_PARCALARI = ("tools/devir/devir.py", ".claude/skills/devir/SKILL.md", ".agents/skills/devir/SKILL.md",
+                   "CLAUDE.md", "AGENTS.md")
+
+
+def devir_eksikleri(kok: str | Path) -> list[str]:
+    """Projede eksik devir parçaları (CLAUDE.md/AGENTS.md için: dosya ya da devir bloğu yoksa)."""
+    eksik = []
+    for parca in DEVIR_PARCALARI:
+        dosya = Path(kok) / parca
+        if parca.endswith(("CLAUDE.md", "AGENTS.md")) and "/" not in parca:
+            try:
+                if devir.BLOK_BAS in dosya.read_text("utf-8", errors="replace"):
+                    continue
+            except OSError:
+                pass
+            eksik.append(parca)
+        elif not dosya.is_file():
+            eksik.append(parca)
+    return eksik
+
+
+def devir_kur(kok: str | Path) -> str:
+    """devir'i projeye kurar: tools/devir/, iki skill, CLAUDE.md ve AGENTS.md bloğu. Var olan içerik korunur;
+    yeniden kurulumda blok güncellenir, çoğalmaz."""
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            devir.komut_kur(Path(kok))
+        except devir.Hata as e:
+            raise Hata(str(e)) from e
+    return "devir kuruldu: " + ", ".join(DEVIR_PARCALARI) + " (commit'lemeyi unutma)"
+
+
 # --- proje özeti -------------------------------------------------------------
 
 @dataclass
@@ -504,6 +540,7 @@ class ProjeOzeti:
     ana: str = ""  # ana dal
     worktreeler: list[Worktree] = field(default_factory=list)
     devir: DevirOzeti = field(default_factory=DevirOzeti)
+    devir_eksik: list[str] = field(default_factory=list)  # projede kurulu olmayan devir parçaları
 
     def ana_worktree(self) -> Worktree | None:
         kok = self.proje.yerel or ""
@@ -561,6 +598,7 @@ def proje_ozeti(proje: Proje) -> ProjeOzeti:
             except Hata as e:
                 w.hata = str(e)
         oz.devir = devir_oku(yerel)
+        oz.devir_eksik = devir_eksikleri(yerel)
     except Hata as e:
         oz.hata = str(e)
     return oz
@@ -647,6 +685,8 @@ def proje_onerileri(oz: ProjeOzeti) -> list[Oneri]:
     for ajan, n in oz.devir.okunmamis.items():
         if n:
             o.append(Oneri(BILGI, f"{ajan} için {n} okunmamış mesaj"))
+    if oz.devir_eksik:
+        o.append(Oneri(BILGI, "devir dosyaları eksik: i ile kur"))
     o.sort(reverse=True)
     return o or [Oneri(TEMIZ, "temiz")]
 

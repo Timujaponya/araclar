@@ -72,6 +72,30 @@ def komut_dal(yol: str, dal: str | None) -> int:
     return 0
 
 
+def komut_ekle(yol: str, ad: str | None, devirsiz: bool) -> int:
+    """Panoya ekler (zaten kayıtlıysa geçer) ve devir dosyalarını projeye yazar (eksikse tamamlar)."""
+    kayitli = next((p for p in c.projeleri_oku() if p.ad == yol), None)
+    if kayitli is None:
+        yerel = os.path.abspath(c.yerel_yol(yol) or yol)
+        kok = c.ana_klasor(yerel)
+        kayitli = next((p for p in c.projeleri_oku() if c.ayni_yol(p.yol, kok)), None)
+    if kayitli:
+        print(f"zaten kayıtlı: {kayitli.ad} ({kayitli.yol})")
+        pr = kayitli
+    else:
+        pr = c.proje_ekle(kok, ad)
+        print(f"eklendi: {pr.ad} ({pr.yol})")
+    if devirsiz:
+        return 0
+    kok = pr.yerel or pr.yol
+    eksik = c.devir_eksikleri(kok)
+    if not eksik:
+        print("devir dosyaları zaten kurulu")
+        return 0
+    print(c.devir_kur(kok))
+    return 0
+
+
 def komut_tara(klasor: str, derinlik: int, ekle: bool) -> int:
     import eylemler as e
     kayitli = [p.yerel or p.yol for p in c.projeleri_oku()]
@@ -150,9 +174,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--surum", action="version", version=f"pano {SURUM}")
     p.add_argument("--yenile", type=int, default=30, metavar="SN", help="arayüz kendini kaç saniyede bir yenilesin (0: kapalı)")
     alt = p.add_subparsers(dest="komut")
-    e = alt.add_parser("ekle", help="proje ekle (varsayılan: bulunulan klasörün deposu)")
-    e.add_argument("yol", nargs="?", default=".")
+    e = alt.add_parser("ekle", help="projeyi ekle ve devir dosyalarını yaz (CLAUDE.md, AGENTS.md, skill'ler, tools/devir)")
+    e.add_argument("yol", nargs="?", default=".", help="depo yolu ya da kayıtlı proje adı (varsayılan: bulunulan klasör)")
     e.add_argument("--ad")
+    e.add_argument("--devirsiz", action="store_true", help="devir dosyalarını yazma, yalnızca panoya ekle")
     x = alt.add_parser("cikar", help="projeyi listeden çıkar (dosyalara dokunmaz)")
     x.add_argument("ad_veya_yol")
     alt.add_parser("liste", help="kayıtlı projeler")
@@ -177,9 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         if args.komut == "ekle":
-            pr = c.proje_ekle(os.path.abspath(args.yol), args.ad)
-            print(f"eklendi: {pr.ad} ({pr.yol})")
-            return 0
+            return komut_ekle(args.yol, args.ad, args.devirsiz)
         if args.komut == "cikar":
             pr = c.proje_cikar(args.ad_veya_yol)
             print(f"çıkarıldı: {pr.ad} ({pr.yol})")

@@ -44,7 +44,7 @@ class KurulumTestleri(unittest.TestCase):
         kod, cikti = self.komut("devir", "--surum")
         self.assertEqual(0, kod, cikti)
         self.assertIn("devir", cikti)
-        kod, cikti = self.komut("pano", "ekle", str(KOK))
+        kod, cikti = self.komut("pano", "ekle", str(KOK), "--devirsiz")
         self.assertEqual(0, kod, cikti)
         kod, cikti = self.komut("pano", "liste")
         self.assertIn("araclar", cikti)
