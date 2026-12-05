@@ -9,7 +9,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label, MarkdownViewer, SelectionList, Static
+from textual.widgets import Button, Checkbox, Input, Label, MarkdownViewer, SelectionList, Static
 
 import cekirdek as c
 import eylemler as e
@@ -28,13 +28,18 @@ EkleEkrani, OnayEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani { align: cent
 """
 
 
-class EkleEkrani(ModalScreen[str | None]):
+DEVIR_KUTUSU = "devir dosyalarını da kur (CLAUDE.md, AGENTS.md, skill'ler, tools/devir; var olan içerik korunur)"
+
+
+class EkleEkrani(ModalScreen[tuple[str, bool] | None]):
+    """(yol, devir kurulsun mu) döndürür."""
     BINDINGS = [Binding("escape", "iptal", "Vazgeç")]
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="kutu"):
             yield Label("Proje ekle: depo yolu (Windows 'C:/..' veya WSL '/mnt/c/..'; worktree verilirse ana depo eklenir)")
             yield Input(placeholder="C:/Users/.../proje", id="yol")
+            yield Checkbox(DEVIR_KUTUSU, value=True, id="devir")
             yield Label("Bir klasördeki bütün depoları bulmak için: T (tara)", classes="alt-not")
             with Horizontal(classes="dugmeler"):
                 yield Button("Ekle", variant="primary", id="tamam")
@@ -43,7 +48,8 @@ class EkleEkrani(ModalScreen[str | None]):
     @on(Input.Submitted)
     @on(Button.Pressed, "#tamam")
     def tamam(self) -> None:
-        self.dismiss(self.query_one("#yol", Input).value.strip() or None)
+        yol = self.query_one("#yol", Input).value.strip()
+        self.dismiss((yol, self.query_one("#devir", Checkbox).value) if yol else None)
 
     @on(Button.Pressed, "#iptal")
     def action_iptal(self) -> None:
@@ -104,8 +110,8 @@ def varsayilan_tarama_klasoru() -> str:
     return str(belgeler if belgeler.is_dir() else Path.home())
 
 
-class TaramaEkrani(ModalScreen[list[str] | None]):
-    """Bir klasör altındaki git depolarını bulur; seçilenleri döndürür."""
+class TaramaEkrani(ModalScreen[tuple[list[str], bool] | None]):
+    """Bir klasör altındaki git depolarını bulur; (seçilenler, devir kurulsun mu) döndürür."""
     BINDINGS = [Binding("escape", "iptal", "Vazgeç")]
 
     def __init__(self, kayitli: list[str]) -> None:
@@ -118,6 +124,7 @@ class TaramaEkrani(ModalScreen[list[str] | None]):
             yield Input(value=varsayilan_tarama_klasoru(), id="klasor")
             yield Static("Enter: tara", id="tarama-durum", classes="alt-not")
             yield SelectionList[str](id="bulunan")
+            yield Checkbox(DEVIR_KUTUSU, value=True, id="devir")
             with Horizontal(classes="dugmeler"):
                 yield Button("Seçilenleri ekle", variant="primary", id="ekle", disabled=True)
                 yield Button("Vazgeç", id="iptal")
@@ -151,7 +158,7 @@ class TaramaEkrani(ModalScreen[list[str] | None]):
 
     @on(Button.Pressed, "#ekle")
     def ekle(self) -> None:
-        self.dismiss(list(self.query_one("#bulunan", SelectionList).selected))
+        self.dismiss((list(self.query_one("#bulunan", SelectionList).selected), self.query_one("#devir", Checkbox).value))
 
     @on(Button.Pressed, "#iptal")
     def action_iptal(self) -> None:

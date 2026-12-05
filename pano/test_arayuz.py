@@ -226,6 +226,8 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
             await self.bekle(app, pilot)
             self.assertEqual(["proje", "ikinci"], [p.ad for p in c.projeleri_oku(self.ayar)])
             self.assertEqual("ikinci", app.secili)
+            self.assertEqual([], c.devir_eksikleri(self.ikinci))  # kutu varsayılan işaretli
+            self.assertTrue((self.ikinci / "AGENTS.md").is_file())
             app.query_one("#projeler").focus()
             await pilot.press("x")
             await pilot.pause()
@@ -247,9 +249,29 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
             await self.bekle(app, pilot)
             secim = app.screen.query_one("#bulunan")
             self.assertEqual(1, secim.option_count)  # 'proje' zaten kayıtlı
+            app.screen.query_one("#devir").value = False
             await pilot.click("#ekle")
             await self.bekle(app, pilot)
         self.assertEqual(["proje", "ikinci"], [p.ad for p in c.projeleri_oku(self.ayar)])
+        self.assertFalse((self.ikinci / "CLAUDE.md").exists())  # kutu kaldırıldı
+
+    async def test_i_onaydan_sonra_devir_kurar(self):
+        app = self.uygulama()
+        async with app.run_test(size=(160, 45)) as pilot:
+            await self.bekle(app, pilot)
+            app.query_one("#projeler").focus()
+            await pilot.press("i")
+            await pilot.pause()
+            self.assertIsInstance(app.screen, OnayEkrani)
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertFalse((self.ana / "CLAUDE.md").exists())
+            await pilot.press("i")
+            await pilot.pause()
+            await pilot.press("e")
+            await self.bekle(app, pilot)
+            self.assertEqual([], c.devir_eksikleri(self.ana))
+            self.assertEqual([], app.ozetler["proje"].devir_eksik)  # yenilendi
 
 
 if __name__ == "__main__":

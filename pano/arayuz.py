@@ -81,6 +81,7 @@ class PanoUygulamasi(App):
         Binding("e", "ac('godot')", "Godot"),
         Binding("k", "temizle", "Temizle"),
         Binding("f", "fetch", "Fetch"),
+        Binding("i", "devir_kur", "devir kur", show=False),
         Binding("slash", "ara", "Ara", key_display="/"),
         Binding("question_mark", "rehber", "Rehber", key_display="?"),
         Binding("r", "yenile", "Yenile", show=False),
@@ -476,7 +477,8 @@ class PanoUygulamasi(App):
     def devri_ciz(self, oz: c.ProjeOzeti) -> None:
         dv = oz.devir
         if not dv.kartlar and not dv.mesajlar:
-            self.query_one("#devir", Static).update(Text("Bu depoda devir kaydı yok (.git/devir/). Kurmak için: devir kur"))
+            self.query_one("#devir", Static).update(Text("Bu depoda devir kaydı yok (.git/devir/). Asistanlar ilk 'devir kaydet' ile oluşturur."
+                     + (" Önce devir dosyalarını kur: i" if oz.devir_eksik else "")))
             return
         t = Text()
         for u in dv.uyarilar:
@@ -626,10 +628,21 @@ class PanoUygulamasi(App):
                 self.call_from_thread(self.notify, str(hata), severity="error", timeout=15)
         self.call_from_thread(self.action_yenile)
 
+    def devir_yaz(self, p: c.Proje) -> None:
+        """Projeye devir dosyalarını yazar (eksikse); sonucu bildirir."""
+        kok = p.yerel or p.yol
+        if not c.devir_eksikleri(kok):
+            return
+        try:
+            self.notify(f"{p.ad}: {c.devir_kur(kok)}", timeout=8)
+        except c.Hata as hata:
+            self.notify(f"{p.ad}: devir kurulamadı: {hata}", severity="error", timeout=10)
+
     def action_ekle(self) -> None:
-        def sonuc(yol: str | None) -> None:
-            if not yol:
+        def sonuc(cevap: tuple[str, bool] | None) -> None:
+            if not cevap:
                 return
+            yol, devir_kur = cevap
             try:
                 p = c.proje_ekle(yol, dosya=self.ayar)
             except c.Hata as hata:
@@ -637,24 +650,50 @@ class PanoUygulamasi(App):
                 return
             self.secili = p.ad
             self.notify(f"eklendi: {p.ad}")
+            if devir_kur:
+                self.devir_yaz(p)
             self.action_yenile()
 
         self.push_screen(EkleEkrani(), sonuc)
 
     def action_tara(self) -> None:
-        def sonuc(yollar: list[str] | None) -> None:
+        def sonuc(cevap: tuple[list[str], bool] | None) -> None:
+            yollar, devir_kur = cevap or ([], False)
             eklenen = []
-            for yol in yollar or []:
+            for yol in yollar:
                 try:
-                    eklenen.append(c.proje_ekle(yol, dosya=self.ayar).ad)
+                    p = c.proje_ekle(yol, dosya=self.ayar)
                 except c.Hata as hata:
                     self.notify(str(hata), severity="warning", timeout=8)
+                    continue
+                eklenen.append(p.ad)
+                if devir_kur:
+                    self.devir_yaz(p)
             if eklenen:
                 self.notify("eklendi: " + ", ".join(eklenen))
                 self.action_yenile()
 
         kayitli = [p.yerel or p.yol for p in self.projeler]
         self.push_screen(TaramaEkrani(kayitli), sonuc)
+
+    def action_devir_kur(self) -> None:
+        oz = self.secili_ozet()
+        if not oz or oz.hata or not oz.proje.yerel:
+            return
+        eksik = c.devir_eksikleri(oz.proje.yerel)
+        if not eksik:
+            self.notify(f"{oz.proje.ad}: devir dosyaları zaten kurulu")
+            return
+
+        def sonuc(evet: bool | None) -> None:
+            if evet:
+                self.devir_yaz(oz.proje)
+                self.action_yenile()
+
+        self.push_screen(OnayEkrani(
+            f"{oz.proje.ad} ana klasörüne devir kurulsun mu?\nEksik: {', '.join(eksik)}\n\n"
+            "Yazılacaklar: tools/devir/, .claude/skills/devir/, .agents/skills/devir/, CLAUDE.md ve AGENTS.md "
+            "sonuna devir bloğu (var olan içerik korunur). Sonra commit'lemeyi unutma.", "Kur (e)"), sonuc)
 
     def action_cikar(self) -> None:
         oz = self.secili_ozet()
