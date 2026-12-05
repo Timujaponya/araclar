@@ -94,7 +94,7 @@ def komut_depo(yol: str) -> int:
     return 0
 
 
-def komut_ekle(yol: str, ad: str | None, devirsiz: bool, depo_yap: bool = False) -> int:
+def komut_ekle(yol: str, ad: str | None, devirsiz: bool, depo_yap: bool = False, paylasilan: bool = False) -> int:
     """Panoya ekler (zaten kayıtlıysa geçer) ve devir dosyalarını projeye yazar (eksikse tamamlar).
     Klasör git deposu değilse: --depo-yap ile ya da terminalde onay alarak `git init` yapar."""
     kayitli = next((p for p in c.projeleri_oku() if p.ad == yol), None)
@@ -119,11 +119,11 @@ def komut_ekle(yol: str, ad: str | None, devirsiz: bool, depo_yap: bool = False)
     if devirsiz:
         return 0
     kok = pr.yerel or pr.yol
-    eksik = c.devir_eksikleri(kok)
+    eksik = c.devir_eksikleri(kok, not paylasilan)
     if not eksik:
-        print("devir dosyaları zaten kurulu")
+        print("devir dosyaları zaten kurulu" + ("" if paylasilan else " (yalnızca bu bilgisayar, git dışı)"))
         return 0
-    print(c.devir_kur(kok))
+    print(c.devir_kur(kok, not paylasilan))
     return 0
 
 
@@ -209,6 +209,9 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("yol", nargs="?", default=".", help="depo yolu ya da kayıtlı proje adı (varsayılan: bulunulan klasör)")
     e.add_argument("--ad")
     e.add_argument("--devirsiz", action="store_true", help="devir dosyalarını yazma, yalnızca panoya ekle")
+    e.add_argument("--paylasilan", action="store_true",
+                   help="devir dosyalarını commit'lenmek üzere yaz (varsayılan: yalnızca bu bilgisayar, "
+                        ".git/info/exclude ile git dışı; push'lanmaz)")
     e.add_argument("--depo-yap", action="store_true", help="klasör git deposu değilse sormadan 'git init -b main' yap")
     dp = alt.add_parser("depo", help="klasörü git deposu yap (git init -b main; dosyalara dokunmaz, commit atmaz)")
     dp.add_argument("yol", nargs="?", default=".")
@@ -236,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         if args.komut == "ekle":
-            return komut_ekle(args.yol, args.ad, args.devirsiz, args.depo_yap)
+            return komut_ekle(args.yol, args.ad, args.devirsiz, args.depo_yap, args.paylasilan)
         if args.komut == "depo":
             return komut_depo(args.yol)
         if args.komut == "cikar":

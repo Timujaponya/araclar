@@ -165,7 +165,7 @@ class DepoTestleri(unittest.TestCase):
 
     def test_ekle_devir_dosyalarini_yazar_ve_tekrarda_bozmaz(self):
         (self.ana / "CLAUDE.md").write_text("# Kendi notlarım\n", encoding="utf-8")
-        self.assertEqual(list(c.DEVIR_PARCALARI), c.devir_eksikleri(str(self.ana)))
+        self.assertEqual([*c.DEVIR_PARCALARI, ".git/info/exclude"], c.devir_eksikleri(str(self.ana)))
         kod, cikti = self.pano("ekle", str(self.yan))  # worktree verilir, ana klasöre yazılır
         self.assertEqual(0, kod, cikti)
         self.assertIn("devir kuruldu", cikti)
@@ -183,6 +183,30 @@ class DepoTestleri(unittest.TestCase):
         self.assertEqual(claude, (self.ana / "CLAUDE.md").read_text("utf-8"))
         self.assertEqual(1, claude.count("devir:basla"))
         self.assertEqual(1, len(c.projeleri_oku(self.ayar)))
+
+    def test_ekle_varsayilan_yerel_paylasilan_ile_commitlenecek(self):
+        git(self.ana, "config", "core.autocrlf", "false")
+        (self.ana / "CLAUDE.md").write_text("# Ekip\n", encoding="utf-8")
+        git(self.ana, "add", "CLAUDE.md")
+        git(self.ana, "commit", "-q", "-m", "ekip notu")
+        kod, cikti = self.pano("ekle", str(self.ana))
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("yalnızca bu bilgisayar", cikti)
+        durum = git(self.ana, "status", "--porcelain", "--untracked-files=all")
+        self.assertEqual("", durum.strip())  # ana klasörde push'lanacak devir dosyası yok
+        self.assertEqual("# Ekip\n", (self.ana / "CLAUDE.md").read_text("utf-8"))
+        self.assertEqual([], c.devir_eksikleri(str(self.ana)))
+        # paylaşılan kurulum: commit'lenmek üzere yazar
+        ikinci = self.tmp / "ikinci"
+        depo_kur(ikinci)
+        kod, cikti = self.pano("ekle", str(ikinci), "--paylasilan")
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("commit'lemeyi unutma", cikti)
+        self.assertIn("CLAUDE.md", git(ikinci, "status", "--porcelain"))
+        self.assertTrue(c.devir_eksikleri(str(ikinci)))  # commit'lenene kadar push'lanmaya açık sayılır
+        git(ikinci, "add", ".")
+        git(ikinci, "commit", "-q", "-m", "devir")
+        self.assertEqual([], c.devir_eksikleri(str(ikinci)))
 
     def test_depo_olmayan_klasor_uyari_ve_depo_yap(self):
         bos = self.tmp / "hackathon"

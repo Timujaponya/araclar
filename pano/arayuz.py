@@ -628,18 +628,19 @@ class PanoUygulamasi(App):
                 self.call_from_thread(self.notify, str(hata), severity="error", timeout=15)
         self.call_from_thread(self.action_yenile)
 
-    def devir_yaz(self, p: c.Proje) -> None:
-        """Projeye devir dosyalarını yazar (eksikse); sonucu bildirir."""
+    def devir_yaz(self, p: c.Proje, kip: str = "yerel") -> None:
+        """Projeye devir dosyalarını yazar (eksikse); sonucu bildirir. kip: 'yerel' | 'paylasilan'."""
         kok = p.yerel or p.yol
-        if not c.devir_eksikleri(kok):
+        yerel = kip != "paylasilan"
+        if not c.devir_eksikleri(kok, yerel):
             return
         try:
-            self.notify(f"{p.ad}: {c.devir_kur(kok)}", timeout=8)
+            self.notify(f"{p.ad}: {c.devir_kur(kok, yerel)}", timeout=10)
         except c.Hata as hata:
             self.notify(f"{p.ad}: devir kurulamadı: {hata}", severity="error", timeout=10)
 
     def action_ekle(self) -> None:
-        def sonuc(cevap: tuple[str, bool] | None) -> None:
+        def sonuc(cevap: tuple[str, str] | None) -> None:
             if not cevap:
                 return
             yol, devir_kur = cevap
@@ -655,7 +656,7 @@ class PanoUygulamasi(App):
 
         self.push_screen(EkleEkrani(), sonuc)
 
-    def depo_yap_sor(self, yol: str, devir_kur: bool) -> None:
+    def depo_yap_sor(self, yol: str, devir_kur: str) -> None:
         def sonuc(evet: bool | None) -> None:
             if not evet:
                 return
@@ -672,16 +673,16 @@ class PanoUygulamasi(App):
             f"{yol} bir git deposu değil.\n\nBurada git deposu oluşturulsun mu? (git init -b main)\n"
             "Dosyalara dokunulmaz, commit atılmaz; ilk commit'i lazygit'te yaparsın.", "Depo yap (e)"), sonuc)
 
-    def eklendi(self, p: c.Proje, devir_kur: bool) -> None:
+    def eklendi(self, p: c.Proje, devir_kur: str) -> None:
         self.secili = p.ad
         self.notify(f"eklendi: {p.ad}")
         if devir_kur:
-            self.devir_yaz(p)
+            self.devir_yaz(p, devir_kur)
         self.action_yenile()
 
     def action_tara(self) -> None:
-        def sonuc(cevap: tuple[list[str], bool] | None) -> None:
-            yollar, devir_kur = cevap or ([], False)
+        def sonuc(cevap: tuple[list[str], str] | None) -> None:
+            yollar, devir_kur = cevap or ([], "")
             eklenen = []
             for yol in yollar:
                 try:
@@ -691,7 +692,7 @@ class PanoUygulamasi(App):
                     continue
                 eklenen.append(p.ad)
                 if devir_kur:
-                    self.devir_yaz(p)
+                    self.devir_yaz(p, devir_kur)
             if eklenen:
                 self.notify("eklendi: " + ", ".join(eklenen))
                 self.action_yenile()
@@ -715,8 +716,10 @@ class PanoUygulamasi(App):
 
         self.push_screen(OnayEkrani(
             f"{oz.proje.ad} ana klasörüne devir kurulsun mu?\nEksik: {', '.join(eksik)}\n\n"
-            "Yazılacaklar: tools/devir/, .claude/skills/devir/, .agents/skills/devir/, CLAUDE.md ve AGENTS.md "
-            "sonuna devir bloğu (var olan içerik korunur). Sonra commit'lemeyi unutma.", "Kur (e)"), sonuc)
+            "Yalnızca bu bilgisayara kurulur: tools/devir/, iki skill ve devir bloğu yazılır, hepsi "
+            ".git/info/exclude ile git dışı bırakılır (push'lanmaz; .gitignore'a dokunulmaz). Depoda paylaşılan "
+            "CLAUDE.md'ye dokunulmaz, blok CLAUDE.local.md'ye yazılır. Commit'lenecek kurulum için: "
+            "pano ekle --paylasilan", "Kur (e)"), sonuc)
 
     def action_cikar(self) -> None:
         oz = self.secili_ozet()

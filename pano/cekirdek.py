@@ -525,8 +525,20 @@ DEVIR_PARCALARI = ("tools/devir/devir.py", ".claude/skills/devir/SKILL.md", ".ag
                    "CLAUDE.md", "AGENTS.md")
 
 
-def devir_eksikleri(kok: str | Path) -> list[str]:
-    """Projede eksik devir parçaları (CLAUDE.md/AGENTS.md için: dosya ya da devir bloğu yoksa)."""
+def devir_eksikleri(kok: str | Path, yerel: bool | None = None) -> list[str]:
+    """Projede eksik devir parçaları. yerel=True: yalnızca bu bilgisayar kurulumuna göre (.git/info/exclude
+    dahil); False: paylaşılan (commit'lenecek) kuruluma göre; None: ikisinden biri tamsa eksik yok,
+    değilse yerel kurulumun eksikleri."""
+    if yerel is None:
+        # paylaşılan kurulum ancak commit'lendiyse tamam sayılır; yoksa dosyalar push'lanmaya açık durur
+        if not devir_eksikleri(kok, False) and devir.izleniyor(Path(kok), "tools/devir/devir.py"):
+            return []
+        return devir_eksikleri(kok, True)
+    if yerel:
+        try:
+            return devir.yerel_eksikler(Path(kok))
+        except devir.Hata as e:
+            raise Hata(str(e)) from e
     eksik = []
     for parca in DEVIR_PARCALARI:
         dosya = Path(kok) / parca
@@ -542,16 +554,21 @@ def devir_eksikleri(kok: str | Path) -> list[str]:
     return eksik
 
 
-def devir_kur(kok: str | Path) -> str:
+def devir_kur(kok: str | Path, yerel: bool = True) -> str:
     """devir'i projeye kurar: tools/devir/, iki skill, CLAUDE.md ve AGENTS.md bloğu. Var olan içerik korunur;
-    yeniden kurulumda blok güncellenir, çoğalmaz."""
+    yeniden kurulumda blok güncellenir, çoğalmaz.
+    yerel=True (varsayılan): yalnızca bu bilgisayar; dosyalar .git/info/exclude ile git dışı kalır, push'lanmaz,
+    paylaşılan CLAUDE.md/AGENTS.md'ye dokunulmaz. yerel=False: dosyalar commit'lenmek üzere yazılır."""
     import contextlib
     import io
-    with contextlib.redirect_stdout(io.StringIO()):
+    cikti = io.StringIO()
+    with contextlib.redirect_stdout(cikti):
         try:
-            devir.komut_kur(Path(kok))
+            devir.komut_kur(Path(kok), yerel)
         except devir.Hata as e:
             raise Hata(str(e)) from e
+    if yerel:
+        return cikti.getvalue().strip()
     return "devir kuruldu: " + ", ".join(DEVIR_PARCALARI) + " (commit'lemeyi unutma)"
 
 

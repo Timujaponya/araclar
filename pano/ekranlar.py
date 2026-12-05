@@ -29,17 +29,31 @@ EkleEkrani, OnayEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani { align: cent
 
 
 DEVIR_KUTUSU = "devir dosyalarını da kur (CLAUDE.md, AGENTS.md, skill'ler, tools/devir; var olan içerik korunur)"
+YEREL_KUTUSU = ("  yalnızca bu bilgisayarda: git dışı bırak, push'lanmasın (.git/info/exclude; "
+                "paylaşılan CLAUDE.md/AGENTS.md'ye dokunmaz)")
 
 
-class EkleEkrani(ModalScreen[tuple[str, bool] | None]):
-    """(yol, devir kurulsun mu) döndürür."""
+def devir_kutulari() -> ComposeResult:
+    yield Checkbox(DEVIR_KUTUSU, value=True, id="devir")
+    yield Checkbox(YEREL_KUTUSU, value=True, id="yerel")
+
+
+def devir_kipi(ekran: ModalScreen) -> str:
+    """'' (kurma), 'yerel' (yalnızca bu bilgisayar) ya da 'paylasilan' (commit'lenecek)."""
+    if not ekran.query_one("#devir", Checkbox).value:
+        return ""
+    return "yerel" if ekran.query_one("#yerel", Checkbox).value else "paylasilan"
+
+
+class EkleEkrani(ModalScreen[tuple[str, str] | None]):
+    """(yol, devir kipi) döndürür."""
     BINDINGS = [Binding("escape", "iptal", "Vazgeç")]
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="kutu"):
             yield Label("Proje ekle: depo yolu (Windows 'C:/..' veya WSL '/mnt/c/..'; worktree verilirse ana depo eklenir)")
             yield Input(placeholder="C:/Users/.../proje", id="yol")
-            yield Checkbox(DEVIR_KUTUSU, value=True, id="devir")
+            yield from devir_kutulari()
             yield Label("Bir klasördeki bütün depoları bulmak için: T (tara)", classes="alt-not")
             with Horizontal(classes="dugmeler"):
                 yield Button("Ekle", variant="primary", id="tamam")
@@ -49,7 +63,7 @@ class EkleEkrani(ModalScreen[tuple[str, bool] | None]):
     @on(Button.Pressed, "#tamam")
     def tamam(self) -> None:
         yol = self.query_one("#yol", Input).value.strip()
-        self.dismiss((yol, self.query_one("#devir", Checkbox).value) if yol else None)
+        self.dismiss((yol, devir_kipi(self)) if yol else None)
 
     @on(Button.Pressed, "#iptal")
     def action_iptal(self) -> None:
@@ -110,8 +124,8 @@ def varsayilan_tarama_klasoru() -> str:
     return str(belgeler if belgeler.is_dir() else Path.home())
 
 
-class TaramaEkrani(ModalScreen[tuple[list[str], bool] | None]):
-    """Bir klasör altındaki git depolarını bulur; (seçilenler, devir kurulsun mu) döndürür."""
+class TaramaEkrani(ModalScreen[tuple[list[str], str] | None]):
+    """Bir klasör altındaki git depolarını bulur; (seçilenler, devir kipi) döndürür."""
     BINDINGS = [Binding("escape", "iptal", "Vazgeç")]
 
     def __init__(self, kayitli: list[str]) -> None:
@@ -124,7 +138,7 @@ class TaramaEkrani(ModalScreen[tuple[list[str], bool] | None]):
             yield Input(value=varsayilan_tarama_klasoru(), id="klasor")
             yield Static("Enter: tara", id="tarama-durum", classes="alt-not")
             yield SelectionList[str](id="bulunan")
-            yield Checkbox(DEVIR_KUTUSU, value=True, id="devir")
+            yield from devir_kutulari()
             with Horizontal(classes="dugmeler"):
                 yield Button("Seçilenleri ekle", variant="primary", id="ekle", disabled=True)
                 yield Button("Vazgeç", id="iptal")
@@ -158,7 +172,7 @@ class TaramaEkrani(ModalScreen[tuple[list[str], bool] | None]):
 
     @on(Button.Pressed, "#ekle")
     def ekle(self) -> None:
-        self.dismiss((list(self.query_one("#bulunan", SelectionList).selected), self.query_one("#devir", Checkbox).value))
+        self.dismiss((list(self.query_one("#bulunan", SelectionList).selected), devir_kipi(self)))
 
     @on(Button.Pressed, "#iptal")
     def action_iptal(self) -> None:
