@@ -645,16 +645,39 @@ class PanoUygulamasi(App):
             yol, devir_kur = cevap
             try:
                 p = c.proje_ekle(yol, dosya=self.ayar)
+            except c.DepoDegil as hata:
+                self.depo_yap_sor(hata.yol, devir_kur)
+                return
             except c.Hata as hata:
                 self.notify(str(hata), severity="error", timeout=10)
                 return
-            self.secili = p.ad
-            self.notify(f"eklendi: {p.ad}")
-            if devir_kur:
-                self.devir_yaz(p)
-            self.action_yenile()
+            self.eklendi(p, devir_kur)
 
         self.push_screen(EkleEkrani(), sonuc)
+
+    def depo_yap_sor(self, yol: str, devir_kur: bool) -> None:
+        def sonuc(evet: bool | None) -> None:
+            if not evet:
+                return
+            try:
+                c.depo_yap(yol)
+                p = c.proje_ekle(yol, dosya=self.ayar)
+            except c.Hata as hata:
+                self.notify(str(hata), severity="error", timeout=10)
+                return
+            self.notify(f"git deposu oluşturuldu: {yol} (dal main, henüz commit yok)")
+            self.eklendi(p, devir_kur)
+
+        self.push_screen(OnayEkrani(
+            f"{yol} bir git deposu değil.\n\nBurada git deposu oluşturulsun mu? (git init -b main)\n"
+            "Dosyalara dokunulmaz, commit atılmaz; ilk commit'i lazygit'te yaparsın.", "Depo yap (e)"), sonuc)
+
+    def eklendi(self, p: c.Proje, devir_kur: bool) -> None:
+        self.secili = p.ad
+        self.notify(f"eklendi: {p.ad}")
+        if devir_kur:
+            self.devir_yaz(p)
+        self.action_yenile()
 
     def action_tara(self) -> None:
         def sonuc(cevap: tuple[list[str], bool] | None) -> None:

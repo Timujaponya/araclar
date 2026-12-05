@@ -134,6 +134,30 @@ def projeleri_yaz(projeler: list[Proje], dosya: Path | None = None) -> None:
     os.replace(gecici, dosya)
 
 
+class DepoDegil(Hata):
+    """Klasör (ve üstleri) git deposu değil; `depo_yap` ile depo yapılabilir."""
+
+    def __init__(self, yol: str) -> None:
+        self.yol = yol
+        super().__init__(f"{yol} bir git deposu değil")
+
+
+def depo_yap(yol: str, dal: str = "main") -> str:
+    """Klasörü boş bir git deposu yapar (`git init -b main`); dosyalara dokunmaz, commit atmaz.
+    Ev klasörü ve sürücü kökü reddedilir (bütün ev klasörünü depo yapmamak için)."""
+    kok = Path(yerel_yol(yol) or yol).resolve()
+    if not kok.is_dir():
+        raise Hata(f"klasör yok: {yol}")
+    if kok == Path.home().resolve() or kok == Path(kok.anchor) or str(kok) in ("/mnt/c", "/home"):
+        raise Hata(f"{kok}: ev klasörü ya da sürücü kökü depo yapılmaz; proje klasörünü ver")
+    if (kok / ".git").exists():
+        raise Hata(f"{kok}: zaten .git var")
+    r = subprocess.run(["git", "-C", str(kok), "init", "-q", "-b", dal], capture_output=True)
+    if r.returncode != 0:
+        raise Hata(f"git init: {r.stderr.decode('utf-8', 'replace').strip() or 'başarısız'}")
+    return str(kok)
+
+
 def ana_klasor(yol: str) -> str:
     """Depo içindeki herhangi bir klasörden (worktree dahil) ana çalışma klasörünü bulur."""
     kok = Path(yol)
@@ -143,7 +167,9 @@ def ana_klasor(yol: str) -> str:
         ortak = git(kok, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
         ust = git(kok, "rev-parse", "--show-toplevel").strip()
     except Hata as e:
-        raise Hata(f"{yol} bir git deposu değil ({e})") from e
+        if "not a git repository" in str(e):
+            raise DepoDegil(yol) from e
+        raise Hata(f"{yol} okunamadı ({e})") from e
     ortak_yerel = yerel_yol(ortak) or ortak
     if Path(ortak_yerel).name == ".git":
         return str(Path(ortak_yerel).parent)

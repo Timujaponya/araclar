@@ -72,12 +72,43 @@ def komut_dal(yol: str, dal: str | None) -> int:
     return 0
 
 
-def komut_ekle(yol: str, ad: str | None, devirsiz: bool) -> int:
-    """Panoya ekler (zaten kayıtlıysa geçer) ve devir dosyalarını projeye yazar (eksikse tamamlar)."""
+def evet_mi(soru: str) -> bool:
+    if not sys.stdin.isatty():
+        return False
+    try:
+        return input(f"{soru} [e/H] ").strip().lower() in ("e", "evet", "y", "yes")
+    except EOFError:  # Windows'ta NUL da tty sayılır
+        print()
+        return False
+
+
+def depo_yap_ve_bildir(yol: str) -> str:
+    kok = c.depo_yap(yol)
+    print(f"git deposu oluşturuldu: {kok} (dal: main, henüz commit yok)")
+    return kok
+
+
+def komut_depo(yol: str) -> int:
+    depo_yap_ve_bildir(os.path.abspath(c.yerel_yol(yol) or yol))
+    print(f"Panoya eklemek için: pano ekle \"{yol}\"")
+    return 0
+
+
+def komut_ekle(yol: str, ad: str | None, devirsiz: bool, depo_yap: bool = False) -> int:
+    """Panoya ekler (zaten kayıtlıysa geçer) ve devir dosyalarını projeye yazar (eksikse tamamlar).
+    Klasör git deposu değilse: --depo-yap ile ya da terminalde onay alarak `git init` yapar."""
     kayitli = next((p for p in c.projeleri_oku() if p.ad == yol), None)
     if kayitli is None:
         yerel = os.path.abspath(c.yerel_yol(yol) or yol)
-        kok = c.ana_klasor(yerel)
+        try:
+            kok = c.ana_klasor(yerel)
+        except c.DepoDegil:
+            print(f"uyarı: {yerel} bir git deposu değil.", file=sys.stderr)
+            if not (depo_yap or evet_mi("Burada git deposu oluşturulsun mu? (git init -b main)")):
+                print(f"Depo yapıp eklemek için:  pano ekle \"{yol}\" --depo-yap\n"
+                      f"Yalnızca depo yapmak için: pano depo \"{yol}\"", file=sys.stderr)
+                return 1
+            kok = depo_yap_ve_bildir(yerel)
         kayitli = next((p for p in c.projeleri_oku() if c.ayni_yol(p.yol, kok)), None)
     if kayitli:
         print(f"zaten kayıtlı: {kayitli.ad} ({kayitli.yol})")
@@ -178,6 +209,9 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("yol", nargs="?", default=".", help="depo yolu ya da kayıtlı proje adı (varsayılan: bulunulan klasör)")
     e.add_argument("--ad")
     e.add_argument("--devirsiz", action="store_true", help="devir dosyalarını yazma, yalnızca panoya ekle")
+    e.add_argument("--depo-yap", action="store_true", help="klasör git deposu değilse sormadan 'git init -b main' yap")
+    dp = alt.add_parser("depo", help="klasörü git deposu yap (git init -b main; dosyalara dokunmaz, commit atmaz)")
+    dp.add_argument("yol", nargs="?", default=".")
     x = alt.add_parser("cikar", help="projeyi listeden çıkar (dosyalara dokunmaz)")
     x.add_argument("ad_veya_yol")
     alt.add_parser("liste", help="kayıtlı projeler")
@@ -202,7 +236,9 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         if args.komut == "ekle":
-            return komut_ekle(args.yol, args.ad, args.devirsiz)
+            return komut_ekle(args.yol, args.ad, args.devirsiz, args.depo_yap)
+        if args.komut == "depo":
+            return komut_depo(args.yol)
         if args.komut == "cikar":
             pr = c.proje_cikar(args.ad_veya_yol)
             print(f"çıkarıldı: {pr.ad} ({pr.yol})")

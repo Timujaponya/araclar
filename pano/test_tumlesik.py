@@ -184,6 +184,41 @@ class DepoTestleri(unittest.TestCase):
         self.assertEqual(1, claude.count("devir:basla"))
         self.assertEqual(1, len(c.projeleri_oku(self.ayar)))
 
+    def test_depo_olmayan_klasor_uyari_ve_depo_yap(self):
+        bos = self.tmp / "hackathon"
+        bos.mkdir()
+        (bos / "not.txt").write_text("x\n", encoding="utf-8")
+        with self.assertRaises(c.DepoDegil):
+            c.ana_klasor(str(bos))
+        r = subprocess.run([sys.executable, str(PANO), "ekle", str(bos)], capture_output=True, text=True,
+                           encoding="utf-8", env={**os.environ, "PANO_AYAR": str(self.ayar)}, stdin=subprocess.DEVNULL)
+        self.assertEqual(1, r.returncode)
+        self.assertIn("git deposu değil", r.stderr)
+        self.assertIn("--depo-yap", r.stderr)
+        self.assertFalse((bos / ".git").exists())
+        kod, cikti = self.pano("ekle", str(bos), "--depo-yap")
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("git deposu oluşturuldu", cikti)
+        self.assertTrue((bos / ".git").is_dir())
+        self.assertEqual("main", git(bos, "symbolic-ref", "--short", "HEAD").strip())
+        self.assertEqual("x\n", (bos / "not.txt").read_text("utf-8"))  # dosyaya dokunulmaz
+        self.assertEqual([], c.devir_eksikleri(str(bos)))
+        oz = c.proje_ozeti(c.projeleri_oku(self.ayar)[0])  # commit'siz depo da okunur
+        self.assertFalse(oz.hata)
+        self.assertEqual("main", oz.durum.dal)
+
+    def test_depo_yap_ev_klasorunu_ve_var_olan_depoyu_reddeder(self):
+        with self.assertRaises(c.Hata):
+            c.depo_yap(str(Path.home()))
+        with self.assertRaises(c.Hata):
+            c.depo_yap(str(self.ana))
+        ayri = self.tmp / "ayri"
+        ayri.mkdir()
+        kod, cikti = self.pano("depo", str(ayri))
+        self.assertEqual(0, kod, cikti)
+        self.assertTrue((ayri / ".git").is_dir())
+        self.assertEqual([], c.projeleri_oku(self.ayar))  # pano depo listeye eklemez
+
     def test_ekle_devirsiz_dosya_yazmaz_sonra_tamamlanir(self):
         kod, cikti = self.pano("ekle", str(self.ana), "--devirsiz")
         self.assertEqual(0, kod, cikti)

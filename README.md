@@ -63,6 +63,8 @@ pano ekle [YOL|AD] [--ad AD] [--devirsiz]
                           projeyi listeye ekle (worktree verilirse ana depo eklenir; varsayılan: bulunulan klasör)
                           ve devir dosyalarını yaz: CLAUDE.md, AGENTS.md (devir bloğu), .claude/ ve .agents/
                           skill'leri, tools/devir/ (zaten kayıtlıysa eksikleri tamamlar; --devirsiz: yazma)
+pano ekle YOL --depo-yap  klasör git deposu değilse sormadan git init -b main yapıp ekle
+pano depo [YOL]           klasörü yalnızca git deposu yap (dosyalara dokunmaz, commit atmaz, listeye eklemez)
 pano cikar AD|YOL         listeden çıkar (dosyalara dokunmaz)
 pano liste                kayıtlı projeler
 pano tara [KLASÖR] [--derinlik 3] [--ekle]   klasör altındaki git depolarını bul (--ekle: yenileri listeye ekle)

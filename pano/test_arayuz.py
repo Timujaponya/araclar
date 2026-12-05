@@ -255,6 +255,25 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(["proje", "ikinci"], [p.ad for p in c.projeleri_oku(self.ayar)])
         self.assertFalse((self.ikinci / "CLAUDE.md").exists())  # kutu kaldırıldı
 
+    async def test_ekle_depo_olmayan_klasoru_onayla_depo_yapar(self):
+        bos = self.ikinci.parent / "hackathon"
+        bos.mkdir()
+        app = self.uygulama()
+        async with app.run_test(size=(160, 45)) as pilot:
+            await self.bekle(app, pilot)
+            await pilot.press("a")
+            await pilot.pause()
+            app.screen.query_one("#yol").value = str(bos)
+            await pilot.press("enter")
+            await pilot.pause()
+            self.assertIsInstance(app.screen, OnayEkrani)
+            await pilot.press("e")
+            await self.bekle(app, pilot)
+            self.assertTrue((bos / ".git").is_dir())
+            self.assertEqual(["proje", "hackathon"], [p.ad for p in c.projeleri_oku(self.ayar)])
+            self.assertEqual("hackathon", app.secili)
+            self.assertTrue((bos / "CLAUDE.md").is_file())
+
     async def test_i_onaydan_sonra_devir_kurar(self):
         app = self.uygulama()
         async with app.run_test(size=(160, 45)) as pilot:
