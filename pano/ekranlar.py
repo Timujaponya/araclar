@@ -1,4 +1,4 @@
-"""pano'nun açılır pencereleri: proje ekleme, onay, rehber, depo tarama, temizlik."""
+"""pano'nun açılır pencereleri: proje ekleme, onay, metin girişi, rehber, depo tarama, temizlik."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -15,7 +15,7 @@ import cekirdek as c
 import eylemler as e
 
 CSS = """
-EkleEkrani, OnayEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani { align: center middle; }
+EkleEkrani, OnayEkrani, GirdiEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani { align: center middle; }
 #rehber-kutu { width: 95%; height: 95%; border: thick $primary; background: $surface; }
 .alt-not { height: auto; padding: 0 1; color: $text-muted; }
 .kutu { width: 85%; max-width: 120; height: auto; max-height: 90%; padding: 1 2; border: thick $primary;
@@ -92,6 +92,41 @@ class OnayEkrani(ModalScreen[bool]):
     @on(Button.Pressed, "#hayir")
     def action_hayir(self) -> None:
         self.dismiss(False)
+
+
+class GirdiEkrani(ModalScreen[str | None]):
+    """Tek satırlık metin sorar (dal adı, stash mesajı...). Enter: tamam, Esc: vazgeç."""
+    BINDINGS = [Binding("escape", "iptal", "Vazgeç")]
+
+    def __init__(self, soru: str, varsayilan: str = "", ipucu: str = "", bos_olabilir: bool = False,
+                 tamam: str = "Tamam (Enter)") -> None:
+        super().__init__()
+        self.soru, self.varsayilan, self.ipucu = soru, varsayilan, ipucu
+        self.bos_olabilir, self.tamam_metni = bos_olabilir, tamam
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="kutu"):
+            yield Label(self.soru)
+            yield Input(value=self.varsayilan, placeholder=self.ipucu, id="girdi")
+            with Horizontal(classes="dugmeler"):
+                yield Button(self.tamam_metni, variant="primary", id="tamam")
+                yield Button("Vazgeç (Esc)", id="iptal")
+
+    def on_mount(self) -> None:
+        self.query_one("#girdi", Input).focus()
+
+    @on(Input.Submitted)
+    @on(Button.Pressed, "#tamam")
+    def tamam(self) -> None:
+        deger = self.query_one("#girdi", Input).value.strip()
+        if not deger and not self.bos_olabilir:
+            self.app.notify("Boş olamaz.", severity="warning")
+            return
+        self.dismiss(deger)
+
+    @on(Button.Pressed, "#iptal")
+    def action_iptal(self) -> None:
+        self.dismiss(None)
 
 
 class RehberEkrani(ModalScreen[None]):

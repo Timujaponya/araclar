@@ -182,6 +182,18 @@ def komut_gecmis(yol: str, sinir: int) -> int:
     return 0
 
 
+def komut_git(yol: str, panel: str | None) -> int:
+    """Git ekranını bulunulan worktree'de açar (ana klasöre değil: worktree'nin kendi dalı)."""
+    ust = c.git(yol, "rev-parse", "--show-toplevel").strip()
+    kok = c.yerel_yol(ust) or ust
+    try:
+        from gitekran import GitUygulamasi
+    except ImportError as e:
+        raise c.Hata(f"git ekranı için Textual gerekli ({e}). Kurulum: python kur.py yukle") from e
+    GitUygulamasi(kok, panel).run()
+    return 0
+
+
 def komut_rehber(duz: bool) -> int:
     metin = c.rehber_metni()
     if not duz and sys.stdout.isatty():
@@ -204,6 +216,9 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="pano", description="Projeler, dallar, worktree'ler ve devir kartları için terminal panosu.")
     p.add_argument("--surum", action="version", version=f"pano {SURUM}")
     p.add_argument("--yenile", type=int, default=30, metavar="SN", help="arayüz kendini kaç saniyede bir yenilesin (0: kapalı)")
+    p.add_argument("--git", choices=["lazygit", "pano"], default=None,
+                   help="Enter/g hangi git arayüzünü açsın (varsayılan: PANO_GIT ortam değişkeni, yoksa lazygit; "
+                        "lazygit kurulu değilse pano)")
     alt = p.add_subparsers(dest="komut")
     e = alt.add_parser("ekle", help="projeyi ekle ve devir dosyalarını yaz (CLAUDE.md, AGENTS.md, skill'ler, tools/devir)")
     e.add_argument("yol", nargs="?", default=".", help="depo yolu ya da kayıtlı proje adı (varsayılan: bulunulan klasör)")
@@ -234,6 +249,9 @@ def main(argv: list[str] | None = None) -> int:
     g = alt.add_parser("gecmis", help="commit grafiği")
     g.add_argument("yol", nargs="?", default=".")
     g.add_argument("-n", type=int, default=40)
+    gt = alt.add_parser("git", help="pano'nun kendi git ekranı (commit, dal, birleştirme, stash, pull/push)")
+    gt.add_argument("yol", nargs="?", default=".", help="depo ya da worktree klasörü (varsayılan: bulunulan)")
+    gt.add_argument("--panel", choices=["status", "branch", "log", "stash"], help="açılışta gösterilecek sekme")
     r = alt.add_parser("rehber", help="kullanım rehberi (arayüzde: ?)")
     r.add_argument("--duz", action="store_true", help="biçimlendirmeden, olduğu gibi yaz")
     args = p.parse_args(argv)
@@ -265,6 +283,8 @@ def main(argv: list[str] | None = None) -> int:
             return komut_gecmis(os.path.abspath(args.yol), args.n)
         if args.komut == "rehber":
             return komut_rehber(args.duz)
+        if args.komut == "git":
+            return komut_git(os.path.abspath(c.yerel_yol(args.yol) or args.yol), args.panel)
         if args.komut == "ayar":
             print(c.ayar_dosyasi())
             return 0
@@ -276,5 +296,5 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError as e:
         print(f"pano: arayüz için Textual gerekli ({e}). Kurulum: python kur.py yukle", file=sys.stderr)
         return 1
-    PanoUygulamasi(aralik=max(0, args.yenile)).run()
+    PanoUygulamasi(aralik=max(0, args.yenile), git_arayuzu=args.git).run()
     return 0
