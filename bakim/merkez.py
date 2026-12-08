@@ -473,16 +473,25 @@ def gb(bayt: float) -> str:
 
 
 def boyut(yol: Path) -> int:
+    """Silinince açılacak yer. Sabit bağlantılı (hard link) bir dosya, bütün bağlantıları bu klasörün içindeyse
+    bir kez sayılır; dışarıda da bağlantısı varsa (ör. uv önbelleği ↔ venv'ler) silmek yer açmaz, sayılmaz."""
     if yol.is_file():
-        return yol.stat().st_size
+        st = yol.stat()
+        return st.st_size if st.st_nlink <= 1 else 0
     toplam = 0
+    baglantili: dict[tuple[int, int], list[int]] = {}  # (aygıt, inode) -> [görülen, bağlantı sayısı, boyut]
     for kok, _, dosyalar in os.walk(yol):
         for d in dosyalar:
             try:
-                toplam += os.lstat(os.path.join(kok, d)).st_size
+                st = os.lstat(os.path.join(kok, d))
             except OSError:
-                pass
-    return toplam
+                continue
+            if st.st_nlink <= 1 or not st.st_ino:
+                toplam += st.st_size
+            else:
+                kayit = baglantili.setdefault((st.st_dev, st.st_ino), [0, st.st_nlink, st.st_size])
+                kayit[0] += 1
+    return toplam + sum(b for gorulen, n, b in baglantili.values() if gorulen >= n)
 
 
 def cop_klasoru() -> Path:

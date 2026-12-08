@@ -42,6 +42,20 @@ class GeciciAyar(unittest.TestCase):
         self._tmp.cleanup()
 
 
+class BoyutTestleri(GeciciAyar):
+    def test_sabit_baglantilar(self):
+        ic = self.tmp / "onbellek"
+        ic.mkdir()
+        (ic / "tek").write_bytes(b"x" * 100)
+        (ic / "ic1").write_bytes(b"y" * 1000)
+        os.link(ic / "ic1", ic / "ic2")  # iki bağlantı da içeride: bir kez sayılır
+        (ic / "dis").write_bytes(b"z" * 10000)
+        dis = self.tmp / "venv"
+        dis.mkdir()
+        os.link(ic / "dis", dis / "dis")  # dışarıda da bağlantısı var: silmek yer açmaz
+        self.assertEqual(1100, m.boyut(ic))
+
+
 class SecimTestleri(unittest.TestCase):
     def test_secim(self):
         self.assertEqual([0, 2], m.secimi_ayristir("1 3", 5))
