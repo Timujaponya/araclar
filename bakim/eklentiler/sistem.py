@@ -338,6 +338,21 @@ def wsl_kapanmasini_bekle(sure: int = 60) -> bool:
     return False
 
 
+def _ps(komut: str) -> str:
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", komut], capture_output=True, text=True, timeout=120)
+    return r.stdout.strip()
+
+
+def bagli_mi(v: Path) -> bool:
+    yol = str(v).replace("'", "''")
+    return _ps(f"(Get-DiskImage -ImagePath '{yol}' -ErrorAction SilentlyContinue).Attached") == "True"
+
+
+def ayir(v: Path) -> None:
+    yol = str(v).replace("'", "''")
+    _ps(f"Dismount-DiskImage -ImagePath '{yol}' -ErrorAction SilentlyContinue | Out-Null")
+
+
 def wsl_kapat() -> None:
     subprocess.run(["wsl", "--shutdown"], capture_output=True)
     if not wsl_kapanmasini_bekle():
@@ -416,6 +431,12 @@ def _wsl_kucult(b: Baglam) -> int:
         return 0
     if not b.onay("WSL kapatılacak (açık WSL terminalleri kapanır). Devam?"):
         return 0
+    print("!! Bitene kadar BU PENCEREYİ KAPATMA: yarıda kesilirse disk Windows'a bağlı kalır ve WSL açılmaz\n"
+          "!! (düzeltmek için yeniden başlatmak gerekebilir). Büyük disklerde birkaç dakika sürer.")
+    for v in diskler:  # önceki yarıda kalmış çalıştırmadan bağlı kalan disk varsa ayır
+        if bagli_mi(v):
+            print(f"{v.name} önceki çalıştırmadan bağlı kalmış; ayrılıyor")
+            ayir(v)
     once = shutil.disk_usage(SISTEM_SURUCU).free
     print("WSL içinde boş alan iade ediliyor (fstrim)…")
     r = subprocess.run(["wsl", "-u", "root", "--", "fstrim", "-av"], capture_output=True)
