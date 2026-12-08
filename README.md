@@ -2,7 +2,7 @@
 
 Windows (PowerShell, cmd, Git Bash) ve WSL'de aynı şekilde çalışan geliştirici araçları:
 
-- **pano**: kayıtlı git projelerini, dallarını, worktree'lerini, commit edilmemiş değişikliklerini ve devir kartlarını gösteren terminal panosu. Yalnızca okur; commit, dal, birleştirme, stash, çakışma çözümü ve push için seçili worktree'de **lazygit**'i açar.
+- **pano**: kayıtlı git projelerini, dallarını, worktree'lerini, commit edilmemiş değişikliklerini ve devir kartlarını gösteren terminal panosu. Kendisi yalnızca okur; commit, dal, birleştirme, stash, çakışma çözümü ve push için seçili worktree'de **lazygit**'i açar. lazygit yerine pano'nun kendi git ekranı da kullanılabilir (`G`, `pano git`; lazygit kurulu değilse kendiliğinden o açılır).
 - Adım adım günlük kullanım: [REHBER.md](REHBER.md).
 - **devir**: aynı depoda çalışan asistanlar (Claude Code, Codex, ...) arasında iş devri kaydı. Ayrıntı: [devir/README.md](devir/README.md).
 - **bakim**: bu bilgisayardaki bakım ve temizlik araçlarını tek menüde toplayan merkez (worktree/dal temizliği, devir kayıtları, Windows bakımı, kurulumu kaldırma). Her araç bir eklenti dosyasıdır; yenisini eklemek bir dosya bırakmak kadar kolay. Ayrıntı: [bakim](#bakim-bakım-ve-temizlik-merkezi).
@@ -59,7 +59,11 @@ tar xf "lazygit_${V}_linux_x86_64.tar.gz" lazygit && install -D -t ~/.local/bin 
 ## Kullanım
 
 ```
-pano [--yenile SN]        arayüz (SN saniyede bir kendini yeniler; 0: kapalı; varsayılan 30)
+pano [--yenile SN] [--git lazygit|pano]
+                          arayüz (SN saniyede bir kendini yeniler; 0: kapalı; varsayılan 30).
+                          --git: Enter/g hangi git arayüzünü açsın (varsayılan PANO_GIT, yoksa lazygit)
+pano git [YOL] [--panel status|branch|log|stash]
+                          pano'nun kendi git ekranı (bulunulan worktree'de; aşağıya bak)
 pano ekle [YOL|AD] [--ad AD] [--devirsiz] [--paylasilan]
                           projeyi listeye ekle (worktree verilirse ana depo eklenir; varsayılan: bulunulan klasör)
                           ve devir dosyalarını yalnızca bu bilgisayar için yaz (git dışı, push'lanmaz; aşağıya bak).
@@ -92,6 +96,7 @@ pano rehber [--duz]       kullanım rehberi (REHBER.md)
 |---|---|
 | `Enter` | proje satırında: ana klasörde lazygit · worktree satırında: o worktree'de lazygit |
 | `g` | seçili worktree'de lazygit |
+| `G` | seçili worktree'de pano'nun git ekranı (Dallar/Geçmiş sekmesindeyken o sekmeyle açılır) |
 | `o` / `c` / `t` / `e` | seçili worktree'yi dosya gezgininde / VS Code'da / yeni Windows Terminal sekmesinde / Godot editöründe aç |
 | `k` | temizlik: ana dala girmiş worktree ve dalları seç, onayla, sil |
 | `f` | fetch (uzak depoları oku; yerel dallara dokunmaz) |
@@ -101,14 +106,14 @@ pano rehber [--duz]       kullanım rehberi (REHBER.md)
 | `a` / `T` / `x` | proje ekle / klasörde depo tara / listeden çıkar (onaylı); ekle ve tara devir dosyalarını da yazar (kutu işaretliyse) |
 | `i` | seçili projeye eksik devir dosyalarını yalnızca bu bilgisayar için kur (onaylı; git dışı) |
 | `r` | hemen yenile (ayrıca 30 sn'de bir ve lazygit'ten dönünce) |
-| `1`–`5` | sekmeler |
+| `1`–`5` · `[` `]` | sekmeler (doğrudan · önceki/sonraki) |
 | `Tab` | proje tablosu ↔ sekmedeki tablo |
 | `?` / `F1` | kullanım rehberi (Esc ile kapanır) |
 | `q` | çık |
 
 Alt satır hedefi gösterir: tuşlar o projede ve o worktree'de çalışır. Godot `GODOT` ortam değişkeninden, PATH'ten ya da `%LOCALAPPDATA%\Programs\Godot` altından bulunur.
 
-Pano kendiliğinden hiçbir şeyi değiştirmez. Yazan işlemler: lazygit'te (commit, birleştirme, push, dal silme; kendi onay pencereleriyle), panoda yalnızca açık onayla temizlikte (`k`) ve proje eklerken ya da `i` ile devir dosyalarını yazarken (commit atmaz). Temizlik `git worktree remove` (değişiklik varsa reddeder) ve `git branch -d` (birleşmemişse reddeder) kullanır, `--force` kullanmaz; öteki ortamın (Windows/WSL) açtığı worktree'leri silmez.
+Pano kendiliğinden hiçbir şeyi değiştirmez. Yazan işlemler: lazygit'te (commit, birleştirme, push, dal silme; kendi onay pencereleriyle), pano'nun git ekranında (senin tuşunla; geri alınamayanlar onaylı), panoda yalnızca açık onayla temizlikte (`k`) ve proje eklerken ya da `i` ile devir dosyalarını yazarken (commit atmaz). Temizlik `git worktree remove` (değişiklik varsa reddeder) ve `git branch -d` (birleşmemişse reddeder) kullanır, `--force` kullanmaz; öteki ortamın (Windows/WSL) açtığı worktree'leri silmez.
 
 ### Proje eklerken devir dosyaları: yalnızca bu bilgisayar
 
@@ -136,6 +141,37 @@ lazygit'in panel düzeni değişmez; eksik kalan bilgiler `customCommands` ile e
 | `X` | her yerde | `pano ozet`: worktree'ler, devir kartları, okunmamış mesajlar |
 | `Y` | Yerel dallar | seçili dalın ana dala göre önde/geride ve birleşmiş mi |
 | `Y` | Worktree'ler | worktree'lerin dalı ve commit edilmemiş değişiklikleri |
+
+### pano'nun git ekranı (lazygit'e seçenek)
+
+lazygit akışı değişmedi: `Enter` ve `g` varsayılan olarak lazygit'i açar. pano'nun kendi git ekranı:
+
+- panoda `G` ile seçili worktree'de, ya da tek başına `pano git [YOL]` ile açılır; `Esc`/`q` panoya döner ve pano yenilenir;
+- `PANO_GIT=pano` ortam değişkeni ya da `pano --git pano` ile `Enter`/`g` de bu ekranı açar;
+- lazygit kurulu değilse `Enter`/`g` kendiliğinden bu ekrana düşer (uyarıyla).
+
+Üstte worktree, dal, uzak (↑↓), yarım kalmış birleştirme uyarısı, panodaki **Ne yapmalı?** önerileri ve bu worktree'ye/dala ait devir kartları (görev, sıradaki adım) görünür. Dört sekme:
+
+1. **Değişiklikler**: hazırlanmamış (çakışmalılar kırmızı, başta) ve hazırlanan dosyalar, sağda fark önizlemesi, altta commit mesajı
+2. **Dallar**: ana dala göre önde/geride, birleşmiş mi, hangi worktree'de açık
+3. **Stash**: saklananlar ve içerikleri (stash listesi bütün worktree'lerde ortaktır)
+4. **Geçmiş**: commit grafiği ve seçili commit'in ayrıntısı
+
+| Tuş | İş |
+|---|---|
+| `boşluk` / `Enter` | dosyada: hazırla ↔ geri al · dalda: o dala geç · stash'te: uygula |
+| `a` / `u` | hepsini hazırla / hepsinin hazırlığını geri al |
+| `c` | commit mesajı kutusu (`Enter` commit'ler, `Esc` listeye döner) · `A`: son commit'i düzelt (onaylı) |
+| `n` | yeni dal (açık daldan oluşturur ve geçer) |
+| `m` | Dallar'da seçili dalı açık dala birleştir (onaylı, `git merge --no-edit`) |
+| `x` | yarım kalan birleştirmeyi iptal et (onaylı, `git merge --abort`) |
+| `D` | Dallar'da dal sil (`git branch -d`, onaylı) · Stash'te stash sil (onaylı) |
+| `s` / `g` | değişiklikleri sakla (izlenmeyenler dahil) / Stash'te seçiliyi uygula ve listeden çıkar |
+| `f` / `p` / `P` | fetch / pull / push |
+| `e` | seçili dosyayı VS Code'da aç (çakışma çözmek için) |
+| `1`–`4` · `[` `]` · `r` · `?` | sekmeler · yenile · rehber |
+
+Güvenlik: hiçbir yerde `--force` yok. Dal silme yalnızca `git branch -d` (birleşmemiş ya da başka worktree'de açık dalı git reddeder); pull yalnızca `--ff-only` (dallar ayrıştıysa kendiliğinden birleştirmez, söyler); push zorlamasızdır, uzak dal yoksa `origin`'e aynı adla gönderip izletir. Çakışma işaretleri (`<<<<<<<`) duran dosya "çözüldü" diye hazırlanmaz. Parola sorulmaz (gerekirse hata verir), ağ işleri 3 dakikada zaman aşımına uğrar. Yazan git işleri [pano/gitislem.py](pano/gitislem.py)'de, ekran [pano/gitekran.py](pano/gitekran.py)'de.
 
 ## bakim: bakım ve temizlik merkezi
 

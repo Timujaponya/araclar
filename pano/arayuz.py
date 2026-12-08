@@ -1,5 +1,5 @@
-"""pano'nun Textual arayüzü. Yalnızca okur; yazan git işleri lazygit'te (g / Enter) ya da onaylı
-temizlikte (k)."""
+"""pano'nun Textual arayüzü. Kendisi yalnızca okur; yazan git işleri lazygit'te (g / Enter) ya da
+pano'nun kendi git ekranında (G; PANO_GIT=pano iken g / Enter da), bir de onaylı temizlikte (k)."""
 from __future__ import annotations
 
 import subprocess
@@ -11,22 +11,19 @@ from textual import on, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
-from textual.screen import ModalScreen
 from textual.widgets import DataTable, Footer, Header, Input, Static, TabbedContent, Tabs, TabPane
 
 import cekirdek as c
 import eylemler as e
 import gecmis as gm
+import gitislem as gi
+from bicim import RENK, grafik_metni, refler_metni  # noqa: F401  (eski içe aktarmalar için)
+from bicim import kisa_tarih as _kisa_tarih
 from ekranlar import CSS as EKRAN_CSS
 from ekranlar import EkleEkrani, OnayEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani
+from gitekran import GitEkrani
 
-RENK = {c.SORUN: "bold red", c.IS: "yellow", c.BILGI: "cyan", c.TEMIZ: "green"}
-SERIT = ["#4ea1ff", "#f07178", "#c3e88d", "#ffcb6b", "#c792ea", "#89ddff", "#f78c6c", "#82aaff"]
 SIRALAR = [("ad", "ada göre"), ("is", "iş bekleyen önce"), ("zaman", "son commit'e göre")]
-
-
-def _kisa_tarih(iso: str) -> str:
-    return iso[:16].replace("T", " ")
 
 
 def _oneri_metni(oneriler: list[c.Oneri], en_fazla: int = 1) -> Text:
@@ -39,23 +36,6 @@ def _oneri_metni(oneriler: list[c.Oneri], en_fazla: int = 1) -> Text:
 
 def _nokta(seviye: int) -> Text:
     return Text("●", style=RENK[seviye])
-
-
-def grafik_metni(satir: gm.GrafikSatiri) -> Text:
-    t = Text()
-    for karakter, serit in gm.cizgiye_cevir(satir.grafik):
-        t.append(karakter, style=SERIT[serit % len(SERIT)] if karakter.strip() else "")
-    return t
-
-
-def refler_metni(refler: list[gm.Ref]) -> Text:
-    t = Text()
-    stil = {"head": "bold reverse #4ea1ff", "dal": "bold #89ddff", "uzak": "#c792ea", "etiket": "bold #ffcb6b",
-            "ayrik": "bold reverse red"}
-    for r in refler:
-        t.append(f" {r.ad} ", style=stil[r.tur])
-        t.append(" ")
-    return t
 
 
 class PanoUygulamasi(App):
@@ -75,6 +55,7 @@ class PanoUygulamasi(App):
     BINDINGS = [
         Binding("q", "quit", "Çık"),
         Binding("g", "lazygit", "lazygit"),
+        Binding("G", "git_ekrani", "Git (pano)", key_display="G"),
         Binding("o", "ac('gezgin')", "Klasör"),
         Binding("c", "ac('vscode')", "VS Code"),
         Binding("t", "ac('terminal')", "Terminal"),
@@ -96,9 +77,13 @@ class PanoUygulamasi(App):
         Binding("3", "sekme('sekme-deg')", "Değişenler", show=False),
         Binding("4", "sekme('sekme-devir')", "Devir", show=False),
         Binding("5", "sekme('sekme-gecmis')", "Geçmiş", show=False),
+        Binding("left_square_bracket", "sekme_kaydir(-1)", "Önceki sekme", show=False),
+        Binding("right_square_bracket", "sekme_kaydir(1)", "Sonraki sekme", show=False),
     ]
+    SEKMELER = ["sekme-wt", "sekme-dal", "sekme-deg", "sekme-devir", "sekme-gecmis"]
 
-    def __init__(self, ayar=None, lazygit_calistir=None, baslat=None, aralik: int = 30) -> None:
+    def __init__(self, ayar=None, lazygit_calistir=None, baslat=None, aralik: int = 30,
+                 git_arayuzu: str | None = None) -> None:
         super().__init__()
         self.ayar = ayar  # testlerde geçici ayar dosyası
         self.projeler: list[c.Proje] = []
@@ -114,6 +99,8 @@ class PanoUygulamasi(App):
         self.aralik = aralik
         self.lazygit_calistir = lazygit_calistir or self._lazygit_calistir
         self.baslat = baslat or e.baslat
+        # Enter/g hangi git arayüzünü açsın: "lazygit" (varsayılan) ya da "pano" (PANO_GIT / --git)
+        self.git_arayuzu = git_arayuzu or gi.tercih_edilen_arayuz()
 
     # --- düzen ---------------------------------------------------------------
 
@@ -168,7 +155,7 @@ class PanoUygulamasi(App):
         self.yenile()
 
     def otomatik_yenile(self) -> None:
-        if isinstance(self.screen, ModalScreen) or self.bekleyen:
+        if self.screen is not self.default_screen or self.bekleyen:  # açılır pencere ya da git ekranı
             return
         self.yenile()
 
@@ -338,7 +325,7 @@ class PanoUygulamasi(App):
 
     def hedefi_yaz(self) -> None:
         if self.bekleyen:
-            self.durum_yaz(f"{len(self.projeler)} proje okunuyor…")
+            self.durum_yaz(f"⟳ {len(self.projeler) - self.bekleyen}/{len(self.projeler)} proje okundu…")
             return
         oz = self.secili_ozet()
         hedef = c.kisa_ad(self.secili_wt, oz.proje.yerel) if oz and oz.proje.yerel and self.secili_wt else "-"
@@ -348,6 +335,7 @@ class PanoUygulamasi(App):
         if self.sadece_is:
             parcalar.append("yalnız iş bekleyenler (b)")
         parcalar.append(f"sıra: {SIRALAR[self.sira][1]} (s)")
+        parcalar.append("Enter/g: " + ("pano git" if self.git_arayuzu == "pano" else "lazygit") + " · G: pano git")
         yenileme = f"yenilendi {self.son_yenileme}" + (f", her {self.aralik} sn" if self.aralik else "")
         self.durum_yaz(" · ".join(parcalar) + f" · {yenileme} · ?: rehber ve bütün tuşlar")
 
@@ -510,6 +498,10 @@ class PanoUygulamasi(App):
     def action_sekme(self, kimlik: str) -> None:
         self.query_one(TabbedContent).active = kimlik
 
+    def action_sekme_kaydir(self, yon: int) -> None:
+        etkin = self.query_one(TabbedContent).active
+        self.action_sekme(self.SEKMELER[(self.SEKMELER.index(etkin) + yon) % len(self.SEKMELER)])
+
     def action_lazygit(self) -> None:
         if hedef := self.hedef_yol():
             self.lazygit_ac(hedef)
@@ -519,6 +511,15 @@ class PanoUygulamasi(App):
             subprocess.run(argv, cwd=kok, env=ortam)
 
     def lazygit_ac(self, kok: str, panel: str | None = None) -> None:
+        """Enter/g: tercih edilen git arayüzü. lazygit seçiliyken bulunamazsa pano'nun git ekranına düşer."""
+        if self.git_arayuzu == "pano":
+            self.git_ekrani_ac(kok, panel)
+            return
+        if not c.lazygit_yolu():
+            self.notify("lazygit bulunamadı: pano'nun git ekranı açılıyor. Kurulum için ? → Sorun olursa.",
+                        severity="warning", timeout=8)
+            self.git_ekrani_ac(kok, panel)
+            return
         try:
             argv, ortam = c.lazygit_komutu(kok, panel=panel)
         except c.Hata as hata:
@@ -526,6 +527,24 @@ class PanoUygulamasi(App):
             return
         self.lazygit_calistir(argv, kok, ortam)
         self.action_yenile()
+
+    def action_git_ekrani(self) -> None:
+        if hedef := self.hedef_yol():
+            self.git_ekrani_ac(hedef, self.panel_icin_sekme())
+
+    def panel_icin_sekme(self) -> str | None:
+        return {"sekme-dal": "branch", "sekme-gecmis": "log"}.get(self.query_one(TabbedContent).active)
+
+    def git_ekrani_ac(self, kok: str, panel: str | None = None) -> None:
+        oz = self.secili_ozet()
+        baslik = f"{oz.proje.ad} / {c.kisa_ad(kok, oz.proje.yerel)}" if oz and oz.proje.yerel else kok
+        self.push_screen(GitEkrani(kok, baslik, panel, self.baslat), lambda _: self.action_yenile())
+
+    def check_action(self, action: str, parameters: tuple) -> bool | None:
+        """Git ekranı açıkken pano'nun kendi tuşları (k, i, T, o...) arkadaki panoya işlemesin."""
+        if isinstance(self.screen, GitEkrani) and action in self.PANO_EYLEMLERI:
+            return False
+        return True
 
     def action_ac(self, nereye: str) -> None:
         hedef = self.hedef_yol()
@@ -741,3 +760,6 @@ class PanoUygulamasi(App):
 
         yol = oz.proje.yol if oz else ad
         self.push_screen(OnayEkrani(f"'{ad}' ({yol}) listeden çıkarılsın mı? Depo ve dosyalar silinmez."), sonuc)
+
+
+PanoUygulamasi.PANO_EYLEMLERI = {b.action.split("(")[0] for b in PanoUygulamasi.BINDINGS} - {"quit"}

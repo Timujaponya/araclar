@@ -87,6 +87,7 @@ En alttaki satır **hedefi** gösterir (`hedef: project / claude · upbeat-x`): 
 | Tuş | Ne açar |
 |---|---|
 | `Enter` / `g` | lazygit (commit, dal, birleştirme, stash, çakışma) |
+| `G` | pano'nun kendi git ekranı (lazygit'e seçenek; 4. bölümün sonu) |
 | `o` | dosya gezgini |
 | `c` | VS Code |
 | `t` | yeni Windows Terminal sekmesi (pano WSL'deyse WSL sekmesi) |
@@ -120,6 +121,24 @@ Pano'nun eklediği iki tuş (yalnızca lazygit pano'dan açılınca çalışır)
 - `X`: her yerde. Worktree'lerin durumu, devir kartları, okunmamış mesajlar.
 - `Y`: dallar panelinde, seçili dalın ana dala göre önde/geride olduğunu ve birleşip birleşmediğini gösterir; worktree sekmesinde worktree özetini gösterir.
 
+### lazygit yerine pano'nun git ekranı
+
+lazygit'e alışmak istemiyorsan ya da kurulu değilse: panoda `G` (ya da terminalde `pano git`). lazygit yoksa `Enter`/`g` da kendiliğinden bu ekranı açar; her zaman bunu istersen `PANO_GIT=pano` ortam değişkenini ayarla (ya da `pano --git pano`). `Esc` ile panoya dönersin.
+
+| Ne yapmak istiyorsun | pano git ekranında |
+|---|---|
+| Dosyayı commit'e ekle / çıkar | `1` → dosya → `boşluk` (hepsi: `a`, hepsini çıkar: `u`) |
+| Commit at | `c` → mesajı yaz → `Enter` |
+| Son commit'in mesajını düzelt | `A` (onay ister; push'lanmışsa uyarır) |
+| Değişiklikleri kenara koy (stash) | `s` · geri almak: `3` → stash → `g` (listede bırakmak için `boşluk`) |
+| Dal değiştir | `2` → dal → `boşluk` |
+| Yeni dal | `n` |
+| Seçili dalı şu anki dala birleştir | `2` → dal → `m` → `e` |
+| Gönder / çek / uzakları oku | `P` / `p` / `f` |
+| Birleşmiş dalı sil | `2` → dal → `D` → `e` (birleşmemişse git reddeder) |
+
+Sağdaki önizleme seçili dosyanın farkını gösterir: hazırlanmamış listede çalışma klasörü ile hazırlanan arası, hazırlanan listede commit'e girecek olan. Alt satır son işlemin sonucunu yazar (✓ yeşil, ✗ kırmızı). Üstte bu worktree'nin "Ne yapmalı?" önerileri ve bu dalda çalışan asistanın devir kartı görünür; bir asistanın etkin çalıştığı dalı birleştirirken ya da silerken onay penceresi bunu hatırlatır.
+
 ## 5. Claude'un dalını ana dala almak (örnek akış)
 
 1. `pano` → projeyi seç. Worktree'ler sekmesinde Claude'un worktree'si "ana dala göre N commit önde: birleştirilebilir" diyorsa iş hazırdır.
@@ -139,6 +158,8 @@ Pano'da çakışan worktree kırmızı "N dosyada çakışma: çöz" ile görün
 2. `2` → çakışan dosya → `Enter`.
 3. `←` `→` çakışmalar arasında gezer, `↑` `↓` hangi tarafın kalacağını seçer, `boşluk` seçili tarafı alır, `b` ikisini birden alır. Elle düzenlemek için `e`.
 4. Bütün çakışmalar bitince lazygit birleştirmeyi tamamlamayı sorar; onayla.
+
+pano'nun git ekranında: üstte kırmızı "BİRLEŞTİRME SÜRÜYOR" yazar, çakışan dosyalar listenin başında kırmızıdır. Dosyayı seçip `e` ile VS Code'da aç, `<<<<<<<` ile `>>>>>>>` arasını düzelt, kaydet; sonra `boşluk` ile hazırla (işaretler duruyorsa pano hazırlamaz) ve `c` ile commit'le. Vazgeçmek için `x`.
 
 ## 7. Asistanlarla çalışırken: devir
 
@@ -175,7 +196,8 @@ Uzaktaki değişiklikleri görmek için `f` (fetch): uzak depoları okur, yerel 
 | Belirti | Çözüm |
 |---|---|
 | `pano` ya da `devir` bulunamadı | Yeni bir terminal aç. Hâlâ yoksa: `python kur.py durum` (araclar klasöründe) |
-| "lazygit bulunamadı" | README'deki lazygit bölümüne bak |
+| "lazygit bulunamadı" | README'deki lazygit bölümüne bak; o zamana kadar pano'nun git ekranı açılır (`G`) |
+| git ekranında push/pull "ayrışmış" ya da "zorla push yok" | Uzakta senin olmayan commit'ler var ve dallar ayrışmış. pano bunları kendiliğinden birleştirmez: lazygit'te `p` ile ya da terminalde `git pull --no-rebase` ile birleştir, çakışma çıkarsa 6. bölüm |
 | "Godot bulunamadı" | `GODOT` ortam değişkenine Godot exe'sinin yolunu yaz |
 | WSL'de proje "bu ortamdan erişilemez" | Proje bir Linux yolunda (`/home/...`); Windows'tan açılamaz, yalnızca WSL'de görünür |
 | Worktree'de "klasör yok (budanabilir)" | Klasör silinmiş; lazygit'te `2` → `]` → worktree'yi seç → `d` |
