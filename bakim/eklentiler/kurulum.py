@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+from pathlib import Path
 
 from merkez import KOK, Arac, Baglam, Eylem
 
@@ -27,8 +28,18 @@ def _tek_devir():
     return (d, klasor) if (klasor / "devir.py").exists() else None
 
 
+def _hedef(k) -> Path | None:
+    """kur.py'ye verilecek --klasor: bakim kurulu bir kopyadan (ör. ayrı bir dev kurulumundan) çalışıyorsa
+    kendi kurulumu, depodan çalışıyorsa varsayılan kurulum (None). Böylece dev kopyası asıl kurulumu silmez."""
+    kurulu = not (KOK / ".git").exists() and (KOK / "bin").is_dir()
+    if kurulu and KOK.resolve() != k.varsayilan_klasor().resolve():
+        return KOK
+    return None
+
+
 def durum(b: Baglam) -> int:
-    kod = _kur().komut_durum(argparse.Namespace(klasor=None))
+    k = _kur()
+    kod = k.komut_durum(argparse.Namespace(klasor=_hedef(k)))
     if tek := _tek_devir():
         print(f"  ayrıca eski tek başına devir kurulumu: {tek[1]} (bakim kurulum kaldir kaldırabilir)")
     return kod
@@ -36,12 +47,14 @@ def durum(b: Baglam) -> int:
 
 def kaldir(b: Baglam) -> int:
     k = _kur()
-    klasor = k.varsayilan_klasor()
+    hedef = _hedef(k)
+    klasor = hedef or k.varsayilan_klasor()
     if (klasor / "pano").is_dir() or (klasor / "bakim").is_dir():
         b.baslik("araclar kurulumu")
-        print(f"{klasor}: devir, pano, bakim, venv; başlatıcılar; PATH girişi; Windows Terminal profili")
-        if b.onay("araclar bu bilgisayardan kaldırılsın mı? (bakim komutu da gider)"):
-            k.komut_kaldir(argparse.Namespace(klasor=None, path_ekleme=False, evet=True))
+        print(f"{klasor}: devir, pano, bakim, venv; başlatıcılar; PATH girişi"
+              + ("" if hedef else "; Windows Terminal profili"))
+        if b.onay("Bu kurulum kaldırılsın mı? (buradaki bakim komutu da gider)"):
+            k.komut_kaldir(argparse.Namespace(klasor=hedef, path_ekleme=hedef is not None, evet=True))
     else:
         print(f"araclar kurulu değil: {klasor}")
     if tek := _tek_devir():
