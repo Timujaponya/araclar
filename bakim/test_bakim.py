@@ -308,5 +308,74 @@ class SistemEklentisiTestleri(GeciciAyar):
         self.assertFalse(self.mod.onay_acik_mi(bytes([3] + [0] * 11)))
 
 
+class GelistiriciEklentisiTestleri(GeciciAyar):
+    def setUp(self):
+        super().setUp()
+        arac = m.kesfet().araclar["gelistirici"]
+        self.mod = sys.modules[next(n for n, v in sys.modules.items() if getattr(v, "ARAC", None) is arac)]
+
+    def dosya(self, yol: Path, icerik: str = "x") -> Path:
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        yol.write_text(icerik, encoding="utf-8")
+        return yol
+
+    def test_proje_taramasi_kurallari(self):
+        kok = self.tmp / "kok"
+        unity = kok / "oyun"
+        self.dosya(unity / "ProjectSettings" / "ProjectVersion.txt")
+        self.dosya(unity / "Oyun.csproj")
+        self.dosya(unity / "Library" / "a.bin", "x" * 100)
+        self.dosya(unity / "obj" / "b.bin")
+        node = kok / "web"
+        self.dosya(node / "package.json", "{}")
+        self.dosya(node / "node_modules" / "paket" / "package.json", "{}")  # içine inilmez
+        self.dosya(node / "node_modules" / "paket" / "node_modules" / "x.js")
+        isaretsiz = kok / "duz"
+        self.dosya(isaretsiz / "build" / "c.bin")  # işaret dosyası yok: dokunulmaz
+        self.dosya(kok / "godot" / "project.godot")  # .godot yok: aday değil
+
+        sonuc = {a.ad.split(":")[0]: a for a in self.mod.projeleri_tara([kok])}
+        self.assertEqual({"Unity · oyun", "Node · web"}, set(sonuc))
+        self.assertEqual(["Library", "obj"], sorted(h.name for h in sonuc["Unity · oyun"].yollar))
+        self.assertEqual(["node_modules"], [h.name for h in sonuc["Node · web"].yollar])
+
+    def test_acik_program_adayi_engeller(self):
+        kok = self.tmp / "kok"
+        self.dosya(kok / "g" / "project.godot")
+        self.dosya(kok / "g" / ".godot" / "x")
+        unity = kok / "u"
+        self.dosya(unity / "ProjectSettings" / "ProjectVersion.txt")
+        self.dosya(unity / "Library" / "x")
+        a = {x.ad.split(" ·")[0]: x for x in self.mod.projeleri_tara([kok], surecler={"godot_v4.7", "unity"})}
+        self.assertIn("açık", a["Godot"].engel)
+        self.assertEqual("", a["Unity"].engel)  # Unity açık ama bu proje değil (kilit dosyası yok)
+        self.dosya(unity / "Temp" / "UnityLockfile")
+        a = {x.ad.split(" ·")[0]: x for x in self.mod.projeleri_tara([kok], surecler={"unity"})}
+        self.assertIn("açık", a["Unity"].engel)
+
+    def test_uygula_salt_okunur_dosyalari_da_siler(self):
+        hedef = self.tmp / "p" / "node_modules"
+        f = self.dosya(hedef / "a" / "kilitli.js")
+        os.chmod(f, 0o444)
+        a = self.mod.Aday("proje", "deneme", [hedef], 1)
+        with redirect_stdout(io.StringIO()):
+            self.mod.uygula(a)
+        self.assertFalse(hedef.exists())
+        self.assertTrue((self.tmp / "p").exists())
+
+    def test_gun_secenegi_yeni_projeleri_ayiklar(self):
+        kok = self.tmp / "kok"
+        self.dosya(kok / "eski" / "package.json", "{}")
+        self.dosya(kok / "eski" / "node_modules" / "x")
+        os.utime(kok / "eski" / "package.json", (0, 0))
+        self.dosya(kok / "yeni" / "package.json", "{}")
+        self.dosya(kok / "yeni" / "node_modules" / "x")
+        b = m.Baglam(args=["--sadece", "proje", "--gun", "30", "--kok", str(kok)], etkilesimli=False)
+        os.environ["PANO_AYAR"] = str(self.tmp / "yok.json")
+        adlar = [a.ad for a in self.mod.adaylar(b) if str(kok) in a.not_]
+        self.assertEqual(1, len(adlar))
+        self.assertIn("eski", adlar[0])
+
+
 if __name__ == "__main__":
     unittest.main()

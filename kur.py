@@ -28,7 +28,7 @@ DEVIR_DOSYALARI = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
 PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "ekranlar.py", "eylemler.py", "gecmis.py",
                   "gitislem.py", "gitekran.py", "bicim.py", "lazygit.yml")
 BAKIM_DOSYALARI = ("__main__.py", "merkez.py", "eklentiler/pano.py", "eklentiler/devir.py", "eklentiler/sistem.py",
-                   "eklentiler/kurulum.py")
+                   "eklentiler/kurulum.py", "eklentiler/gelistirici.py")
 KOMUTLAR = ("devir", "pano", "bakim")
 WINDOWS = os.name == "nt"
 

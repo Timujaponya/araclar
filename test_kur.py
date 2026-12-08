@@ -53,7 +53,7 @@ class KurulumTestleri(unittest.TestCase):
         self.assertIn("Kullanım rehberi", cikti)
         kod, cikti = self.komut("bakim", "liste")
         self.assertEqual(0, kod, cikti)
-        for arac in ("pano", "devir", "sistem", "kurulum"):
+        for arac in ("pano", "devir", "sistem", "kurulum", "gelistirici"):
             self.assertIn(arac, cikti)
         self.assertNotIn("yüklenemedi", cikti)
         self.assertFalse((self.klasor / "bakim" / "test_bakim.py").exists())
