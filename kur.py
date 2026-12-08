@@ -26,7 +26,7 @@ BURASI = Path(__file__).resolve().parent
 ISARET = "araclar-baslatici"  # yalnızca bu işareti taşıyan başlatıcılar silinir/üzerine yazılır
 DEVIR_DOSYALARI = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
 PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "ekranlar.py", "eylemler.py", "gecmis.py",
-                  "lazygit.yml")
+                  "gitislem.py", "gitekran.py", "bicim.py", "lazygit.yml")
 KOMUTLAR = ("devir", "pano")
 WINDOWS = os.name == "nt"
 
