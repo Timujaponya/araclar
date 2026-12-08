@@ -355,10 +355,45 @@ def diskpart_kucult(v: Path) -> str:
     return veri.decode("utf-8", errors="replace")
 
 
+KUCULTME_GUNLUGU = Path.home() / ".config" / "bakim" / "son-wsl-kucult.txt"
+
+
+class _Cift:
+    """Ekrana ve günlük dosyasına birlikte yazar (yönetici penceresinin çıktısı kaybolmasın)."""
+
+    def __init__(self, ekran, dosya):
+        self.ekran, self.dosya = ekran, dosya
+
+    def write(self, s):
+        self.ekran.write(s)
+        self.dosya.write(s)
+        self.dosya.flush()
+
+    def flush(self):
+        self.ekran.flush()
+
+
 def wsl_kucult(b: Baglam) -> int:
     if not yonetici_mi():
         yonetici_olarak_yeniden("wsl-kucult")
+        print(f"Sonuç yönetici penceresinde ve şu dosyada: {KUCULTME_GUNLUGU}")
         return 0
+    KUCULTME_GUNLUGU.parent.mkdir(parents=True, exist_ok=True)
+    with open(KUCULTME_GUNLUGU, "w", encoding="utf-8") as f:
+        eski = sys.stdout
+        sys.stdout = _Cift(eski, f)
+        try:
+            print(f"# {datetime.now():%Y-%m-%d %H:%M:%S}")
+            return _wsl_kucult(b)
+        except Exception as e:  # noqa: BLE001 - günlüğe de düşsün
+            print(f"HATA: {e!r}")
+            raise
+        finally:
+            print("# bitti")
+            sys.stdout = eski
+
+
+def _wsl_kucult(b: Baglam) -> int:
     b.baslik("WSL / Docker disklerini küçült")
     diskler = sanal_diskler()
     if not diskler:
