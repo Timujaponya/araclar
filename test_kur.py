@@ -60,6 +60,7 @@ class KurulumTestleri(unittest.TestCase):
         sh = (self.klasor / "bin" / "pano").read_text("utf-8")
         self.assertTrue(sh.startswith("#!/bin/sh"))
         self.assertIn(str(self.ayar), sh)  # --ayar başlatıcıya yazılır (WSL'de Windows listesi)
+        self.assertIn(str(self.ayar), (self.klasor / "bin" / "bakim").read_text("utf-8"))  # bakim da aynı listeyi okur
         # kullanıcının dosyasına dokunulmaz
         (self.klasor / "notum.txt").write_text("x", encoding="utf-8")
         kod, cikti = self.kur("kaldir", "--path-ekleme", "--evet")

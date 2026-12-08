@@ -143,7 +143,7 @@ def baslaticilari_yaz(klasor: Path, bin_: Path, ayar: str | None) -> list[Path]:
         sh = bin_ / ad
         if sh.exists() and not bizim_mi(sh):
             raise Hata(f"{sh} başka bir araca ait; üzerine yazılmadı (--klasor ile başka yere kur)")
-        ortam = f': "${{PANO_AYAR:={ayar}}}"; export PANO_AYAR\n' if ayar and ad == "pano" else ""
+        ortam = f': "${{PANO_AYAR:={ayar}}}"; export PANO_AYAR\n' if ayar and ad in ("pano", "bakim") else ""
         sh.write_text(f'#!/bin/sh\n# {ISARET}\n{ortam}exec "{py.as_posix()}" "{hedef.as_posix()}" "$@"\n',
                       encoding="utf-8", newline="\n")
         sh.chmod(0o755)
