@@ -424,13 +424,27 @@ def main(argv: list[str] | None = None) -> int:
     return kod
 
 
+def arayuz_modulu():
+    """bakim/arayuz.py'yi dosya yoluyla ve kendine özgü adla yükler: pano eklentisi pano klasörünü sys.path'e
+    eklediği için düz `import arayuz` pano'nun arayuz.py'sini getirir. Textual yoksa ImportError."""
+    ad = "bakim_arayuz"
+    if ad in sys.modules:
+        return sys.modules[ad]
+    sys.modules.setdefault("merkez", sys.modules[__name__])  # arayüz `import merkez` ile bu modülü görsün
+    spec = importlib.util.spec_from_file_location(ad, BURASI / "arayuz.py")
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    sys.modules[ad] = modul
+    return modul
+
+
 def arayuz_ac() -> int | None:
     """Terminaldeysek Textual arayüzünü açar. Textual bu Python'da yoksa kurulumun venv'iyle yeniden başlatır
     (bakim'in başlatıcısı venv'siz çalışır). Hiçbiri olmazsa None: metin menüsüne düşülür."""
     if not (sys.stdin and sys.stdin.isatty() and sys.stdout.isatty()):
         return None
     try:
-        import arayuz  # noqa: PLC0415 - Textual isteğe bağlı
+        arayuz = arayuz_modulu()
     except ImportError:
         venv = KOK / "venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
         if venv.exists() and Path(sys.executable).resolve() != venv.resolve() and not os.environ.get("BAKIM_VENVDE"):

@@ -57,7 +57,9 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
         self._tmp.cleanup()
 
     def uygulama(self):
-        import arayuz
+        m.kesfet()  # gerçek eklentiler (pano, pano klasörünü sys.path'e ekler) yüklüyken de doğru arayüz gelmeli
+        arayuz = m.arayuz_modulu()
+        self.assertTrue(hasattr(arayuz, "BakimApp"), arayuz.__file__)
         return arayuz, arayuz.BakimApp(self.kesif)
 
     @staticmethod
