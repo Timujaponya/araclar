@@ -5,7 +5,7 @@ Her araç bir eklentidir: `eklentiler/` altındaki (ya da kullanıcının eklent
 içinde `ARAC = Arac(...)` tanımlar. Yeni araç eklemek için dosya bırakmak yeter (`bakim yeni AD` şablon yazar);
 çıkarmak için dosyayı silmek ya da `bakim kapat AD` demek yeter.
 
-  bakim                         menü
+  bakim                         arayüz (Textual yoksa ya da --metin ile numaralı menü)
   bakim liste                   araçlar ve eylemleri
   bakim durum                   açık araçların hepsinin durum raporu
   bakim temizle [--evet]        açık araçların hepsinin temizliği (her biri ayrı onay ister)
@@ -118,6 +118,7 @@ class Eylem:
     aciklama: str
     calistir: Callable[[Baglam], int | None]
     yazar: bool = True  # bir şeyi değiştirebilir mi (durum raporları False)
+    yalniz_komut: bool = False  # arayüzden değil, yalnızca komut satırından (ör. kendi kurulumunu silen)
 
 
 @dataclass
@@ -404,12 +405,14 @@ def main(argv: list[str] | None = None) -> int:
     while "--bekle" in argv:  # yönetici penceresinde sonunda Enter bekle
         argv.remove("--bekle")
         bekle = True
+    metin = "--metin" in argv  # arayüz yerine numaralı metin menüsü
+    argv = [a for a in argv if a != "--metin"]
     if argv and argv[0] in ("-h", "--help", "yardim"):
         print(__doc__.strip())
         return 0
     try:
         k = kesfet()
-        kod = _komut(k, argv, evet)
+        kod = _komut(k, argv, evet, metin)
     except Hata as e:
         print(f"bakim: {e}", file=sys.stderr)
         kod = 1
@@ -421,8 +424,26 @@ def main(argv: list[str] | None = None) -> int:
     return kod
 
 
-def _komut(k: Kesif, argv: list[str], evet: bool) -> int:
+def arayuz_ac() -> int | None:
+    """Terminaldeysek Textual arayüzünü açar. Textual bu Python'da yoksa kurulumun venv'iyle yeniden başlatır
+    (bakim'in başlatıcısı venv'siz çalışır). Hiçbiri olmazsa None: metin menüsüne düşülür."""
+    if not (sys.stdin and sys.stdin.isatty() and sys.stdout.isatty()):
+        return None
+    try:
+        import arayuz  # noqa: PLC0415 - Textual isteğe bağlı
+    except ImportError:
+        venv = KOK / "venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+        if venv.exists() and Path(sys.executable).resolve() != venv.resolve() and not os.environ.get("BAKIM_VENVDE"):
+            import subprocess  # noqa: PLC0415
+            return subprocess.call([str(venv), str(BURASI)], env={**os.environ, "BAKIM_VENVDE": "1"})
+        return None
+    return arayuz.calistir()
+
+
+def _komut(k: Kesif, argv: list[str], evet: bool, metin: bool = False) -> int:
     if not argv:
+        if not metin and not evet and (kod := arayuz_ac()) is not None:
+            return kod
         return menu(k, Baglam(evet=evet))
     ilk, kalan = argv[0], argv[1:]
     if ilk == "liste":

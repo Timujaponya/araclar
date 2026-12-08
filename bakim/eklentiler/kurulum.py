@@ -72,7 +72,7 @@ ARAC = Arac(
     aciklama="devir/pano/bakim kurulumunun durumu ve bu bilgisayardan kaldırılması",
     eylemler=[
         Eylem("durum", "kurulum, başlatıcılar, PATH, lazygit", durum, yazar=False),
-        Eylem("kaldir", "araclar'ı (ve eski tek başına devir'i) kaldır", kaldir),
+        Eylem("kaldir", "araclar'ı (ve eski tek başına devir'i) kaldır", kaldir, yalniz_komut=True),
     ],
     uygunluk=lambda: None if KUR.exists() else f"kur.py bulunamadı: {KUR}",
     sira=90,

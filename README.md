@@ -175,7 +175,9 @@ Güvenlik: hiçbir yerde `--force` yok. Dal silme yalnızca `git branch -d` (bir
 
 ## bakim: bakım ve temizlik merkezi
 
-`bakim` menüyü açar. Eski `pano temizle`, `scripts\bakim.ps1` ve `kur.py kaldir` işleri burada tek yerde:
+`bakim` arayüzü açar: solda araçlar, sağda seçili aracın eylemleri (`●` değiştirir ve önce sorar, `○` yalnızca okur), altta çıktı. `Enter` eylemi çalıştırır; seçim isteyen eylemler işaretlenebilir bir liste açar (`boşluk` işaretle, `a` hepsi, `Enter` uygula, `Esc` vazgeç), onay isteyenler Evet/Hayır penceresi. `d` bütün araçların durum raporu, `t` bütün temizlikler, `c` çıktıyı siler, `y` eklentileri yeniden yükler (yeni eklenti dosyası için kapatmaya gerek yok), `q` çıkar. Arayüz Textual ister; kurulumun venv'inde vardır, yoksa ya da `bakim --metin` ile numaralı metin menüsü açılır. Kendi kurulumunu silen `kurulum kaldir` yalnızca komut satırından çalışır.
+
+Eski `pano temizle`, `scripts\bakim.ps1` ve `kur.py kaldir` işleri burada tek yerde:
 
 | Araç | Eylemler | İş |
 |---|---|---|
@@ -186,7 +188,7 @@ Güvenlik: hiçbir yerde `--force` yok. Dal silme yalnızca `git branch -d` (bir
 | `kurulum` | `durum`, `kaldir` | araclar kurulumunun durumu; bu bilgisayardan kaldırma (eski, tek başına kurulmuş `devir` varsa onu da) |
 
 ```
-bakim                          menü
+bakim [--metin]                arayüz (--metin: numaralı metin menüsü)
 bakim liste                    araçlar, eylemler, kapalı olanlar, yüklenemeyen eklentiler
 bakim durum                    açık araçların hepsinin durum raporu
 bakim temizle [--evet]         açık araçların hepsinin temizliği (her biri kendi seçimini/onayını ister)
@@ -224,4 +226,4 @@ python -m unittest test_kur.py
 
 WSL'de aynı komutlar `python3` ile. Arayüz testleri Textual ister, yoksa atlanır; bir geliştirme venv'iyle çalıştır (`python -m venv .venv` ve `.venv\Scripts\pip install -r gereksinimler.txt`). WSL'de Windows'un açtığı worktree testi `/mnt/c/Users/<ad>` altında geçici depo kurar: `PANO_TEST_WIN_KULLANICI=<ad>` (varsayılan `Public`).
 
-Düzen: `devir/devir.py` (tek dosya, standart kütüphane); `pano/` altında standart kütüphaneyle `cekirdek.py` (git ayrıştırma, yollar, proje listesi, öneriler), `gecmis.py` (commit grafiği), `eylemler.py` (aç, fetch, temizlik, tarama), `komutlar.py` (komut satırı); Textual ile `arayuz.py` ve `ekranlar.py` (açılır pencereler); `bakim/` altında `merkez.py` (menü, komut satırı, eklenti keşfi) ve `eklentiler/` (pano, devir, sistem, gelistirici, kurulum; standart kütüphane); `kur.py` (kurulum).
+Düzen: `devir/devir.py` (tek dosya, standart kütüphane); `pano/` altında standart kütüphaneyle `cekirdek.py` (git ayrıştırma, yollar, proje listesi, öneriler), `gecmis.py` (commit grafiği), `eylemler.py` (aç, fetch, temizlik, tarama), `komutlar.py` (komut satırı); Textual ile `arayuz.py` ve `ekranlar.py` (açılır pencereler); `bakim/` altında `merkez.py` (metin menüsü, komut satırı, eklenti keşfi), `arayuz.py` (Textual arayüzü) ve `eklentiler/` (pano, devir, sistem, gelistirici, kurulum; standart kütüphane); `kur.py` (kurulum).
