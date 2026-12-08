@@ -338,6 +338,21 @@ def wsl_kapanmasini_bekle(sure: int = 60) -> bool:
     return False
 
 
+def wsl_kapat() -> None:
+    subprocess.run(["wsl", "--shutdown"], capture_output=True)
+    if not wsl_kapanmasini_bekle():
+        print("WSL 60 saniyede kapanmadı; disk kullanımda olabilir.")
+
+
+def seyrek_mi(v: Path) -> bool:
+    return bool(getattr(v.stat(), "st_file_attributes", 0) & 0x200)  # FILE_ATTRIBUTE_SPARSE_FILE
+
+
+def kullanimda_mi(diskpart_ciktisi: str) -> bool:
+    k = diskpart_ciktisi.lower()
+    return any(s in k for s in ("başka bir işlem tarafından kullanıldığından", "being used by another process"))
+
+
 def diskpart_kucult(v: Path) -> str:
     fd, betik = tempfile.mkstemp(suffix=".txt")
     with os.fdopen(fd, "w", encoding="ascii") as f:
@@ -405,21 +420,28 @@ def _wsl_kucult(b: Baglam) -> int:
     print("WSL içinde boş alan iade ediliyor (fstrim)…")
     r = subprocess.run(["wsl", "-u", "root", "--", "fstrim", "-av"], capture_output=True)
     print("  " + (_wsl_metni(r.stdout).strip() or _wsl_metni(r.stderr).strip() or "fstrim çıktı vermedi"))
-    subprocess.run(["wsl", "--shutdown"])
-    if not wsl_kapanmasini_bekle():
-        print("WSL 60 saniyede kapanmadı; disk kullanımda olabilir.")
-    subprocess.run(["wsl", "--manage", "Ubuntu", "--set-sparse", "false"], capture_output=True)  # seyrek disk küçülmez
+    # Seyrek disk küçülmez. `wsl --manage` WSL'i yeniden başlatıp diski tuttuğu için kapatmadan ÖNCE ve
+    # yalnızca gerekiyorsa çalıştırılır.
+    for v in diskler:
+        if seyrek_mi(v) and "Canonical" in str(v):
+            print(f"{v.name} seyrek; seyreklik kapatılıyor")
+            subprocess.run(["wsl", "--manage", "Ubuntu", "--set-sparse", "false"], capture_output=True)
+    wsl_kapat()
     for v in diskler:
         b0 = v.stat().st_size
         cikti = ""
-        for deneme in range(3):  # WSL hizmeti diski birkaç saniye daha tutabilir
+        for _ in range(3):
             cikti = diskpart_kucult(v)
-            if "DiskPart successfully compacted" in cikti or "başarıyla" in cikti.lower() or v.stat().st_size < b0:
+            if "successfully compacted" in cikti or v.stat().st_size < b0:
                 break
-            time.sleep(10)
+            if not kullanimda_mi(cikti):
+                break
+            print(f"{v.name} kullanımda; WSL yeniden kapatılıp tekrar deneniyor")
+            wsl_kapat()
         print(f"{v.name}: {gb(b0)} -> {gb(v.stat().st_size)}")
-        if v.stat().st_size >= b0:
-            print("  diskpart çıktısı:\n    " + "\n    ".join(s for s in cikti.splitlines() if s.strip())[-1500:])
+        if "successfully compacted" not in cikti:
+            print("  diskpart çıktısı:\n    " + "\n    ".join(
+                s for s in cikti.splitlines() if s.strip() and "percent completed" not in s))
     print(f"C: kazanç: {gb(shutil.disk_usage(SISTEM_SURUCU).free - once)}")
     print("Not: WSL kapatıldı; ilk wsl komutunda kendiliğinden açılır.")
     return 0
