@@ -321,6 +321,40 @@ def yonetici_olarak_yeniden(eylem: str) -> None:
     ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1)
 
 
+def _wsl_metni(veri: bytes) -> str:
+    """wsl.exe çıktısı çoğunlukla UTF-16LE'dir."""
+    if b"\x00" in veri[:20]:
+        return veri.decode("utf-16-le", errors="replace")
+    return veri.decode("utf-8", errors="replace")
+
+
+def wsl_kapanmasini_bekle(sure: int = 60) -> bool:
+    for _ in range(sure // 2):
+        r = subprocess.run(["wsl", "--list", "--running", "--quiet"], capture_output=True)
+        if not _wsl_metni(r.stdout).strip(" \r\n\x00"):
+            time.sleep(3)  # hizmet diski bıraksın
+            return True
+        time.sleep(2)
+    return False
+
+
+def diskpart_kucult(v: Path) -> str:
+    fd, betik = tempfile.mkstemp(suffix=".txt")
+    with os.fdopen(fd, "w", encoding="ascii") as f:
+        f.write(f'select vdisk file="{v}"\nattach vdisk readonly\ncompact vdisk\ndetach vdisk\nexit\n')
+    try:
+        r = subprocess.run(["diskpart", "/s", betik], capture_output=True)
+    finally:
+        os.unlink(betik)
+    veri = r.stdout + r.stderr
+    for kod in ("utf-8", "cp857", "cp1254"):
+        try:
+            return veri.decode(kod)
+        except UnicodeDecodeError:
+            continue
+    return veri.decode("utf-8", errors="replace")
+
+
 def wsl_kucult(b: Baglam) -> int:
     if not yonetici_mi():
         yonetici_olarak_yeniden("wsl-kucult")
@@ -334,20 +368,23 @@ def wsl_kucult(b: Baglam) -> int:
         return 0
     once = shutil.disk_usage(SISTEM_SURUCU).free
     print("WSL içinde boş alan iade ediliyor (fstrim)…")
-    subprocess.run(["wsl", "-u", "root", "--", "fstrim", "-av"], capture_output=True)
+    r = subprocess.run(["wsl", "-u", "root", "--", "fstrim", "-av"], capture_output=True)
+    print("  " + (_wsl_metni(r.stdout).strip() or _wsl_metni(r.stderr).strip() or "fstrim çıktı vermedi"))
     subprocess.run(["wsl", "--shutdown"])
-    time.sleep(8)
-    subprocess.run(["wsl", "--manage", "Ubuntu", "--set-sparse", "false"], capture_output=True)
+    if not wsl_kapanmasini_bekle():
+        print("WSL 60 saniyede kapanmadı; disk kullanımda olabilir.")
+    subprocess.run(["wsl", "--manage", "Ubuntu", "--set-sparse", "false"], capture_output=True)  # seyrek disk küçülmez
     for v in diskler:
         b0 = v.stat().st_size
-        fd, betik = tempfile.mkstemp(suffix=".txt")
-        with os.fdopen(fd, "w", encoding="ascii") as f:
-            f.write(f'select vdisk file="{v}"\nattach vdisk readonly\ncompact vdisk\ndetach vdisk\nexit\n')
-        try:
-            subprocess.run(["diskpart", "/s", betik], capture_output=True)
-        finally:
-            os.unlink(betik)
+        cikti = ""
+        for deneme in range(3):  # WSL hizmeti diski birkaç saniye daha tutabilir
+            cikti = diskpart_kucult(v)
+            if "DiskPart successfully compacted" in cikti or "başarıyla" in cikti.lower() or v.stat().st_size < b0:
+                break
+            time.sleep(10)
         print(f"{v.name}: {gb(b0)} -> {gb(v.stat().st_size)}")
+        if v.stat().st_size >= b0:
+            print("  diskpart çıktısı:\n    " + "\n    ".join(s for s in cikti.splitlines() if s.strip())[-1500:])
     print(f"C: kazanç: {gb(shutil.disk_usage(SISTEM_SURUCU).free - once)}")
     print("Not: WSL kapatıldı; ilk wsl komutunda kendiliğinden açılır.")
     return 0
