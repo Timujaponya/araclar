@@ -51,6 +51,12 @@ class KurulumTestleri(unittest.TestCase):
         kod, cikti = self.komut("pano", "rehber")
         self.assertEqual(0, kod, cikti)
         self.assertIn("Kullanım rehberi", cikti)
+        kod, cikti = self.komut("bakim", "liste")
+        self.assertEqual(0, kod, cikti)
+        for arac in ("pano", "devir", "sistem", "kurulum"):
+            self.assertIn(arac, cikti)
+        self.assertNotIn("yüklenemedi", cikti)
+        self.assertFalse((self.klasor / "bakim" / "test_bakim.py").exists())
         sh = (self.klasor / "bin" / "pano").read_text("utf-8")
         self.assertTrue(sh.startswith("#!/bin/sh"))
         self.assertIn(str(self.ayar), sh)  # --ayar başlatıcıya yazılır (WSL'de Windows listesi)
@@ -60,6 +66,8 @@ class KurulumTestleri(unittest.TestCase):
         self.assertEqual(0, kod, cikti)
         self.assertFalse((self.klasor / "pano").exists())
         self.assertFalse((self.klasor / "bin" / "pano").exists())
+        self.assertFalse((self.klasor / "bakim").exists())
+        self.assertFalse((self.klasor / "bin" / "bakim").exists())
         self.assertTrue((self.klasor / "notum.txt").exists())
         self.assertTrue(self.ayar.exists())
 

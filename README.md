@@ -5,6 +5,7 @@ Windows (PowerShell, cmd, Git Bash) ve WSL'de aynı şekilde çalışan gelişti
 - **pano**: kayıtlı git projelerini, dallarını, worktree'lerini, commit edilmemiş değişikliklerini ve devir kartlarını gösteren terminal panosu. Yalnızca okur; commit, dal, birleştirme, stash, çakışma çözümü ve push için seçili worktree'de **lazygit**'i açar.
 - Adım adım günlük kullanım: [REHBER.md](REHBER.md).
 - **devir**: aynı depoda çalışan asistanlar (Claude Code, Codex, ...) arasında iş devri kaydı. Ayrıntı: [devir/README.md](devir/README.md).
+- **bakim**: bu bilgisayardaki bakım ve temizlik araçlarını tek menüde toplayan merkez (worktree/dal temizliği, devir kayıtları, Windows bakımı, kurulumu kaldırma). Her araç bir eklenti dosyasıdır; yenisini eklemek bir dosya bırakmak kadar kolay. Ayrıntı: [bakim](#bakim-bakım-ve-temizlik-merkezi).
 
 ## Kurulum
 
@@ -27,13 +28,13 @@ Kurulum planını gösterip onay ister (`--evet` sormadan kurar, `--path-ekleme`
 | | Windows | WSL / Linux |
 |---|---|---|
 | araçlar + venv (Textual) | `%LOCALAPPDATA%\araclar\` | `~/.local/share/araclar/` |
-| komutlar | `%LOCALAPPDATA%\araclar\bin\` → `devir.cmd`, `pano.cmd` (PowerShell, cmd), `devir`, `pano` (Git Bash); kullanıcı PATH'ine eklenir | `~/.local/bin/devir`, `~/.local/bin/pano`; PATH'te değilse `~/.bashrc` sonuna bir satır |
+| komutlar | `%LOCALAPPDATA%\araclar\bin\` → `devir.cmd`, `pano.cmd`, `bakim.cmd` (PowerShell, cmd), `devir`, `pano`, `bakim` (Git Bash); kullanıcı PATH'ine eklenir | `~/.local/bin/devir`, `~/.local/bin/pano`, `~/.local/bin/bakim`; PATH'te değilse `~/.bashrc` sonuna bir satır |
 | proje listesi | `%USERPROFILE%\.config\pano\projeler.json` | Windows'takiyle aynı dosya (`PANO_AYAR`, başlatıcıya yazılır) |
 | Windows Terminal | `pano` ve `pano (WSL)` profilleri (fragment dosyası; `--terminal-profili-yok` ile atlanır) | - |
 
 Windows ve WSL ayrı kurulur (her biri kendi Python'u ve venv'iyle) ama aynı proje listesini görür. Yollar ortak biçimde (`C:/...`) saklanır, WSL'de `/mnt/c/...` olarak açılır. Windows git'in açtığı worktree'ler (`.git` dosyasında `gitdir: C:/...`) WSL'den de okunur.
 
-Güncellemek: depoda aynı komutu yeniden çalıştır. Durum: `python kur.py durum`. Kaldırmak: `python kur.py kaldir` (proje listesi ve projelerdeki `.git/devir/` kayıtları kalır).
+Güncellemek: depoda aynı komutu yeniden çalıştır. Durum: `python kur.py durum`. Kaldırmak: `python kur.py kaldir` ya da `bakim kurulum kaldir` (proje listesi ve projelerdeki `.git/devir/` kayıtları kalır).
 
 Kurulumdan sonra yeni bir terminal aç.
 
@@ -136,14 +137,54 @@ lazygit'in panel düzeni değişmez; eksik kalan bilgiler `customCommands` ile e
 | `Y` | Yerel dallar | seçili dalın ana dala göre önde/geride ve birleşmiş mi |
 | `Y` | Worktree'ler | worktree'lerin dalı ve commit edilmemiş değişiklikleri |
 
+## bakim: bakım ve temizlik merkezi
+
+`bakim` menüyü açar. Eski `pano temizle`, `scripts\bakim.ps1` ve `kur.py kaldir` işleri burada tek yerde:
+
+| Araç | Eylemler | İş |
+|---|---|---|
+| `pano` | `durum`, `temizle` | kayıtlı bütün projelerde ana dala girmiş worktree ve dallar, kopuk worktree kayıtları (`git worktree prune`). Silme `pano temizle` ile aynı güvenli yoldan: değişiklikli worktree'yi ve birleşmemiş dalı git reddeder, `--force` yok |
+| `devir` | `durum`, `temizle` | klasörü silinmiş ama hâlâ aktif görünen kartları boşta yapar (sahte ÇAKIŞMA'yı önler); bitmiş/boşta ve 30 günden eski kartları, herkesin okuduğu 30 günden eski mesajları `<.git>/devir/arsiv/`'e taşır. `--gun N`, `--proje AD` |
+| `sistem` (Windows) | `durum`, `temizle`, `path`, `baslangic`, `wsl-kucult`, `cop` | disk özeti; Downloads'taki yarım indirme, açılmış zip ve eski yükleyicileri `~\.trash\<tarih>`'e taşır, 7 günden eski Temp dosyalarını siler; ölü/tekrar eden kullanıcı PATH girişleri (yedekli); açılışta başlayan programlar; WSL/Docker sanal diskini küçültme (UAC ister); çöpü kalıcı boşaltma |
+| `kurulum` | `durum`, `kaldir` | araclar kurulumunun durumu; bu bilgisayardan kaldırma (eski, tek başına kurulmuş `devir` varsa onu da) |
+
+```
+bakim                          menü
+bakim liste                    araçlar, eylemler, kapalı olanlar, yüklenemeyen eklentiler
+bakim durum                    açık araçların hepsinin durum raporu
+bakim temizle [--evet]         açık araçların hepsinin temizliği (her biri kendi seçimini/onayını ister)
+bakim ARAÇ [EYLEM] [--evet]    ör. bakim pano temizle · bakim sistem path · bakim devir temizle --gun 60
+bakim EYLEM                    eylem tek araçtaysa onu çalıştırır: bakim path, bakim cop, bakim wsl-kucult
+bakim kapat|ac ARAÇ            aracı menüden çıkar / geri al (dosyaya dokunmaz)
+bakim yeni AD                  kendi aracın için şablon yaz
+bakim ayar                     ayar dosyası ve eklenti klasörleri
+```
+
+Değiştiren her eylem önce ne yapacağını listeler, seçim ya da onay ister; etkileşimsiz çalıştırmada `--evet` yoksa hiçbir şeyi değiştirmez. `--evet` uygun adayların hepsini seçer.
+
+### Araç eklemek ve çıkarmak
+
+Her araç, içinde `ARAC = Arac(...)` tanımlayan bir Python dosyasıdır. `bakim` açılışta şu klasörlerdeki `*.py` dosyalarını yükler (`_` ile başlayanlar atlanır; aynı adlı araçta sonraki klasör kazanır):
+
+1. `bakim/eklentiler/` (depodakiler, kurulumla gelir)
+2. `~/.config/bakim/eklentiler/` (senin araçların; güncellemede ve kaldırmada dokunulmaz)
+3. `~/.config/bakim/ayar.json` içindeki `"eklenti_klasorleri"` listesi
+
+```powershell
+bakim yeni yedekle
+```
+
+`~/.config/bakim/eklentiler/yedekle.py` şablonunu yazar; düzenleyip `bakim yedekle` ile çalıştırırsın. Eylem bir `Baglam` alır: `b.sec(liste)` numaralı seçim, `b.onay(soru)`, `b.secenek("gun", "30")` ek argüman, `b.baslik(...)`. `durum` ve `temizle` adlı eylemler `bakim durum` ve `bakim temizle`'ye kendiliğinden katılır. Bozuk bir eklenti ötekileri durdurmaz; `bakim liste` hatasını gösterir. Aracı geçici çıkarmak: `bakim kapat AD`; kalıcı çıkarmak: dosyasını sil (depodakiler için `kur.py`'deki `BAKIM_DOSYALARI`'ndan da çıkar).
+
 ## Geliştirme ve test
 
 ```powershell
 python -m unittest discover -s devir
 python -m unittest discover -s pano
+python -m unittest discover -s bakim
 python -m unittest test_kur.py
 ```
 
 WSL'de aynı komutlar `python3` ile. Arayüz testleri Textual ister, yoksa atlanır; bir geliştirme venv'iyle çalıştır (`python -m venv .venv` ve `.venv\Scripts\pip install -r gereksinimler.txt`). WSL'de Windows'un açtığı worktree testi `/mnt/c/Users/<ad>` altında geçici depo kurar: `PANO_TEST_WIN_KULLANICI=<ad>` (varsayılan `Public`).
 
-Düzen: `devir/devir.py` (tek dosya, standart kütüphane); `pano/` altında standart kütüphaneyle `cekirdek.py` (git ayrıştırma, yollar, proje listesi, öneriler), `gecmis.py` (commit grafiği), `eylemler.py` (aç, fetch, temizlik, tarama), `komutlar.py` (komut satırı); Textual ile `arayuz.py` ve `ekranlar.py` (açılır pencereler); `kur.py` (kurulum).
+Düzen: `devir/devir.py` (tek dosya, standart kütüphane); `pano/` altında standart kütüphaneyle `cekirdek.py` (git ayrıştırma, yollar, proje listesi, öneriler), `gecmis.py` (commit grafiği), `eylemler.py` (aç, fetch, temizlik, tarama), `komutlar.py` (komut satırı); Textual ile `arayuz.py` ve `ekranlar.py` (açılır pencereler); `bakim/` altında `merkez.py` (menü, komut satırı, eklenti keşfi) ve `eklentiler/` (pano, devir, sistem, kurulum; standart kütüphane); `kur.py` (kurulum).

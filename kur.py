@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-araclar: devir + pano'yu bu makineye tek komutla kurar.
+araclar: devir, pano ve bakim'ı bu makineye tek komutla kurar.
 
   python kur.py yukle  [--klasor DIR] [--path-ekleme] [--evet] [--ayar DOSYA]
   python kur.py kaldir [--klasor DIR] [--path-ekleme] [--evet]
   python kur.py durum  [--klasor DIR]
 
 Windows: %LOCALAPPDATA%\\araclar (venv dahil), komutlar %LOCALAPPDATA%\\araclar\\bin (kullanıcı PATH'ine
-eklenir): devir.cmd/pano.cmd (PowerShell, cmd) ve devir/pano (Git Bash).
-WSL/Linux: ~/.local/share/araclar, komutlar ~/.local/bin/{devir,pano}. WSL'de proje listesi Windows'takiyle
+eklenir): devir.cmd/pano.cmd/bakim.cmd (PowerShell, cmd) ve devir/pano/bakim (Git Bash).
+WSL/Linux: ~/.local/share/araclar, komutlar ~/.local/bin/{devir,pano,bakim}. WSL'de proje listesi Windows'takiyle
 ortaktır (PANO_AYAR -> /mnt/c/Users/<ad>/.config/pano/projeler.json).
 """
 from __future__ import annotations
@@ -27,7 +27,9 @@ ISARET = "araclar-baslatici"  # yalnızca bu işareti taşıyan başlatıcılar 
 DEVIR_DOSYALARI = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
 PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "ekranlar.py", "eylemler.py", "gecmis.py",
                   "lazygit.yml")
-KOMUTLAR = ("devir", "pano")
+BAKIM_DOSYALARI = ("__main__.py", "merkez.py", "eklentiler/pano.py", "eklentiler/devir.py", "eklentiler/sistem.py",
+                   "eklentiler/kurulum.py")
+KOMUTLAR = ("devir", "pano", "bakim")
 WINDOWS = os.name == "nt"
 
 
@@ -96,12 +98,17 @@ def bizim_mi(dosya: Path) -> bool:
 # --- adımlar -----------------------------------------------------------------
 
 def dosyalari_kopyala(klasor: Path) -> None:
-    for alt, adlar in (("devir", DEVIR_DOSYALARI), ("pano", PANO_DOSYALARI)):
-        hedef = klasor / alt
-        hedef.mkdir(parents=True, exist_ok=True)
+    eklentiler = klasor / "bakim" / "eklentiler"
+    if eklentiler.is_dir():  # artık dağıtılmayan yerleşik eklenti kalmasın
+        for eski in eklentiler.glob("*.py"):
+            if f"eklentiler/{eski.name}" not in BAKIM_DOSYALARI:
+                eski.unlink()
+    for alt, adlar in (("devir", DEVIR_DOSYALARI), ("pano", PANO_DOSYALARI), ("bakim", BAKIM_DOSYALARI)):
         for ad in adlar:
-            shutil.copy2(BURASI / alt / ad, hedef / ad)
-    for ad in ("gereksinimler.txt", "REHBER.md"):
+            hedef = klasor / alt / ad
+            hedef.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(BURASI / alt / ad, hedef)
+    for ad in ("gereksinimler.txt", "REHBER.md", "kur.py"):
         shutil.copy2(BURASI / ad, klasor / ad)
 
 
@@ -122,13 +129,16 @@ def venv_kur(klasor: Path, pip: bool) -> None:
 
 def baslaticilari_yaz(klasor: Path, bin_: Path, ayar: str | None) -> list[Path]:
     bin_.mkdir(parents=True, exist_ok=True)
-    py = venv_python(klasor)
-    hedefler = {"devir": klasor / "devir" / "devir.py", "pano": klasor / "pano"}
+    venv = venv_python(klasor)
+    # bakim venv'i kullanmaz (yalnızca standart kütüphane): kurulumu kaldırırken kendi python'unu silmeye
+    # çalışmasın. Satır tek başına biter (& exit /b): .cmd kendini silse de cmd yakınmaz.
+    hedefler = {"devir": (venv, klasor / "devir" / "devir.py"), "pano": (venv, klasor / "pano"),
+                "bakim": (Path(sys.executable).resolve(), klasor / "bakim")}
     yazilan = []
-    for ad, hedef in hedefler.items():
+    for ad, (py, hedef) in hedefler.items():
         if WINDOWS:
             cmd = bin_ / f"{ad}.cmd"
-            cmd.write_text(f'@rem {ISARET}\r\n@"{py}" "{hedef}" %*\r\n', encoding="utf-8")
+            cmd.write_text(f'@rem {ISARET}\r\n@"{py}" "{hedef}" %* & exit /b\r\n', encoding="utf-8")
             yazilan.append(cmd)
         sh = bin_ / ad
         if sh.exists() and not bizim_mi(sh):
@@ -256,7 +266,7 @@ def komut_yukle(args) -> int:
     if WINDOWS and not ozel and not args.terminal_profili_yok:
         print(f"  {wt_profili_yaz(bin_)}")
     print(f"  {lazygit_durumu()}")
-    print("Yeni bir terminal aç; ardından:  pano ekle <proje>  ·  pano")
+    print("Yeni bir terminal aç; ardından:  pano ekle <proje>  ·  pano  ·  bakim")
     return 0
 
 
@@ -264,14 +274,14 @@ def komut_kaldir(args) -> int:
     ozel = args.klasor is not None
     klasor = (args.klasor or varsayilan_klasor()).resolve()
     bin_ = bin_klasoru(klasor, ozel)
-    print(f"Kaldırılacak: {klasor} (devir/, pano/, venv/) ve {bin_} içindeki devir/pano başlatıcıları")
+    print(f"Kaldırılacak: {klasor} (devir/, pano/, bakim/, venv/) ve {bin_} içindeki devir/pano/bakim başlatıcıları")
     onay("Devam edilsin mi?", args.evet)
     for b in baslaticilar(bin_):
         if b.exists() and bizim_mi(b):
             b.unlink()
-    for alt in ("devir", "pano", "venv"):
+    for alt in ("devir", "pano", "bakim", "venv"):
         shutil.rmtree(klasor / alt, ignore_errors=True)
-    for ad in ("gereksinimler.txt", "REHBER.md"):
+    for ad in ("gereksinimler.txt", "REHBER.md", "kur.py"):
         (klasor / ad).unlink(missing_ok=True)
     for bos in (klasor / "bin", klasor):
         try:

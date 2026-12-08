@@ -166,6 +166,8 @@ Pano güvenli git komutlarını kullanır: değişikliği olan worktree'yi ya da
 
 Komut satırında: `pano temizle` yalnızca listeler, `pano temizle --evet` uygun olanların hepsini siler.
 
+Bütün projeleri birden temizlemek için `bakim pano temizle` (numarayla seçersin). `bakim temizle` bunu devir kayıtlarının toparlanması ve Windows temizliğiyle (Downloads, Temp) birlikte, her adımda ayrı onayla yapar. `bakim` menüsü ve kendi aracını ekleme: README'deki "bakim" bölümü.
+
 Uzaktaki değişiklikleri görmek için `f` (fetch): uzak depoları okur, yerel dallara dokunmaz; ardından Uzak sütunundaki ↓ sayıları güncellenir.
 
 ## 9. Sorun olursa
