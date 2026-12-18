@@ -100,6 +100,66 @@ class DevirTestleri(unittest.TestCase):
         _, cikti = devir(self.ana, "durum", "--ajan", "codex")
         self.assertIn("toplantı", cikti)
 
+    def test_kota_kesintisi_mesajsiz_zincirleme_devral(self):
+        devir(self.ana, "kaydet", "--ajan", "claude", "--gorev", "Pano", "--alan", "a.txt",
+              "--sonraki", "Test et", "--karar", "Renk", "--test", "İlk test geçti")
+        kaynak = self.ana / ".git/devir/kartlar/claude.json"
+        once = kaynak.read_bytes()
+        (self.ana / "a.txt").write_text("yarım", encoding="utf-8")
+        for ajan in ("codex", "antigravity"):
+            kod, cikti = devir(self.ana, "devral", "--ajan", ajan)
+            self.assertEqual(0, kod, cikti)
+            for metin in ("Pano", "Test et", "Renk", "İlk test geçti", "commit edilmemiş (1): a.txt"):
+                self.assertIn(metin, cikti)
+            self.assertNotIn("ÇAKIŞMA", devir(self.ana, "durum")[1])
+        self.assertEqual(once, kaynak.read_bytes())
+        self.assertEqual("yarım", (self.ana / "a.txt").read_text("utf-8"))
+        self.assertNotEqual(0, devir(self.ana, "kaydet", "--ajan", "claude", "--test", "eski oturum")[0])
+        kod, cikti = devir(self.ana, "kaydet", "--ajan", "claude", "--gorev", "yeni",
+                           "--durum", "aktif", "--alan", "a.txt")
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("ÇAKIŞMA: antigravity", cikti)
+
+    def test_devral_belirsiz_veya_cakisan_isi_ezmez(self):
+        for ajan in ("claude", "antigravity"):
+            devir(self.ana, "kaydet", "--ajan", ajan, "--alan", "a.txt")
+        komut = ("devral", "--ajan", "codex")
+        self.assertIn("--kimden", devir(self.ana, *komut)[1])
+        sec = (*komut, "--kimden", "claude")
+        self.assertIn("Kaynak çalışma", devir(self.yan, *sec)[1])
+        self.assertIn("ÇAKIŞMA: antigravity", devir(self.ana, *sec)[1])
+        self.assertFalse((self.ana / ".git/devir/kartlar/codex.json").exists())
+        devir(self.ana, "birak", "--ajan", "antigravity")
+        self.assertEqual(0, devir(self.ana, *sec)[0])
+        self.assertNotEqual(0, devir(self.ana, *sec)[0])
+
+    def test_uc_asistan_sirali_devir_ve_eszamanli_calisma(self):
+        ucuncu = self.tmp / "ucuncu"
+        git(self.ana, "worktree", "add", "-q", "-b", "ucuncu", str(ucuncu))
+
+        def calistir(kok, *args):
+            kod, cikti = devir(kok, *args)
+            self.assertEqual(0, kod, cikti)
+            return cikti
+
+        calistir(self.ana, "kaydet", "--ajan", "claude", "--durum", "beklemede",
+                 "--alan", "pano/**", "--sonraki", "pano testlerini çalıştır")
+        calistir(self.ana, "mesaj", "--ajan", "claude", "--kime", "codex", "Pano hazır")
+        self.assertNotIn("Pano hazır", calistir(ucuncu, "durum", "--ajan", "antigravity"))
+        self.assertIn("Pano hazır", calistir(self.ana, "durum", "--ajan", "codex"))
+        self.assertNotIn("ÇAKIŞMA", calistir(self.ana, "kaydet", "--ajan", "codex", "--alan", "pano/**"))
+        self.assertNotIn("ÇAKIŞMA", calistir(ucuncu, "kaydet", "--ajan", "antigravity", "--alan", "bakim/**"))
+        self.assertNotIn("ÇAKIŞMA", calistir(self.yan, "kaydet", "--ajan", "claude",
+                                              "--durum", "aktif", "--alan", "devir/**"))
+        uyari = calistir(ucuncu, "kaydet", "--ajan", "antigravity", "--alan", "pano/cekirdek.py")
+        self.assertIn("ÇAKIŞMA: codex", uyari)
+        calistir(self.ana, "kaydet", "--ajan", "codex", "--durum", "beklemede")
+        calistir(self.ana, "mesaj", "--ajan", "codex", "--kime", "antigravity", "Kontrol sende")
+        durum = calistir(ucuncu, "durum", "--ajan", "antigravity")
+        self.assertIn("Kontrol sende", durum)
+        self.assertNotIn("ÇAKIŞMA", durum)
+        self.assertNotIn("ÇAKIŞMA", calistir(self.ana, "durum"))
+
     def test_ayni_alan_uyari_verir(self):
         devir(self.ana, "kaydet", "--ajan", "codex", "--gorev", "kamera", "--alan", "addons/core/**")
         _, cikti = devir(self.yan, "kaydet", "--ajan", "claude", "--gorev", "ağ", "--alan", "addons/core/rules/MessageCodec.cs")
@@ -167,6 +227,16 @@ class DevirTestleri(unittest.TestCase):
         self.assertIn("devir:basla", (hedef / "AGENTS.md").read_text("utf-8"))
         self.assertEqual("# CLAUDE.md\n\n@AGENTS.md\n\nClaude'a özel not.\n", (hedef / "CLAUDE.md").read_text("utf-8"))
         self.assertIn("Antigravity", (hedef / "AGENTS.md").read_text("utf-8"))
+
+    def test_yerel_kur_ortak_yonergeyi_iki_kez_yuklemez(self):
+        (self.ana / "CLAUDE.md").write_text("@./AGENTS.md\n", encoding="utf-8")
+        git(self.ana, "add", "CLAUDE.md")
+        git(self.ana, "commit", "-q", "-m", "ortak talimat")
+        kod, cikti = devir(self.ana, "kur", "--yerel")
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("devir:basla", (self.ana / "AGENTS.md").read_text("utf-8"))
+        self.assertFalse((self.ana / "CLAUDE.local.md").exists())
+        self.assertEqual("", self.durum(self.ana))
 
     def test_kur_aktarima_gecince_eski_claude_blogunu_cikarir(self):
         hedef = self.tmp / "gecis"

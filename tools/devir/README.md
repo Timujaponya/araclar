@@ -1,6 +1,6 @@
 # devir
 
-Aynı depoda çalışan yapay zekâ asistanları (Claude Code, Codex, ...) için ortak iş devri kaydı. Tek dosyalık Python aracı; bağımlılığı yalnızca Python 3.10+ ve git.
+Claude Code (`claude`), Codex (`codex`) ve Antigravity (`antigravity`) için ortak iş devri kaydı. Yalnızca Python 3.10+ ve git gerekir.
 
 ## Neden
 
@@ -43,12 +43,12 @@ devir kur
 Proje bir git deposu olmalı. Hedefe şunları yazar:
 
 - `tools/devir/` (araç, skill metni, yönerge bloğu, bu dosya); projede çalışan asistanlar `python tools/devir/devir.py ...` ile kullanır, makineye kurulum şart değildir
-- `.claude/skills/devir/SKILL.md` (Claude Code, `/devir`) ve `.agents/skills/devir/SKILL.md` (Codex, `$devir`); ikisi aynı metin
+- `.claude/skills/devir/SKILL.md` (Claude Code) ve `.agents/skills/devir/SKILL.md` (Codex ve Antigravity) aynı akışı tarif eder.
 - `CLAUDE.md` ve `AGENTS.md` sonuna `<!-- devir:basla -->` … `<!-- devir:bitti -->` bloğu (dosya yoksa oluşturur; yeniden kurulumda blok güncellenir, çoğalmaz)
 
-Bunları commit'le.
+`CLAUDE.md` içinde ayrı satırda `@AGENTS.md` varsa kurulum ortak bloğu yalnızca `AGENTS.md` içinde tutar.
 
-Arkadaşlarınla paylaştığın bir depoda bu dosyaları git'e sokmak istemiyorsan: `devir kur --yerel`. Dosyalar yazılır ama deponun yerel dışlama listesine (`.git/info/exclude`; commit'lenmez, push'lanmaz) eklenir; `.gitignore`'a ve `exclude`'daki önceki satırlara dokunulmaz. Depoda izlenen `CLAUDE.md` değiştirilmez, blok `CLAUDE.local.md`'ye yazılır; izlenen `AGENTS.md` değiştirilmez (Codex skill'i kullanır). `pano ekle` bu kipi varsayılan olarak kullanır.
+`devir kur --yerel` yeni devir dosyalarını `.git/info/exclude` listesine ekler. `.gitignore` ve önceki dışlama kuralları korunur. İzlenen talimat dosyalarına yeni blok eklenmez. Claude ortak yönergeyi almıyorsa `CLAUDE.local.md` kullanılır. Codex ve Antigravity ortak skill'i kullanır. `pano ekle` varsayılan olarak bu kipi kullanır.
 
 İsteğe bağlı: asistanın oturum başlangıç hook'una `python tools/devir/devir.py durum --ajan <ad> --kisa` ekle; mesajlar oturum açılırken bağlama girer.
 
@@ -59,6 +59,7 @@ python tools/devir/devir.py durum  [--ajan AD] [--kisa] [--isaretleme]
 python tools/devir/devir.py kaydet --ajan AD --gorev "..." [--durum aktif|beklemede|bitti]
                                    [--alan "src/**" ...] [--test "..."] [--sonraki "..."] [--karar "..."] [--not "..."]
 python tools/devir/devir.py birak  --ajan AD
+python tools/devir/devir.py devral --ajan AD [--kimden AD]
 python tools/devir/devir.py mesaj  --ajan AD --kime AD|hepsi "metin"
 python tools/devir/devir.py kur    [HEDEF_DEPO]       (verilmezse bulunulan depo)
 python tools/devir/devir.py yukle  [--klasor DIR] [--path-ekleme]
@@ -68,9 +69,15 @@ python tools/devir/devir.py --surum
 
 `durum --ajan AD` gösterdiği mesajları okundu sayar; başkasının kutusuna bakarken `--isaretleme` ekle.
 
-## Test
+## İş devri
+
+Ani kesintide kaynak kart `aktif` kalsa bile kaynak çalışma klasöründe `python tools/devir/devir.py devral --ajan codex` çalışır. Birden çok açık iş varsa `--kimden claude` ekle. Alıcının başka bir açık görevi varsa ayrı bir ad kullan. Araç görev, alan, test, karar, not ve sonraki adımı alıcının kartına taşır. Dalı doğrular, değişen dosyaları Git'ten yeniden okur. Eski kartın o sürümü `devredildi` görünür. Dosyalar ve kaynak kart değişmez. Bu işlem çalışan bir süreci durdurmaz.
+
+Devreden asistan kartını `beklemede` yapar ve alıcıya mesaj bırakır. Devralan, karttaki klasörü ve dalı doğruladıktan sonra kendi kartını `aktif` yapar. Yalnızca iki aktif kart aynı alana dokunduğunda uyarı çıkar. Uyarı dosyaları kilitlemez.
+
+## Kaynak depoda test
 
 ```
-python -m unittest tools/devir/test_devir.py      # Windows
-python3 -m unittest tools/devir/test_devir.py     # WSL/Linux
+python -m unittest discover -s devir      # Windows
+python3 -m unittest discover -s devir     # WSL/Linux
 ```

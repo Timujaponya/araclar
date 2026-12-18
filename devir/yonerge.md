@@ -5,8 +5,9 @@ Bu depoda birden fazla asistan (Claude Code, Codex, Antigravity, ...) sırayla y
 Ajan adları: Claude Code `claude`, Codex `codex`, Antigravity `antigravity`. Aynı asistanın aynı anda iki oturumu varsa ikincisi ayırt edici bir ad kullanır (ör. `claude-git`).
 
 - **Oturum başında:** `python tools/devir/devir.py durum --ajan <ad>`. Sana gelen mesajları, devredilen işleri ve çakışmaları kullanıcıya özetle.
-- **İşe başlarken:** `kaydet` ile görevini, dokunacağın dosya desenlerini (`--alan`) ve sıradaki adımı yaz. `ÇAKIŞMA` uyarısında o dosyalara dokunmadan önce kullanıcıya sor.
+- **Yeni işe başlarken:** ilk düzenlemeden önce `kaydet --durum aktif` ile kullanıcının hedefini, kısıtları, dosya desenlerini (`--alan`) ve sıradaki adımı yaz. Önceki işten kalan test, karar ve notları güncelle. Uzun sürecek işlerden önce kartı güncelle. `ÇAKIŞMA` uyarısında ilgili dosyalara dokunmadan önce kullanıcıya sor.
 - **Anlamlı bir adım bitince:** `kaydet` ile son testi, açık kararı ve sıradaki adımı güncelle.
 - **Devrederken (oturum kapanmadan, kota bitmeden):** kartı `--durum beklemede` (yarım) ya da `bitti` yap; `--sonraki` somut olsun (hangi dosya, hangi komut). Devralacak asistana ya da `hepsi`'ne `mesaj` bırak.
-- **Devralırken:** devredenin kartındaki dal ve klasörde `git status` ile durumu doğrula, sonra kendi kartını aynı görev ve alanla aç.
+- **“Devral” denince:** önce `durum` ile kaynağı bul. Kaynak klasörde dalı, Git farklarını ve yeni dosyaları kontrol et. Yeni kart açmadan `python tools/devir/devir.py devral --ajan <ad>` çalıştır. Kaynak belliyse `--kimden <kaynak>` ekleyebilirsin. Önceden mesaj veya ikinci onay gerekmez, kesintide kart `aktif` kalabilir. Birden fazla olası iş varsa hangisini devralacağını sor. Başka bir aktif asistanla çakışmayı atlama.
+- **Kesintiden dönünce:** yazmadan önce `durum` çıktısını kontrol et. Kartın `devredildi` görünüyorsa eski işi sürdürme.
 - Eşzamanlı işlerde ayrı dal ve worktree kullan. Diğer asistanın kartını değiştirme.
