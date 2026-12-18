@@ -543,12 +543,8 @@ def devir_eksikleri(kok: str | Path, yerel: bool | None = None) -> list[str]:
     for parca in DEVIR_PARCALARI:
         dosya = Path(kok) / parca
         if parca.endswith(("CLAUDE.md", "AGENTS.md")) and "/" not in parca:
-            try:
-                if devir.BLOK_BAS in dosya.read_text("utf-8", errors="replace"):
-                    continue
-            except OSError:
-                pass
-            eksik.append(parca)
+            if not devir.blok_var(Path(kok), parca):
+                eksik.append(parca)
         elif not dosya.is_file():
             eksik.append(parca)
     return eksik

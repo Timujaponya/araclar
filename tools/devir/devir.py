@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-devir: aynı depoda çalışan yapay zekâ asistanları (Claude, Codex, ...) arasında iş devri.
+devir: aynı depoda çalışan yapay zekâ asistanları (Claude Code, Codex, Antigravity, ...) arasında iş devri.
 
 Kayıt deponun git ortak klasöründe durur (<.git>/devir/): aynı deponun bütün çalışma
 klasörleri (worktree) aynı kaydı görür, başka depolar görmez, commit'e girmez.
@@ -34,7 +34,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-SURUM = "1.1.0"
+SURUM = "1.2.0"
 BURASI = Path(__file__).resolve().parent
 DAGITIM = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
 PATH_ISARETI = "# devir: ~/.local/bin PATH'te"
@@ -43,6 +43,8 @@ DURUMLAR = ("aktif", "beklemede", "bitti", "boşta")
 METIN_ALANLARI = ("gorev", "test", "sonraki", "karar", "not")
 BLOK_BAS, BLOK_SON = "<!-- devir:basla -->", "<!-- devir:bitti -->"
 EN_FAZLA_DEGISEN = 40
+# CLAUDE.md'de tek başına "@AGENTS.md" satırı: Claude Code AGENTS.md'yi içe aktarır, blok orada bir kez durur.
+AGENTS_AKTARIMI = re.compile(r"^@\.?/?AGENTS\.md[ \t]*$", re.M)
 
 
 class Hata(Exception):
@@ -344,6 +346,28 @@ def blok_cikar(dosya: Path) -> bool:
     return True
 
 
+def agents_aktarir(dosya: Path) -> bool:
+    """CLAUDE.md, AGENTS.md'yi '@AGENTS.md' satırıyla içe aktarıyor mu?"""
+    try:
+        return bool(AGENTS_AKTARIMI.search(dosya.read_text("utf-8", errors="replace")))
+    except OSError:
+        return False
+
+
+def blok_var(kok: Path, ad: str) -> bool:
+    """ad (CLAUDE.md, AGENTS.md, ...) asistana devir yönergesini veriyor mu: blok kendisinde ya da
+    CLAUDE.md, devir bloğu olan AGENTS.md'yi içe aktarıyor."""
+    def iceriyor(d: Path) -> bool:
+        try:
+            return BLOK_BAS in d.read_text("utf-8", errors="replace")
+        except OSError:
+            return False
+    dosya = Path(kok) / ad
+    if iceriyor(dosya):
+        return True
+    return ad == "CLAUDE.md" and agents_aktarir(dosya) and iceriyor(Path(kok) / "AGENTS.md")
+
+
 # --- yalnızca bu bilgisayarda kurulum (.git/info/exclude) ---------------------
 # Paylaşılan depoda devir dosyaları git'e girmesin diye deponun kendi, yerel dışlama listesine
 # (.git/info/exclude) yazılır. Bu dosya commit'lenmez, push'lanmaz; .gitignore'a dokunulmaz.
@@ -405,10 +429,15 @@ def komut_kur(hedef: Path, yerel: bool = False) -> int:
         return yerel_kur(hedef)
     arac_ve_skill_yaz(hedef)
     blok = (BURASI / "yonerge.md").read_text("utf-8")
-    blok_ekle(hedef / "CLAUDE.md", blok, "CLAUDE.md")
     blok_ekle(hedef / "AGENTS.md", blok, "AGENTS.md")
+    if agents_aktarir(hedef / "CLAUDE.md"):
+        blok_cikar(hedef / "CLAUDE.md")  # blok AGENTS.md'den gelir; iki kez yüklenmesin
+        claude = "CLAUDE.md @AGENTS.md ile aktarıyor"
+    else:
+        blok_ekle(hedef / "CLAUDE.md", blok, "CLAUDE.md")
+        claude = "CLAUDE.md devir bloğu"
     print(f"devir kuruldu: {hedef}")
-    print("  tools/devir/, .claude/skills/devir/, .agents/skills/devir/, CLAUDE.md ve AGENTS.md devir bloğu")
+    print(f"  tools/devir/, .claude/skills/devir/, .agents/skills/devir/ (Codex, Antigravity), AGENTS.md devir bloğu, {claude}")
     return 0
 
 
@@ -434,6 +463,9 @@ def yerel_kur(hedef: Path) -> int:
     desenler = ["/tools/devir/", "/.claude/skills/devir/", "/.agents/skills/devir/"]
     notlar = []
     for ad, yedek in YEREL_DOSYALAR.items():
+        if ad == "CLAUDE.md" and agents_aktarir(hedef / ad) and BLOK_BAS in head_icerigi(hedef, "AGENTS.md"):
+            notlar.append("CLAUDE.md depodaki AGENTS.md'yi içe aktarıyor, dokunulmadı")
+            continue
         if not izleniyor(hedef, ad):
             blok_ekle(hedef / ad, blok, ad)
             desenler.append(f"/{ad}")
@@ -462,6 +494,8 @@ def yerel_eksikler(hedef: Path) -> list[str]:
     eksik = [p for p in ("tools/devir/devir.py", ".claude/skills/devir/SKILL.md", ".agents/skills/devir/SKILL.md")
              if not (hedef / p).is_file()]
     for ad, yedek in YEREL_DOSYALAR.items():
+        if ad == "CLAUDE.md" and agents_aktarir(hedef / ad) and BLOK_BAS in head_icerigi(hedef, "AGENTS.md"):
+            continue
         if izleniyor(hedef, ad):
             if BLOK_BAS in head_icerigi(hedef, ad):
                 continue

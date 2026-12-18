@@ -1,6 +1,6 @@
 ---
 name: devir
-description: Aynı depoda çalışan asistanlar (Claude, Codex, ...) arasında iş devri - durumu oku, kendi kartını kaydet, alan üstlen, diğerine mesaj bırak. Oturum başında, iş üstlenirken, anlamlı bir adım bitince ve devrederken kullan. "/devir" veya "$devir" isteklerinde de.
+description: Aynı depoda çalışan asistanlar (Claude Code, Codex, Antigravity, ...) arasında iş devri - durumu oku, kendi kartını kaydet, alan üstlen, diğerine mesaj bırak. Oturum başında, iş üstlenirken, anlamlı bir adım bitince ve devrederken kullan. "/devir" veya "$devir" isteklerinde de.
 argument-hint: "[durum | kaydet | devral | mesaj] [not]"
 ---
 
@@ -12,7 +12,7 @@ Ortak kayıt deponun git klasöründedir (`.git/devir/`); bu deponun bütün ça
 python tools/devir/devir.py <komut> ...
 ```
 
-Komutları deponun içindeki herhangi bir klasörden çalıştır (ana klasör veya worktree fark etmez). `<ad>` senin ajan adın: Claude için `claude`, Codex için `codex`.
+Komutları deponun içindeki herhangi bir klasörden çalıştır (ana klasör veya worktree fark etmez). `<ad>` senin ajan adın: Claude Code için `claude`, Codex için `codex`, Antigravity için `antigravity`. Aynı asistanın aynı anda ikinci bir oturumu varsa ayırt edici bir ad kullan (ör. `claude-git`).
 
 ## durum (argüman yoksa bu)
 
@@ -32,6 +32,7 @@ python tools/devir/devir.py kaydet --ajan <ad> --gorev "<görev>" --durum aktif 
 
 - Dal, commit, çalışma klasörü ve commit edilmemiş dosyalar kendiliğinden yazılır.
 - Verilmeyen alan önceki değerini korur. İş bitince `--durum bitti`; yarıda bırakıyorsan `beklemede`.
+- Devretmeden önce (oturum kapanacaksa, kota bitecekse, kullanıcı başka asistana geçecekse) kartı güncelle: `--sonraki` başka bir asistanın hiçbir şey sormadan sürdürebileceği kadar somut olsun (dosya, komut, kalan iş).
 - `ÇAKIŞMA` uyarısı çıkarsa o dosyalara dokunmadan önce kullanıcıya sor; aynı dosyalarda sırayla çalışılır.
 - Kullanıcının verdiği notu `--not` ile ekle.
 

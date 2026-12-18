@@ -156,6 +156,32 @@ class DevirTestleri(unittest.TestCase):
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
 
+    def test_kur_agents_md_aktaran_claude_mdye_blok_yazmaz(self):
+        """CLAUDE.md '@AGENTS.md' ile ortak talimatları alıyorsa blok yalnızca AGENTS.md'de (Codex, Antigravity, Claude)."""
+        hedef = self.tmp / "ortak-talimat"
+        hedef.mkdir()
+        git(hedef, "init", "-q")
+        (hedef / "CLAUDE.md").write_text("# CLAUDE.md\n\n@AGENTS.md\n\nClaude'a özel not.\n", encoding="utf-8")
+        kod, cikti = devir(self.ana, "kur", str(hedef))
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("devir:basla", (hedef / "AGENTS.md").read_text("utf-8"))
+        self.assertEqual("# CLAUDE.md\n\n@AGENTS.md\n\nClaude'a özel not.\n", (hedef / "CLAUDE.md").read_text("utf-8"))
+        self.assertIn("Antigravity", (hedef / "AGENTS.md").read_text("utf-8"))
+
+    def test_kur_aktarima_gecince_eski_claude_blogunu_cikarir(self):
+        hedef = self.tmp / "gecis"
+        hedef.mkdir()
+        git(hedef, "init", "-q")
+        devir(self.ana, "kur", str(hedef))
+        self.assertIn("devir:basla", (hedef / "CLAUDE.md").read_text("utf-8"))
+        with open(hedef / "CLAUDE.md", "a", encoding="utf-8") as f:
+            f.write("\n@AGENTS.md\n")
+        devir(self.ana, "kur", str(hedef))
+        claude = (hedef / "CLAUDE.md").read_text("utf-8")
+        self.assertNotIn("devir:basla", claude)
+        self.assertIn("@AGENTS.md", claude)
+        self.assertEqual(1, (hedef / "AGENTS.md").read_text("utf-8").count("devir:basla"))
+
     def paylasilan_depo(self):
         """Arkadaşlarla ortak depo: CLAUDE.md ve .gitignore commit'li, exclude'da kullanıcının kendi satırı var."""
         hedef = self.tmp / "ortak"
