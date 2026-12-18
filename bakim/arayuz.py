@@ -7,12 +7,17 @@ cevap verene kadar bekler.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ortak_menu import AracApp
+
 import contextlib
 import threading
 
 from rich.text import Text
 from textual import on
-from textual.app import App, ComposeResult
+from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
@@ -194,26 +199,28 @@ class _PaneleYaz:
 
 # --- uygulama ---------------------------------------------------------------------------
 
-class BakimApp(App):
-    TITLE = "bakim"
-    SUB_TITLE = "bakım ve temizlik merkezi"
+class BakimApp(AracApp):
+
+    SUB_TITLE = "Bakım ve temizlik"
     CSS = """
-    #ust { height: auto; max-height: 50%; }
-    #araclar { width: 44; height: auto; max-height: 100%; border: round $primary; }
-    #sag { height: auto; max-height: 100%; }
-    #eylemler { height: auto; max-height: 100%; }
-    #sag { border: round $primary; padding: 0 1; }
-    #aciklama { height: auto; margin-bottom: 1; }
+    #ust { height: 3fr; }
+    #araclar { width: 32%; height: 100%; border: round #426580; }
+    #eylemler { height: 1fr; }
+    #sag { border: round #426580; }
+    #aciklama { height: auto; max-height: 4; padding: 0 1; }
+    #ust.dar #araclar { width: 24%; }
+    #ust.dar #aciklama { max-height: 2; }
 
     #cikti { height: 2fr; border: round $secondary; }
     #durum { height: 1; background: $boost; padding: 0 1; }
     """
     BINDINGS = [
-        Binding("q", "quit", "Çık"),
-        Binding("d", "hepsi('durum')", "Durum (hepsi)"),
-        Binding("t", "hepsi('temizle')", "Temizlik (hepsi)"),
-        Binding("c", "temizle_cikti", "Çıktıyı sil"),
-        Binding("y", "yenile", "Araçları yenile"),
+        Binding("q", "cik", "Çık"),
+        Binding("d", "hepsi('durum')", "Tüm raporlar"),
+        Binding("t", "hepsi('temizle')", "Tümünü temizle"),
+        Binding("c", "temizle_cikti", "Çıktıyı sil", show=False),
+        Binding("y", "yenile", "Yenile", show=False),
+        Binding("escape", "geri", "Geri"),
         Binding("tab", "focus_next", "Odak", show=False),
     ]
 
@@ -240,18 +247,32 @@ class BakimApp(App):
         self.query_one("#sag").border_title = "Eylemler"
         self.query_one("#cikti", RichLog).border_title = "Çıktı"
         self.araclari_doldur()
-        self.durum_yaz("Enter: çalıştır · ● değiştirir (önce sorar) ○ yalnızca okur · d: bütün durumlar · t: bütün temizlikler · Tab: odak")
+        self.durum_yaz("Araç seç · Enter ile işlemlere geç")
         for h in self.kesif.hatalar:
             self.yaz(Text(f"! eklenti yüklenemedi: {h}", style="red"))
+
+    def on_resize(self, olay):
+        self.query_one("#ust").set_class(olay.size.width < 95, "dar")
+
+    def action_cik(self):
+        self.action_ana_menu()
+
+    def action_geri(self):
+        if self.focused is self.query_one("#araclar"):
+            self.action_cik()
+        else:
+            self.query_one("#araclar").focus()
+            if not self.calisiyor:
+                self.durum_yaz("Araç seç · Enter ile işlemlere geç")
 
     def araclari_doldur(self) -> None:
         liste = self.query_one("#araclar", OptionList)
         liste.clear_options()
-        genislik = max((len(a.ad) for a in self.kesif.acik()), default=8) + 2
         for a in self.kesif.acik():
             engel = a.engel()
-            etiket = Text(f"{a.ad:<{genislik}}", style="bold" if not engel else "dim")
-            etiket.append(a.baslik, style="" if not engel else "dim")
+            etiket = Text(a.baslik, style="bold" if not engel else "dim")
+            if engel:
+                etiket.append(" · Kapalı")
             liste.add_option(Option(etiket, id=a.ad))
         if liste.option_count:
             liste.highlighted = 0
@@ -260,18 +281,17 @@ class BakimApp(App):
 
     def arac_goster(self, arac: m.Arac) -> None:
         self.secili = arac
-        aciklama = Text(arac.baslik, style="bold")
-        if arac.aciklama:
-            aciklama.append(f"\n{arac.aciklama}", style="dim")
+        self.query_one("#sag").border_title = arac.baslik
+        aciklama = Text(arac.aciklama or "")
         if engel := arac.engel():
-            aciklama.append(f"\nkullanılamıyor: {engel}", style="red")
+            aciklama = Text(f"Kullanılamıyor · {engel}", style="red")
         self.query_one("#aciklama", Static).update(aciklama)
         eylemler = self.query_one("#eylemler", OptionList)
         eylemler.clear_options()
         genislik = max((len(e.ad) for e in arac.eylemler), default=8) + 2
         for e in arac.eylemler:
-            # renk yalnızca işarette: seçili satırın zemininde yazı okunur kalsın
-            satir = Text("● " if e.yazar else "○ ", style="yellow" if e.yazar else "green")
+            etki = "Terminal" if e.yalniz_komut else "Değiştirir" if e.yazar else "Salt okuma"
+            satir = Text(f"{etki:12}", style="yellow" if e.yazar else "green")
             satir.append(f"{e.ad:<{genislik}}", style="bold")
             satir.append(e.aciklama)
             if e.yalniz_komut:
@@ -289,6 +309,8 @@ class BakimApp(App):
     @on(OptionList.OptionSelected, "#araclar")
     def _arac_secildi(self, olay: OptionList.OptionSelected) -> None:
         self.query_one("#eylemler", OptionList).focus()
+        if not self.calisiyor:
+            self.durum_yaz("Enter ile çalıştır · Esc ile araçlara dön")
 
     @on(OptionList.OptionSelected, "#eylemler")
     def _eylem_secildi(self, olay: OptionList.OptionSelected) -> None:

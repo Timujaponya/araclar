@@ -259,6 +259,9 @@ class GitEkraniTestleri(unittest.IsolatedAsyncioTestCase):
             self.assertEqual("sekme-dal", app.query_one("#ayrinti").active)
             await pilot.press("left_square_bracket", "left_square_bracket")
             await pilot.pause()
+            self.assertEqual("sekme-skills", app.query_one("#ayrinti").active)
+            await pilot.press("left_square_bracket")
+            await pilot.pause()
             self.assertEqual("sekme-gecmis", app.query_one("#ayrinti").active)
 
 

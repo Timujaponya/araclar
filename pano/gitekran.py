@@ -10,6 +10,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ortak_menu import AracApp
 
 from rich.syntax import Syntax
 from rich.text import Text
@@ -652,7 +656,7 @@ class GitEkrani(Screen[None]):
         self.app.push_screen(RehberEkrani())
 
 
-class GitUygulamasi(App):
+class GitUygulamasi(AracApp):
     """`pano git [yol]`: git ekranını tek başına açar; ekran kapanınca çıkar."""
     TITLE = "pano git"
     CSS = EKRAN_CSS

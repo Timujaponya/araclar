@@ -65,6 +65,33 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
         tablo.move_cursor(row=i)
         return i
 
+    async def test_sade_gorunum_ve_islem_arama(self):
+        app = self.uygulama()
+        async with app.run_test(size=(80, 25)) as pilot:
+            await self.bekle(app, pilot)
+            tablo = app.query_one("#projeler")
+            self.assertEqual(5, len(tablo.columns))
+            await pilot.press("f3", "s", "ü", "t", "u", "n", "enter")
+            await pilot.pause()
+            self.assertEqual(9, len(tablo.columns))
+            await pilot.press("f4", "slash", "z", "z")
+            await pilot.pause()
+            self.assertEqual(5, len(tablo.columns))
+            self.assertIsNone(app.hedef_yol())
+            self.assertIn("Eşleşen proje yok", str(app.query_one("#durum").render()))
+            await pilot.press("escape")
+            await self.bekle(app, pilot)
+            self.assertEqual("proje", app.secili)
+            oz = app.secili_ozet()
+            oz.devir.kartlar = {"claude": {"durum": "bitti", "gorev": "Eski görev"},
+                                "codex": {"durum": "beklemede", "gorev": "Yeni görev", "test": "Test bilgisi"}}
+            app.devri_ciz(oz)
+            metin = str(app.query_one("#devir").render())
+            self.assertLess(metin.index("Yeni görev"), metin.index("Eski görev"))
+            self.assertNotIn("Test bilgisi", metin)
+            await pilot.press("f4")
+            self.assertIn("Test bilgisi", str(app.query_one("#devir").render()))
+
     async def test_proje_worktree_ve_degisenler_gorunur(self):
         app = self.uygulama()
         async with app.run_test(size=(160, 45)) as pilot:

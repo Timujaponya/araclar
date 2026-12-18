@@ -9,7 +9,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Checkbox, Input, Label, MarkdownViewer, SelectionList, Static
+from textual.widgets import Button, Checkbox, Input, Label, MarkdownViewer, OptionList, SelectionList, Static
 
 import cekirdek as c
 import eylemler as e
@@ -43,6 +43,62 @@ def devir_kipi(ekran: ModalScreen) -> str:
     if not ekran.query_one("#devir", Checkbox).value:
         return ""
     return "yerel" if ekran.query_one("#yerel", Checkbox).value else "paylasilan"
+
+
+class IslemEkrani(ModalScreen):
+    """Pano komutlarını etiket ve kısayolla bul."""
+    DEFAULT_CSS = """
+    IslemEkrani { align: center middle; }
+    IslemEkrani Vertical { width: 64; max-width: 96%; height: 22; max-height: 95%;
+                          padding: 1 2; background: #152332; }
+    IslemEkrani OptionList { height: 1fr; }
+    """
+    BINDINGS = [("escape", "kapat", "Vazgeç")]
+
+    def __init__(self, hedef, islemler):
+        super().__init__()
+        self.hedef = hedef
+        self.islemler = self.gorunen = islemler
+
+    def compose(self):
+        with Vertical():
+            yield Static(Text(self.hedef, style="bold"))
+            yield Input(placeholder="İşlem ara", id="islem-ara")
+            yield OptionList()
+            yield Static("↑ ↓ Seç   Enter Uygula   Esc Vazgeç")
+
+    def on_mount(self):
+        self.filtrele()
+        self.query_one(Input).focus()
+
+    @on(Input.Changed)
+    def filtrele(self):
+        sorgu = self.query_one(Input).value.lower().replace("i̇", "i").strip()
+        self.gorunen = [i for i in self.islemler if sorgu in i[0].lower().replace("i̇", "i")]
+        liste = self.query_one(OptionList)
+        liste.clear_options()
+        liste.add_options([f"{tus:5} {ad}" for ad, tus, _ in self.gorunen])
+        if self.gorunen:
+            liste.highlighted = 0
+
+    def on_key(self, olay):
+        if self.query_one(Input).has_focus and olay.key in ("up", "down"):
+            liste = self.query_one(OptionList)
+            if self.gorunen:
+                liste.highlighted = ((liste.highlighted or 0) + (1 if olay.key == "down" else -1)) % len(self.gorunen)
+            olay.stop()
+
+    @on(Input.Submitted)
+    @on(OptionList.OptionSelected)
+    def uygula(self):
+        i = self.query_one(OptionList).highlighted
+        if i is not None and self.gorunen:
+            self.dismiss(self.gorunen[i][2])
+        else:
+            self.notify("Eşleşen işlem yok.")
+
+    def action_kapat(self):
+        self.dismiss(None)
 
 
 class EkleEkrani(ModalScreen[tuple[str, str] | None]):

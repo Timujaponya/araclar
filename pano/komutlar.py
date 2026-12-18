@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import cekirdek as c
+import skill
 
 SURUM = "0.1.0"
 
@@ -122,8 +123,10 @@ def komut_ekle(yol: str, ad: str | None, devirsiz: bool, depo_yap: bool = False,
     eksik = c.devir_eksikleri(kok, not paylasilan)
     if not eksik:
         print("devir dosyaları zaten kurulu" + ("" if paylasilan else " (yalnızca bu bilgisayar, git dışı)"))
-        return 0
-    print(c.devir_kur(kok, not paylasilan))
+    else:
+        print(c.devir_kur(kok, not paylasilan))
+    if sonuc := skill.varsayilani_kur(kok):
+        print(sonuc)
     return 0
 
 
@@ -220,6 +223,15 @@ def main(argv: list[str] | None = None) -> int:
                    help="Enter/g hangi git arayüzünü açsın (varsayılan: PANO_GIT ortam değişkeni, yoksa lazygit; "
                         "lazygit kurulu değilse pano)")
     alt = p.add_subparsers(dest="komut")
+    sk = alt.add_parser("kur", help="kütüphanedeki skill'leri geçerli projeye kur")
+    sk.add_argument("yol", nargs="?", default=".")
+    secim = sk.add_mutually_exclusive_group()
+    secim.add_argument("--preset", help="kayıtlı seçim")
+    secim.add_argument("--skill", nargs="+", help="özel seçim için skill adları")
+    sk.add_argument("--ajan", nargs="+", choices=skill.AJANLAR, help="hedef asistanları sınırla")
+    sk.add_argument("--onizle", action="store_true", help="dosya yazmadan planı göster")
+    ls = alt.add_parser("skills", help="skill envanteri ve presetler")
+    ls.add_argument("--ajan", choices=skill.AJANLAR)
     e = alt.add_parser("ekle", help="projeyi ekle ve devir dosyalarını yaz (CLAUDE.md, AGENTS.md, skill'ler, tools/devir)")
     e.add_argument("yol", nargs="?", default=".", help="depo yolu ya da kayıtlı proje adı (varsayılan: bulunulan klasör)")
     e.add_argument("--ad")
@@ -256,6 +268,24 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--duz", action="store_true", help="biçimlendirmeden, olduğu gibi yaz")
     args = p.parse_args(argv)
     try:
+        if args.komut == "kur":
+            veri = skill.oku()
+            adlar = skill.sec(veri, args.preset, args.skill)
+            print("\n".join(skill.kur(c.yerel_yol(args.yol) or args.yol, veri, adlar, args.ajan,
+                                      uygula=not args.onizle)))
+            return 0
+        if args.komut == "skills":
+            veri = skill.oku()
+            try:
+                kok = skill.kok_bul(".")
+            except c.Hata:
+                kok = None
+            for s in skill.envanter(veri, kok):
+                if not args.ajan or args.ajan in s.ajanlar:
+                    print(f"{s.kategori} · {s.ad} · {skill.etiket(s.ajanlar)} · {s.kaynak} · {s.dosya or ''}")
+            for ad, skiller in veri["presetler"].items():
+                print(f"Preset {ad}{' (varsayılan)' if ad == veri.get('varsayilan') else ''}: {', '.join(skiller)}")
+            return 0
         if args.komut == "ekle":
             return komut_ekle(args.yol, args.ad, args.devirsiz, args.depo_yap, args.paylasilan)
         if args.komut == "depo":

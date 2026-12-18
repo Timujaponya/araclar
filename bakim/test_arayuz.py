@@ -80,6 +80,18 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
             await pilot.press("down")
         await pilot.press("enter")
 
+    async def test_dar_ekranda_islem_etiketi_ve_geri(self):
+        _, app = self.uygulama()
+        async with app.run_test(size=(65, 21)) as pilot:
+            liste = app.query_one("#eylemler")
+            self.assertIn("Salt okuma", str(liste.get_option_at_index(0).prompt))
+            self.assertIn("Değiştirir", str(liste.get_option_at_index(1).prompt))
+            self.assertGreater(liste.size.height, 2)
+            await pilot.press("enter")
+            self.assertIs(app.focused, liste)
+            await pilot.press("escape")
+            self.assertIs(app.focused, app.query_one("#araclar"))
+
     async def test_durum_ciktisi_panele_duser(self):
         _, app = self.uygulama()
         async with app.run_test(size=(140, 40)) as pilot:
