@@ -1,0 +1,114 @@
+"""Araçlar ana menüsü."""
+import subprocess
+import sys
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parent
+SECENEKLER = {
+    "1": ("Pano", "Projeler, dallar ve Git", "pano"),
+    "2": ("Skills", "Kütüphane, presetler ve kurulum", "skills"),
+    "3": ("Bakım ve temizlik", "Sistem, projeler ve önbellekler", "bakim"),
+    "4": ("Devir", "Asistan kartları ve mesajlar", "devir"),
+    "5": ("Rehber", "Kullanım kılavuzu", "rehber"),
+}
+
+
+def ac(ad):
+    if ad in ("pano", "bakim"):
+        hedef = [str(KOK / ad)]
+    elif ad == "rehber":
+        hedef = [str(KOK / "pano"), "rehber"]
+    else:
+        hedef = [str(KOK / "araclar.py"), "--sekme", ad]
+    return subprocess.call([sys.executable, *hedef])
+
+
+def bolum(ad):
+    if ad == "rehber":
+        from ortak_menu import Rehber
+        return Rehber()
+    if ad == "bakim":
+        from bakim import merkez
+        return merkez.arayuz_modulu().BakimApp()
+    if str(KOK / "pano") not in sys.path:
+        sys.path.insert(0, str(KOK / "pano"))
+    from arayuz import PanoUygulamasi
+
+    class Bolum(PanoUygulamasi):
+        def on_mount(self):
+            super().on_mount()
+            self.call_after_refresh(self.action_sekme, "sekme-" + ad)
+
+    return PanoUygulamasi() if ad == "pano" else Bolum()
+
+
+def uygulama():
+    from ortak_menu import AnaMenu
+    son = 1
+    proje = None
+    while True:
+        menu = AnaMenu(SECENEKLER, son)
+        secim = menu.run()
+        if not secim:
+            return 0
+        while secim:
+            son = secim
+            ekran = bolum(SECENEKLER[str(son)][2])
+            ekran.araclar = {k: SECENEKLER[k] for k in menu.tuslar}
+            ekran.bolum_no = son
+            if hasattr(ekran, "secili_wt"):
+                ekran.secili = proje
+            secim = ekran.run()
+            if hasattr(ekran, "secili_wt"):
+                proje = ekran.secili
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] == ["sohbet"]:
+        try:
+            import sohbet
+        except ModuleNotFoundError as hata:
+            if hata.name != "tkinter":
+                raise
+            print("Bu Python kurulumunda Tkinter yok. Grafik ekran için Tk desteğini kur.")
+            return 1
+        return sohbet.main()
+    if sys.argv[1:2] == ["baglanti"]:
+        import baglanti
+        return baglanti.main(sys.argv[2:])
+    if len(sys.argv) == 3 and sys.argv[1] == "--sekme":
+        bolum(sys.argv[2]).run()
+        return 0
+    if sys.stdin.isatty() and sys.stdout.isatty() and len(sys.argv) == 1:
+        try:
+            import textual
+        except ModuleNotFoundError as hata:
+            if hata.name != "textual":
+                raise
+        else:
+            return uygulama()
+    while True:
+        print("\n  ARAÇLAR    /    Ana menü\n")
+        for tus, (baslik, bilgi, _) in SECENEKLER.items():
+            print(f"  {tus}   {baslik:21} {bilgi}")
+        print("\n  q   Çıkış")
+        if "--help" in sys.argv:
+            print("  araclar --metin   Basit menü")
+            print("  araclar sohbet    Grafik sohbet ekranı")
+            print("  araclar baglanti   Asistan durumları ve canlı sohbet denemesi")
+            return 0
+        try:
+            tus = input("\n  Seçim > ").strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            return 0
+        if tus in ("q", "0"):
+            return 0
+        if tus in SECENEKLER:
+            ac(SECENEKLER[tus][2])
+        else:
+            print("  1–5 arasında bir sayı veya q gir.")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

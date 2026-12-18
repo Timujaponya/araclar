@@ -1,0 +1,304 @@
+"""Yerel asistan bağlantıları. İstemler sadece standart girdiden gönderilir."""
+import argparse
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from collections import deque
+from pathlib import Path
+
+AJANLAR = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
+
+
+def ozel_klasor(klasor):
+    """Kayıt klasörünü hazırlar. Windows'ta mode=0o700 verilmez: Python klasörü yalnız onu oluşturan
+    hesaba açar; korumalı ayrı hesapla çalışan bir asistan oluşturursa kullanıcı kendi klasörüne giremez."""
+    try:
+        if os.name == "nt":
+            klasor.mkdir(parents=True, exist_ok=True)
+        else:
+            klasor.mkdir(parents=True, exist_ok=True, mode=0o700)
+        next(klasor.iterdir(), None)
+    except OSError as hata:
+        raise RuntimeError(f"Kayıt klasörü açılamadı: {klasor}\n"
+                           "Klasörün adını değiştirip yeniden dene. Yenisi kendiliğinden oluşturulur.") from hata
+    return klasor
+
+
+def calistirici(ajan):
+    yol = shutil.which(AJANLAR[ajan])
+    if not yol:
+        raise RuntimeError(f"{ajan} bulunamadı. Kurulumu ve PATH ayarını kontrol et.")
+    return yol
+
+
+class Kanal:
+    """Satır bazlı JSON iletişimi. Okuma sırasında iptal ve zaman aşımı desteklenir."""
+    def __init__(self, komut, kok, iptal=None):
+        self.iptal = iptal
+        self.surec = subprocess.Popen(komut, cwd=kok, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+        self.kuyruk = queue.Queue()
+        self.sira = 0
+        self.bekleyen = deque()
+        threading.Thread(target=self.oku, daemon=True).start()
+
+    def oku(self):
+        try:
+            for satir in self.surec.stdout:
+                self.kuyruk.put(satir)
+        finally:
+            self.kuyruk.put(None)
+
+    def gonder(self, veri):
+        self.surec.stdin.write(json.dumps(veri, ensure_ascii=False) + "\n")
+        self.surec.stdin.flush()
+
+    def olay(self):
+        return self.bekleyen.popleft() if self.bekleyen else self.satir_oku(180)
+
+    def satir_oku(self, sure):
+        son = time.monotonic() + sure
+        while time.monotonic() < son:
+            if self.iptal and self.iptal.is_set():
+                raise InterruptedError("Durduruldu")
+            try:
+                satir = self.kuyruk.get(timeout=0.15)
+            except queue.Empty:
+                continue
+            if satir is None:
+                raise RuntimeError("Bağlantı erken kapandı. İstemcinin oturumunu kontrol et.")
+            try:
+                veri = json.loads(satir)
+            except ValueError:
+                continue
+            if isinstance(veri, dict):
+                return veri
+        raise RuntimeError("Yanıt bekleme süresi doldu.")
+
+    def istek(self, yontem, parametre):
+        self.sira += 1
+        self.gonder({"id": self.sira, "method": yontem, "params": parametre})
+        son = time.monotonic() + 30
+        while True:
+            olay = self.satir_oku(son - time.monotonic())
+            if yontem == "turn/start" and "method" in olay:
+                self.bekleyen.append(olay)
+                continue
+            if "method" in olay or olay.get("id") != self.sira:
+                continue
+            if "error" in olay:
+                raise RuntimeError(olay["error"].get("message", "İstek reddedildi."))
+            return olay["result"]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        try:
+            self.surec.stdin.close()
+        except OSError:
+            pass
+        try:
+            self.surec.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            self.surec.kill()
+            self.surec.wait()
+        self.surec.stdout.close()
+
+
+def baslat(kanal):
+    kanal.istek("initialize", {"clientInfo": {"name": "araclar", "version": "0.1.0"}})
+    kanal.gonder({"method": "initialized", "params": {}})
+
+
+def codex_akisi(kanal, kok, mesaj, model):
+    baslat(kanal)
+    ayar = {"cwd": str(kok), "approvalPolicy": "never", "sandbox": "read-only"}
+    if model:
+        ayar["model"] = model
+    kimlik = kanal.istek("thread/start", ayar)["thread"]["id"]
+    yield "oturum", kimlik
+    kanal.istek("turn/start", {"threadId": kimlik, "input": [{"type": "text", "text": mesaj}]})
+    gelen = set()
+    while True:
+        olay = kanal.olay()
+        ad, p = olay.get("method"), olay.get("params", {})
+        if p.get("threadId", kimlik) != kimlik:
+            continue
+        if "id" in olay and ad:
+            kanal.gonder({"id": olay["id"], "error": {"code": -32601, "message": "Desteklenmeyen istek"}})
+        if ad == "item/agentMessage/delta":
+            gelen.add(p.get("itemId"))
+            yield "metin", p["delta"]
+        elif ad == "item/completed":
+            veri = p["item"]
+            if veri["type"] == "agentMessage" and veri.get("id") not in gelen:
+                yield "metin", veri.get("text", "")
+        elif ad == "turn/completed":
+            tur = p["turn"]
+            if tur["status"] != "completed":
+                raise RuntimeError((tur.get("error") or {}).get("message", tur["status"]))
+            return
+
+
+def json_akisi(ajan, kanal):
+    metin_var = False
+    while True:
+        olay = kanal.olay()
+        if ajan == "claude":
+            tur = olay.get("type")
+            if tur == "system" and olay.get("session_id"):
+                yield "oturum", olay["session_id"]
+            elif tur == "stream_event":
+                fark = olay["event"].get("delta", {})
+                if fark.get("type") == "text_delta":
+                    metin_var = True
+                    yield "metin", fark["text"]
+            elif tur == "result":
+                if olay.get("is_error"):
+                    raise RuntimeError(olay.get("result") or "Claude isteği tamamlayamadı.")
+                if not metin_var:
+                    yield "metin", olay.get("result", "")
+                return
+        elif olay.get("event") == "step_update":
+            adim = olay["step_update"]
+            if adim.get("conversation_id"):
+                yield "oturum", adim["conversation_id"]
+            if adim.get("step_type") == "agent_response" and adim.get("text_delta"):
+                metin_var = True
+                yield "metin", adim["text_delta"]
+        elif olay.get("event") == "result":
+            sonuc = olay["result"]
+            if sonuc.get("conversation_id"):
+                yield "oturum", sonuc["conversation_id"]
+            if sonuc.get("status") != "SUCCESS":
+                raise RuntimeError(sonuc.get("error") or "Antigravity isteği tamamlayamadı.")
+            if not metin_var:
+                yield "metin", sonuc.get("response", "")
+            return
+
+
+def akis(ajan, kok, mesaj, model=None, iptal=None):
+    komut = [calistirici(ajan)]
+    if ajan == "codex":
+        with Kanal(komut + ["app-server"], kok, iptal) as kanal:
+            yield from codex_akisi(kanal, kok, mesaj, model)
+        return
+    if ajan == "claude":
+        komut += ["-p", "--verbose", "--include-partial-messages", "--tools", "", "--strict-mcp-config"]
+    else:
+        komut += ["--input-format", "stream-json", "--sandbox"]
+    komut += ["--output-format", "stream-json"]
+    if model:
+        komut += ["--model", model]
+    with Kanal(komut, kok, iptal) as kanal:
+        if ajan == "claude":
+            kanal.surec.stdin.write(mesaj)
+            kanal.surec.stdin.close()
+        else:
+            kanal.gonder({"event": "user", "message": {"content": mesaj}})
+        yield from json_akisi(ajan, kanal)
+
+
+def durum(ajan, kok, bildir=print):
+    yol = calistirici(ajan)
+    def al(*args):
+        r = subprocess.run([yol, *args], cwd=kok, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=25)
+        if r.returncode:
+            raise RuntimeError("Bilgi alınamadı. İstemci oturumunu kontrol et.")
+        return r.stdout
+    if ajan == "codex":
+        with Kanal([yol, "app-server"], kok) as k:
+            baslat(k)
+            hesap = k.istek("account/read", {"refreshToken": False}).get("account")
+            bildir("Oturum:", (hesap or {}).get("type", "kapalı"))
+            liste = k.istek("model/list", {})
+            modeller = [m["id"] for m in liste["data"]]
+            bildir("Model kataloğu:", ", ".join(modeller))
+            limit = k.istek("account/rateLimits/read", {})["rateLimits"]
+            for ad in ("primary", "secondary"):
+                pencere = limit.get(ad)
+                if pencere:
+                    dk = pencere.get("windowDurationMins")
+                    sure = {300: "5 saat", 10080: "Haftalık"}.get(dk, f"{dk} dk")
+                    from datetime import datetime
+                    zaman = pencere.get("resetsAt")
+                    ek = datetime.fromtimestamp(zaman).strftime(" · %d.%m %H:%M") if zaman else ""
+                    bildir(f"{sure} · kalan %{100-pencere['usedPercent']}{ek}")
+            return modeller
+    elif ajan == "claude":
+        hesap = json.loads(al("auth", "status", "--json"))
+        bildir("Oturum:", "açık" if hesap.get("loggedIn") else "kapalı")
+        bildir("Model ve kota için Claude Code içinde /model ve /usage kullan.")
+        return []
+    else:
+        ham = al("models").strip()
+        bildir(ham)
+        for satir in json.loads(al("usage", "--json"))["response"].splitlines():
+            if "%" in satir and "@" not in satir:
+                bildir(satir)
+        return [r.split("\t")[0] for r in ham.splitlines() if "\t" in r]
+
+
+def sohbet(ajan, kok, mesaj, model, klasor):
+    ozel_klasor(klasor)
+    yol = klasor / (uuid.uuid4().hex + ".jsonl")
+    print("Yerel kayıt:", yol, file=sys.stderr)
+    with yol.open("x", encoding="utf-8", buffering=1) as f:
+        def yaz(tur, veri):
+            f.write(json.dumps({"tur": tur, "veri": veri}, ensure_ascii=False) + "\n")
+        yaz("istek", dict(ajan=ajan, proje=str(kok), model=model, mesaj=mesaj))
+        oturum = None
+        try:
+            for tur, veri in akis(ajan, kok, mesaj, model):
+                if tur == "oturum":
+                    if veri == oturum:
+                        continue
+                    oturum = veri
+                yaz(tur, veri)
+                if tur == "metin":
+                    print(veri, end="", flush=True)
+        except BaseException:
+            yaz("durum", "yarım")
+            raise
+        yaz("durum", "tamam")
+        print()
+
+
+def main(args):
+    p = argparse.ArgumentParser(prog="araclar baglanti")
+    p.add_argument("ajan", choices=AJANLAR, nargs="?")
+    p.add_argument("--sohbet", action="store_true", help="tek mesaj gönder, yanıtı canlı göster")
+    p.add_argument("--model")
+    p.add_argument("--proje", type=Path, default=Path.cwd())
+    a = p.parse_args(args)
+    if a.sohbet and not a.ajan:
+        p.error("Sohbet için asistan seç.")
+    kok = a.proje.resolve()
+    if not kok.is_dir():
+        p.error("Proje klasörü bulunamadı.")
+    kod = 0
+    for ajan in ([a.ajan] if a.ajan else AJANLAR):
+        print(f"\n{ajan} · {kok}", flush=True)
+        try:
+            if a.sohbet:
+                print("İstemcinin hesap ayarları ve ücretleri geçerlidir. Mesaj ve yanıt yerelde saklanır.")
+                mesaj = input("Mesaj (boş bırakırsan iptal) > ").strip()
+                if mesaj:
+                    sohbet(ajan, kok, mesaj, a.model, Path.home()/".config"/"araclar"/"sohbetler")
+            else:
+                durum(ajan, kok)
+        except KeyboardInterrupt:
+            print("\nDurduruldu.", file=sys.stderr)
+            return 130
+        except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as hata:
+            print(f"\n{ajan}: {hata}", file=sys.stderr)
+            kod = 1
+    return kod

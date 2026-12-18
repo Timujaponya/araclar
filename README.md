@@ -1,13 +1,17 @@
 # araclar
 
+Terminalde `araclar` proje özetini ve ana menüyü açar. Ok tuşları ve Enter, fare veya 1–5 ile bir araç aç. Ana menüde **F2** ile araçları gizle veya göster. Alt araçta **F9** ile araç değiştir, **F10** ile ana menüye dön. Basit numaralı menü için `araclar --metin`, kaynaktan çalıştırmak için `python araclar.py` kullan.
+
 Windows (PowerShell, cmd, Git Bash) ve WSL'de aynı şekilde çalışan geliştirici araçları:
 
 - **pano**: kayıtlı git projelerini, dallarını, worktree'lerini, commit edilmemiş değişikliklerini ve devir kartlarını gösteren terminal panosu. Kendisi yalnızca okur; commit, dal, birleştirme, stash, çakışma çözümü ve push için seçili worktree'de **lazygit**'i açar. lazygit yerine pano'nun kendi git ekranı da kullanılabilir (`G`, `pano git`; lazygit kurulu değilse kendiliğinden o açılır).
 - Adım adım günlük kullanım: [REHBER.md](REHBER.md).
-- **devir**: aynı depoda çalışan asistanlar (Claude Code, Codex, ...) arasında iş devri kaydı. Ayrıntı: [devir/README.md](devir/README.md).
+- **devir** ile Claude Code, Codex ve Antigravity aynı depoda görev paylaşır, birbirine mesaj bırakır ve yarım işi devralır. [Günlük kullanım](REHBER.md#7-asistanlarla-çalışırken-devir) ve [komutlar](devir/README.md).
 - **bakim**: bu bilgisayardaki bakım ve temizlik araçlarını tek menüde toplayan merkez (worktree/dal temizliği, devir kayıtları, Windows bakımı, kurulumu kaldırma). Her araç bir eklenti dosyasıdır; yenisini eklemek bir dosya bırakmak kadar kolay. Ayrıntı: [bakim](#bakim-bakım-ve-temizlik-merkezi).
 
 ## Kurulum
+
+Kota biterse diğer asistana **“devral”** demen yeterli. Asistan son görev kartını ve diskteki değişiklikleri kontrol eder. [Kesintiden devam etme](REHBER.md#7-asistanlarla-çalışırken-devir)
 
 Gerekenler: Python 3.10+, git, (pano için) lazygit.
 
@@ -58,6 +62,23 @@ tar xf "lazygit_${V}_linux_x86_64.tar.gz" lazygit && install -D -t ~/.local/bin 
 
 ## Kullanım
 
+**Grafik sohbet** için `araclar sohbet` çalıştır. Proje klasörünü, asistanı ve modeli seç. Mesajı **Ctrl+Enter** ile gönder, gerekirse **Durdur** ile kes. **Dosya düzenle** ile seçtiğin dosya için öneri al, farkı inceleyip onayla. [Geçmiş ve paylaşım](REHBER.md#grafik-sohbet)
+
+### Canlı yanıt prototipi
+
+Proje klasöründe `araclar baglanti` ile yerel istemcilerin durumunu kontrol et. `araclar baglanti codex --sohbet` tek mesaj alır ve yanıtı geldikçe gösterir. Diğer seçenekler `claude` ve `antigravity`. [Kota, kayıt ve sınırlar](REHBER.md#canlı-yanıt-prototipi)
+
+### 6 Skills
+
+`pano` içinde **6 Skills → + Yeni skill** ile talimat yapıştır, kategori ve asistan seç. Kaynak filtresiyle yalnızca projedeki veya kütüphanendeki kayıtları göster. **Preset / Kur** ile özel seçim yap veya bir preset kaydet. **Proje eklerken kur** seçeneği o preseti varsayılan yapar. [Ayrıntılı kullanım](REHBER.md#skills)
+
+```powershell
+pano skills --ajan claude
+pano kur --onizle
+pano kur --preset Web
+pano kur --skill kod-inceleme test-yaz --ajan claude
+```
+
 ```
 pano [--yenile SN] [--git lazygit|pano]
                           arayüz (SN saniyede bir kendini yeniler; 0: kapalı; varsayılan 30).
@@ -83,7 +104,7 @@ pano rehber [--duz]       kullanım rehberi (REHBER.md)
 
 ### Arayüz
 
-Üstte projeler, altta seçili projenin beş sekmesi. Her proje ve worktree satırında renkli bir durum noktası ve **Ne yapmalı?** sütunu var: kırmızı sorun (çakışma, devir alan çakışması, klasör yok), sarı iş bekliyor (commit, push, pull), camgöbeği bilgi (ana dala girmiş/silinebilir, birleştirilebilir, okunmamış mesaj), yeşil temiz.
+Üstte projeler, altta seçili projenin altı sekmesi var. **F3** ile işlem ara. **F4** ile ek sütunları ve devir kartlarının ayrıntılarını aç veya kapat. Her proje ve worktree satırında renkli bir durum noktası ve **Ne yapmalı?** sütunu var: kırmızı sorun (çakışma, devir alan çakışması, klasör yok), sarı iş bekliyor (commit, push, pull), camgöbeği bilgi (ana dala girmiş/silinebilir, birleştirilebilir, okunmamış mesaj), yeşil temiz.
 
 - **Proje tablosu**: Ne yapmalı?, dal, değişen, uzak (↑ gönderilmemiş ↓ çekilmemiş, `eşit`, `uzak yok`), worktree sayısı, devir (etkin/toplam kart, `✉` okunmamış, `ÇAKIŞMA`), son commit ve zamanı.
 1. **Worktree'ler**: kısa ad (`ana klasör`, `claude · upbeat-x`), dal, Ne yapmalı?, değişen, uzak, ana dala göre (`girmiş`, `↑2 ↓0`), son değişiklik zamanı
@@ -121,7 +142,7 @@ Pano kendiliğinden hiçbir şeyi değiştirmez. Yazan işlemler: lazygit'te (co
 
 - `tools/devir/`, `.claude/skills/devir/`, `.agents/skills/devir/` yazılır.
 - `CLAUDE.md` ve `AGENTS.md` depoda yoksa (izlenmiyorsa) oluşturulur ya da sonuna devir bloğu eklenir.
-- Depoda izlenen (paylaşılan) `CLAUDE.md`'ye dokunulmaz; blok `CLAUDE.local.md`'ye (Claude Code'un kişisel dosyası) yazılır. İzlenen `AGENTS.md`'ye de dokunulmaz; Codex devir'i `.agents/skills/devir` skill'inden bulur. Daha önce paylaşılan dosyaya eklenmiş ama commit'lenmemiş blok oradan alınır.
+- İzlenen `CLAUDE.md` ortak yönergeyi zaten alıyorsa ek blok gerekmez. Aksi halde Claude için `CLAUDE.local.md` kullanılır. Codex ve Antigravity `.agents/skills/devir` klasörünü paylaşır. Daha önce paylaşılan dosyaya eklenmiş ama commit'lenmemiş devir bloğu oradan alınır.
 - Yazılanların hepsi deponun yerel dışlama listesine, `.git/info/exclude`'a eklenir. Bu dosya `.gitignore` gibi çalışır ama commit'lenmez, push'lanmaz, yalnızca senin klonunda geçerlidir. `.gitignore`'a hiç dokunulmaz; `exclude`'daki önceki satırlar korunur, devir kendi işaretli bloğunu ekler (yeniden kurulumda blok güncellenir, çoğalmaz).
 
 Kendi projende devir'i depoya koymak (herkes kullansın) istersen: `pano ekle --paylasilan` ve dosyaları commit'le. Panoda **Ne yapmalı?** sütunu, devir dosyaları commit'lenmemiş ve git dışı da bırakılmamışsa (push'lanmaya açıksa) "devir dosyaları eksik: i ile kur" der.
@@ -175,7 +196,7 @@ Güvenlik: hiçbir yerde `--force` yok. Dal silme yalnızca `git branch -d` (bir
 
 ## bakim: bakım ve temizlik merkezi
 
-`bakim` arayüzü açar: solda araçlar, sağda seçili aracın eylemleri (`●` değiştirir ve önce sorar, `○` yalnızca okur), altta çıktı. `Enter` eylemi çalıştırır; seçim isteyen eylemler işaretlenebilir bir liste açar (`boşluk` işaretle, `a` hepsi, `Enter` uygula, `Esc` vazgeç), onay isteyenler Evet/Hayır penceresi. `d` bütün araçların durum raporu, `t` bütün temizlikler, `c` çıktıyı siler, `y` eklentileri yeniden yükler (yeni eklenti dosyası için kapatmaya gerek yok), `q` çıkar. Arayüz Textual ister; kurulumun venv'inde vardır, yoksa ya da `bakim --metin` ile numaralı metin menüsü açılır. Kendi kurulumunu silen `kurulum kaldir` yalnızca komut satırından çalışır.
+`bakim` arayüzü açar: solda araçlar, sağda seçili aracın eylemleri (**Salt okuma**, **Değiştirir** veya **Terminal**), altta çıktı. Araç listesinden Enter ile eylemlere geç, Esc ile geri dön. Enter seçili eylemi çalıştırır. Seçim isteyen eylemler işaretlenebilir bir liste açar (`boşluk` işaretle, `a` hepsi, `Enter` uygula, `Esc` vazgeç), onay isteyenler Evet/Hayır penceresi. `d` bütün araçların durum raporu, `t` bütün temizlikler, `c` çıktıyı siler, `y` eklentileri yeniden yükler (yeni eklenti dosyası için kapatmaya gerek yok), `q` çıkar. Arayüz Textual ister; kurulumun venv'inde vardır, yoksa ya da `bakim --metin` ile numaralı metin menüsü açılır. Kendi kurulumunu silen `kurulum kaldir` yalnızca komut satırından çalışır.
 
 Eski `pano temizle`, `scripts\bakim.ps1` ve `kur.py kaldir` işleri burada tek yerde:
 

@@ -2,6 +2,19 @@
 
 Bu dosya bu depoda çalışan bütün asistanların (Claude Code, Codex, Antigravity, ...) ortak talimatıdır. Codex ve Antigravity bu dosyayı doğrudan okur; Claude Code `CLAUDE.md` içindeki `@AGENTS.md` satırıyla okur. Ortak kuralı yalnızca burada değiştir; asistana özel not o asistanın dosyasına (`CLAUDE.md`, `.agents/rules/`) gider.
 
+## Temel ilke — Kullanım kolaylığı
+
+Her tasarım kararında arayüzün anlaşılır, net ve sade olmasını önceliklendir. Özellik sayısı ile kullanım kolaylığı çatıştığında daha sade çözümü seç.
+
+Sohbet ayrı bir penceredir: Claude Code, Codex ve Antigravity uygulamalarına benzeyen ama daha sade bir düzen kullanır ve devir amacına hizmet eder. Bütün araçlar uzun vadede bu pencereden kullanılacak. 1.0'da pencerede yalnızca Skill'lerin açılıp kapatılması ve Pano özeti var; Bakım ve geri kalan işler terminalde kalır. Hiçbir araç için ayrı bir pencere geliştirme. Terminal ekranlarını modern, sade ve kolay taranabilir tasarla. Başlık, seçili öğe ve ana işlemi tutarlı hizalama, boşluk ve ölçülü vurguyla ayır. Durumu yalnızca renkle anlatma. Gereksiz çerçeve, simge ve sürekli görünen kısayol listelerinden kaçın.
+
+- Kullanıcı ilk bakışta nerede olduğunu, hangi proje veya öğe üzerinde çalıştığını ve sırada ne yapabileceğini görebilsin.
+- Her ekranda ana işlemi öne çıkar. Seyrek kullanılan ayarları ihtiyaç anında göster. Her yeni özellik için ayrı menü açma.
+- Kısa, somut Türkçe etiketler kullan. Aynı işlem her araçta aynı adla, benzer yerde ve aynı kısayolla sunulsun. Temel işler için komut ezberlemek gerekmesin.
+- Sık yapılan işleri güvenli varsayılanlarla kısalt. Geri dönüş ve vazgeçme yolları görünür olsun. Riskli işlemlerde onaydan önce neyin etkileneceğini göster.
+- Sonucu açıkça bildir. Hata olursa kullanıcının ne yapabileceğini söyle. Ayrıntılı teknik çıktıyı isteğe bağlı göster.
+- Arayüzü teslim etmeden önce dar terminalde de kontrol et. İlk kez kullanan biri rehberi açmadan ana işi bulup tamamlayabiliyor ve geri dönebiliyor mu?
+
 ## Proje
 
 `araclar`: Windows (PowerShell, cmd, Git Bash) ve WSL'de aynı çalışan geliştirici araçları. Kullanıcı belgesi `README.md` ve `REHBER.md`.
@@ -38,9 +51,10 @@ Bu depoda birden fazla asistan (Claude Code, Codex, Antigravity, ...) sırayla y
 Ajan adları: Claude Code `claude`, Codex `codex`, Antigravity `antigravity`. Aynı asistanın aynı anda iki oturumu varsa ikincisi ayırt edici bir ad kullanır (ör. `claude-git`).
 
 - **Oturum başında:** `python tools/devir/devir.py durum --ajan <ad>`. Sana gelen mesajları, devredilen işleri ve çakışmaları kullanıcıya özetle.
-- **İşe başlarken:** `kaydet` ile görevini, dokunacağın dosya desenlerini (`--alan`) ve sıradaki adımı yaz. `ÇAKIŞMA` uyarısında o dosyalara dokunmadan önce kullanıcıya sor.
+- **Yeni işe başlarken:** ilk düzenlemeden önce `kaydet --durum aktif` ile kullanıcının hedefini, kısıtları, dosya desenlerini (`--alan`) ve sıradaki adımı yaz. Önceki işten kalan test, karar ve notları güncelle. Uzun sürecek işlerden önce kartı güncelle. `ÇAKIŞMA` uyarısında ilgili dosyalara dokunmadan önce kullanıcıya sor.
 - **Anlamlı bir adım bitince:** `kaydet` ile son testi, açık kararı ve sıradaki adımı güncelle.
 - **Devrederken (oturum kapanmadan, kota bitmeden):** kartı `--durum beklemede` (yarım) ya da `bitti` yap; `--sonraki` somut olsun (hangi dosya, hangi komut). Devralacak asistana ya da `hepsi`'ne `mesaj` bırak.
-- **Devralırken:** devredenin kartındaki dal ve klasörde `git status` ile durumu doğrula, sonra kendi kartını aynı görev ve alanla aç.
+- **“Devral” denince:** önce `durum` ile kaynağı bul. Kaynak klasörde dalı, Git farklarını ve yeni dosyaları kontrol et. Yeni kart açmadan `python tools/devir/devir.py devral --ajan <ad>` çalıştır. Kaynak belliyse `--kimden <kaynak>` ekleyebilirsin. Önceden mesaj veya ikinci onay gerekmez, kesintide kart `aktif` kalabilir. Birden fazla olası iş varsa hangisini devralacağını sor. Başka bir aktif asistanla çakışmayı atlama.
+- **Kesintiden dönünce:** yazmadan önce `durum` çıktısını kontrol et. Kartın `devredildi` görünüyorsa eski işi sürdürme.
 - Eşzamanlı işlerde ayrı dal ve worktree kullan. Diğer asistanın kartını değiştirme.
 <!-- devir:bitti -->
