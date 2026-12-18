@@ -4,7 +4,7 @@ Windows (PowerShell, cmd, Git Bash) ve WSL'de aynı şekilde çalışan gelişti
 
 - **pano**: kayıtlı git projelerini, dallarını, worktree'lerini, commit edilmemiş değişikliklerini ve devir kartlarını gösteren terminal panosu. Yalnızca okur; commit, dal, birleştirme, stash, çakışma çözümü ve push için seçili worktree'de **lazygit**'i açar.
 - Adım adım günlük kullanım: [REHBER.md](REHBER.md).
-- **devir**: aynı depoda çalışan asistanlar (Claude Code, Codex, ...) arasında iş devri kaydı. Ayrıntı: [devir/README.md](devir/README.md).
+- **devir**: aynı depoda çalışan asistanlar (Claude Code, Codex, Antigravity, ...) arasında iş devri kaydı ve `devret` ile dönüşümlü çalışma. Ayrıntı: [devir/README.md](devir/README.md).
 
 ## Kurulum
 
@@ -115,7 +115,7 @@ Pano kendiliğinden hiçbir şeyi değiştirmez. Yazan işlemler: lazygit'te (co
 
 - `tools/devir/`, `.claude/skills/devir/`, `.agents/skills/devir/` yazılır.
 - `CLAUDE.md` ve `AGENTS.md` depoda yoksa (izlenmiyorsa) oluşturulur ya da sonuna devir bloğu eklenir.
-- Depoda izlenen (paylaşılan) `CLAUDE.md`'ye dokunulmaz; blok `CLAUDE.local.md`'ye (Claude Code'un kişisel dosyası) yazılır. İzlenen `AGENTS.md`'ye de dokunulmaz; Codex devir'i `.agents/skills/devir` skill'inden bulur. Daha önce paylaşılan dosyaya eklenmiş ama commit'lenmemiş blok oradan alınır.
+- Depoda izlenen (paylaşılan) `CLAUDE.md`'ye dokunulmaz; blok `CLAUDE.local.md`'ye (Claude Code'un kişisel dosyası) yazılır. İzlenen `AGENTS.md`'ye de dokunulmaz; Codex ve Antigravity devir'i `.agents/skills/devir` skill'inden bulur. Daha önce paylaşılan dosyaya eklenmiş ama commit'lenmemiş blok oradan alınır.
 - Yazılanların hepsi deponun yerel dışlama listesine, `.git/info/exclude`'a eklenir. Bu dosya `.gitignore` gibi çalışır ama commit'lenmez, push'lanmaz, yalnızca senin klonunda geçerlidir. `.gitignore`'a hiç dokunulmaz; `exclude`'daki önceki satırlar korunur, devir kendi işaretli bloğunu ekler (yeniden kurulumda blok güncellenir, çoğalmaz).
 
 Kendi projende devir'i depoya koymak (herkes kullansın) istersen: `pano ekle --paylasilan` ve dosyaları commit'le. Panoda **Ne yapmalı?** sütunu, devir dosyaları commit'lenmemiş ve git dışı da bırakılmamışsa (push'lanmaya açıksa) "devir dosyaları eksik: i ile kur" der.

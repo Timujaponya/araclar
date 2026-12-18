@@ -2,7 +2,7 @@
 
 Günlük işler için adım adım anlatım. Bütün komutlar ve ayrıntılar için [README.md](README.md) dosyasına bak.
 
-Kısaca: **pano** hangi projede, hangi worktree'de ne olduğunu ve ne yapılması gerektiğini gösterir. Kendiliğinden hiçbir şeyi değiştirmez. Commit, birleştirme, push gibi işler **lazygit**'te yapılır; pano onu doğru klasörde açar. **devir** asistanlar (Claude, Codex) arasında kimin ne yaptığını tutar.
+Kısaca: **pano** hangi projede, hangi worktree'de ne olduğunu ve ne yapılması gerektiğini gösterir. Kendiliğinden hiçbir şeyi değiştirmez. Commit, birleştirme, push gibi işler **lazygit**'te yapılır; pano onu doğru klasörde açar. **devir** asistanlar (Claude, Codex, Antigravity) arasında kimin ne yaptığını tutar.
 
 Bu rehberi her zaman açabilirsin: terminalde `pano rehber`, panoda `?` (ya da `F1`; `Esc` kapatır).
 
@@ -17,7 +17,7 @@ pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
 ```
 
 - İstediğin klasörü ver; worktree verirsen ana depo eklenir.
-- `pano ekle` projeye devir dosyalarını da yazar: `tools/devir/`, `.claude/skills/devir/`, `.agents/skills/devir/` ve `CLAUDE.md`/`AGENTS.md` devir bloğu. Böylece Claude ve Codex o projede devir'i kendiliğinden kullanır.
+- `pano ekle` projeye devir dosyalarını da yazar: `tools/devir/`, `.claude/skills/devir/`, `.agents/skills/devir/` ve `CLAUDE.md`/`AGENTS.md` devir bloğu. Böylece Claude, Codex ve Antigravity o projede devir'i kendiliğinden kullanır.
 - Bu dosyalar **yalnızca senin bilgisayarında** kalır, push'lanmaz: hepsi deponun yerel dışlama listesine (`.git/info/exclude`) eklenir. `.gitignore`'a dokunulmaz, `exclude`'da önceden ne varsa kalır. Arkadaşlarınla paylaştığın `CLAUDE.md` depoda zaten varsa ona dokunulmaz, devir bloğu senin kişisel `CLAUDE.local.md` dosyana yazılır. `git status` temiz kalır.
 - Kendi projende devir'i depoya koymak istersen: `pano ekle --paylasilan`, sonra dosyaları commit'le. Hiç istemiyorsan: `pano ekle --devirsiz`.
 - Zaten kayıtlı bir projede `pano ekle` (yol ya da ad ile) yalnızca eksik devir dosyalarını tamamlar. Panoda eksikleri olan projenin Ne yapmalı? sütununda "devir dosyaları eksik: i ile kur" yazar; `i` onay sorup kurar.
@@ -149,6 +149,14 @@ devir durum                  # bütün kartlar ve çakışma uyarıları
 devir durum --ajan codex --isaretleme   # Codex'e bırakılmış mesajlar (okundu saymadan)
 devir mesaj --ajan ben --kime claude "master'a birleştirdim, yeni worktree aç"
 ```
+
+Ajan adları: Claude Code `claude`, Codex `codex`, Antigravity `antigravity`. İşi bir asistandan ötekine geçirmek (ör. Claude'un kotası bitti, Codex devam etsin) için asistana "işi Codex'e devret" demen yeter; o da şunu çalıştırır:
+
+```powershell
+devir devret --ajan claude --kime codex --sonraki "test_x'i düzelt"
+```
+
+Kartı `beklemede` olur, alanı boşalır, Codex'in kutusuna `DEVİR:` ile başlayan mesaj düşer (görev, dal, klasör, son test, sıradaki adım, açık karar). Codex oturumunu aynı projede açınca bunu ilk iş görür. Panoda kart başlığında `devredildi: codex` yazar.
 
 - Proje tablosundaki `✉3`, asistanların bir sonraki oturumunda göreceği mesajlardır.
 - **ÇAKIŞMA** görürsen iki asistan aynı dosya alanını üstlenmiş demektir; birini durdur ya da alanları ayır.

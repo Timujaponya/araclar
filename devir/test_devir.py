@@ -100,6 +100,42 @@ class DevirTestleri(unittest.TestCase):
         _, cikti = devir(self.ana, "durum", "--ajan", "codex")
         self.assertIn("toplantı", cikti)
 
+    def test_devret_karti_bekletir_ve_aliciya_mesaj_birakir(self):
+        devir(self.ana, "kaydet", "--ajan", "claude", "--gorev", "Kalıcılık", "--alan", "addons/core/**",
+              "--test", "12 geçti")
+        kod, cikti = devir(self.yan, "devret", "--ajan", "claude", "--kime", "antigravity", "--sonraki", "arayüz")
+        self.assertEqual(0, kod, cikti)
+        kart = json.loads((self.ana / ".git" / "devir" / "kartlar" / "claude.json").read_text("utf-8"))
+        self.assertEqual("beklemede", kart["durum"])
+        self.assertEqual([], kart["alan"])
+        self.assertEqual("antigravity", kart["devredilen"])
+        self.assertEqual("yan-dal", kart["dal"])
+        _, gelen = devir(self.ana, "durum", "--ajan", "antigravity")
+        for parca in ("DEVİR", "Kalıcılık", "yan-dal", "addons/core/**", "12 geçti", "arayüz", "devredildi: antigravity"):
+            self.assertIn(parca, gelen)
+        _, codex = devir(self.ana, "durum", "--ajan", "codex")
+        self.assertNotIn("DEVİR", codex)
+
+    def test_devret_alani_bosaltir_alan_cakismaz(self):
+        devir(self.ana, "kaydet", "--ajan", "codex", "--gorev", "kamera", "--alan", "addons/core/**")
+        devir(self.ana, "devret", "--ajan", "codex", "--kime", "claude")
+        _, cikti = devir(self.yan, "kaydet", "--ajan", "claude", "--gorev", "kamera", "--alan", "addons/core/**")
+        self.assertNotIn("ÇAKIŞMA", cikti)
+
+    def test_devret_kendine_ve_gorevsiz_reddedilir(self):
+        kod, _ = devir(self.ana, "devret", "--ajan", "claude", "--kime", "codex")
+        self.assertNotEqual(0, kod)
+        devir(self.ana, "kaydet", "--ajan", "claude", "--gorev", "x")
+        kod, _ = devir(self.ana, "devret", "--ajan", "claude", "--kime", "claude")
+        self.assertNotEqual(0, kod)
+
+    def test_devralan_aktif_olunca_isaret_kalkar(self):
+        devir(self.ana, "kaydet", "--ajan", "claude", "--gorev", "x")
+        devir(self.ana, "devret", "--ajan", "claude", "--kime", "codex")
+        devir(self.ana, "kaydet", "--ajan", "claude", "--gorev", "y", "--durum", "aktif")
+        kart = json.loads((self.ana / ".git" / "devir" / "kartlar" / "claude.json").read_text("utf-8"))
+        self.assertNotIn("devredilen", kart)
+
     def test_ayni_alan_uyari_verir(self):
         devir(self.ana, "kaydet", "--ajan", "codex", "--gorev", "kamera", "--alan", "addons/core/**")
         _, cikti = devir(self.yan, "kaydet", "--ajan", "claude", "--gorev", "ağ", "--alan", "addons/core/rules/MessageCodec.cs")

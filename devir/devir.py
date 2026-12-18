@@ -34,7 +34,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-SURUM = "1.1.0"
+SURUM = "1.2.0"
 BURASI = Path(__file__).resolve().parent
 DAGITIM = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
 PATH_ISARETI = "# devir: ~/.local/bin PATH'te"
@@ -220,6 +220,8 @@ def cakismalar(ajan: str, kart: dict, tum: dict[str, dict]) -> list[str]:
 
 def kart_metni(ajan: str, k: dict, kisa: bool) -> list[str]:
     bas = f"## {ajan} · {k.get('durum', '?')} · {yas(k.get('zaman'))}"
+    if k.get("devredilen") and k.get("durum") == "beklemede":
+        bas += f" · devredildi: {k['devredilen']}"
     satirlar = [bas, f"  görev: {k.get('gorev') or '-'}"]
     satirlar.append(f"  dal: {k.get('dal', '?')} @ {k.get('head', '?')} · klasör: {k.get('klasor', '?')}")
     if k.get("alan"):
@@ -278,6 +280,8 @@ def komut_kaydet(kok: Path, ajan: str, args: argparse.Namespace) -> int:
     if args.alan is not None:
         kart["alan"] = [a for a in args.alan if a]
     kart["durum"] = args.durum or kart.get("durum") or "aktif"
+    if kart["durum"] != "beklemede":
+        kart.pop("devredilen", None)
     kart.update(git_bilgisi(kok))
     kart["zaman"] = simdi()
     kart_yaz(kayit, ajan, kart)
@@ -294,6 +298,38 @@ def komut_birak(kok: Path, ajan: str) -> int:
     kart.update({"durum": "boşta", "alan": [], "zaman": simdi()})
     kart_yaz(kayit, ajan, kart)
     print(f"{ajan} boşta; alan bırakıldı.")
+    return 0
+
+
+def komut_devret(kok: Path, ajan: str, kime: str, args: argparse.Namespace) -> int:
+    """İşi başka bir asistana bırakır: kendi kartını 'beklemede' yapar, alanı bırakır ve alıcıya
+    görevi, sıradaki adımı, son testi ve açık kararı içeren bir devir mesajı yazar."""
+    kime = ad_dogrula(kime, "alıcı")
+    if kime == ajan:
+        raise Hata("iş kendine devredilemez")
+    kayit = kayit_klasoru(kok)
+    kart = dict(kartlar(kayit).get(ajan, {}))
+    for alan in METIN_ALANLARI:
+        deger = getattr(args, alan, None)
+        if deger is not None:
+            kart[alan] = deger.strip()
+    if not kart.get("gorev"):
+        raise Hata(f"{ajan} için görev yok; --gorev ver")
+    alanlar = kart.get("alan") or []
+    kart.update(git_bilgisi(kok))
+    kart.update({"durum": "beklemede", "alan": [], "devredilen": kime, "zaman": simdi()})
+    kart_yaz(kayit, ajan, kart)
+    parcalar = [f"DEVİR: '{kart['gorev']}' sende."]
+    parcalar.append(f"dal {kart.get('dal') or '?'} @ {kart.get('head') or '?'}, klasör {kart.get('klasor') or '?'}")
+    if alanlar:
+        parcalar.append("alan: " + ", ".join(alanlar))
+    if kart.get("degisen_sayisi"):
+        parcalar.append(f"commit edilmemiş {kart['degisen_sayisi']} dosya var")
+    for alan, etiket in (("test", "son test"), ("sonraki", "sıradaki"), ("karar", "AÇIK KARAR"), ("not", "not")):
+        if kart.get(alan):
+            parcalar.append(f"{etiket}: {kart[alan]}")
+    komut_mesaj(kok, ajan, kime, ". ".join(parcalar))
+    print(f"{ajan} beklemede; iş devredildi: {kime}")
     return 0
 
 
@@ -408,7 +444,7 @@ def komut_kur(hedef: Path, yerel: bool = False) -> int:
     blok_ekle(hedef / "CLAUDE.md", blok, "CLAUDE.md")
     blok_ekle(hedef / "AGENTS.md", blok, "AGENTS.md")
     print(f"devir kuruldu: {hedef}")
-    print("  tools/devir/, .claude/skills/devir/, .agents/skills/devir/, CLAUDE.md ve AGENTS.md devir bloğu")
+    print("  tools/devir/, .claude/skills/devir/ (Claude Code), .agents/skills/devir/ (Codex, Antigravity), CLAUDE.md ve AGENTS.md devir bloğu")
     return 0
 
 
@@ -427,7 +463,7 @@ def arac_ve_skill_yaz(hedef: Path) -> None:
 def yerel_kur(hedef: Path) -> int:
     """Yalnızca bu bilgisayarda: dosyalar yazılır ve .git/info/exclude ile git dışında bırakılır.
     Depoda izlenen (arkadaşlarınla paylaşılan) CLAUDE.md/AGENTS.md değiştirilmez: Claude için blok
-    CLAUDE.local.md'ye yazılır; AGENTS.md izleniyorsa Codex devir'i .agents/skills/devir skill'inden bulur.
+    CLAUDE.local.md'ye yazılır; AGENTS.md izleniyorsa Codex ve Antigravity devir'i .agents/skills/devir skill'inden bulur.
     Daha önce izlenen dosyaya eklenip commit'lenmemiş blok oradan alınır."""
     arac_ve_skill_yaz(hedef)
     blok = (BURASI / "yonerge.md").read_text("utf-8")
@@ -448,7 +484,7 @@ def yerel_kur(hedef: Path) -> int:
             desenler.append(f"/{yedek}")
             notlar.append(f"{ad} depoda paylaşılıyor: blok {yedek} dosyasına yazıldı")
         else:
-            notlar.append(f"{ad} depoda paylaşılıyor: değiştirilmedi (Codex devir'i skill'den bulur)")
+            notlar.append(f"{ad} depoda paylaşılıyor: değiştirilmedi (Codex ve Antigravity devir'i skill'den bulur)")
     dosya = dislama_yaz(hedef, desenler)
     print(f"devir kuruldu (yalnızca bu bilgisayar): {hedef}")
     print(f"  git dışı: {', '.join(d.strip('/') for d in desenler)} ({dosya})")
@@ -611,6 +647,12 @@ def main(argv: list[str] | None = None) -> int:
     b = alt.add_parser("birak")
     b.add_argument("--ajan", required=True)
 
+    dv = alt.add_parser("devret", help="işi başka asistana bırak: kart beklemede, alana mesaj")
+    dv.add_argument("--ajan", required=True)
+    dv.add_argument("--kime", required=True)
+    for alan in METIN_ALANLARI:
+        dv.add_argument(f"--{alan}")
+
     m = alt.add_parser("mesaj")
     m.add_argument("--ajan", required=True)
     m.add_argument("--kime", required=True)
@@ -635,6 +677,8 @@ def main(argv: list[str] | None = None) -> int:
             return komut_kaydet(args.kok, ad_dogrula(args.ajan), args)
         if args.komut == "birak":
             return komut_birak(args.kok, ad_dogrula(args.ajan))
+        if args.komut == "devret":
+            return komut_devret(args.kok, ad_dogrula(args.ajan), args.kime, args)
         if args.komut == "mesaj":
             return komut_mesaj(args.kok, ad_dogrula(args.ajan), args.kime, " ".join(args.metin))
         if args.komut == "kur":
