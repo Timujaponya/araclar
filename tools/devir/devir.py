@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-devir: aynı depoda çalışan yapay zekâ asistanları (Claude, Codex, ...) arasında iş devri.
+devir: aynı depoda çalışan yapay zekâ asistanları (Claude Code, Codex, Antigravity, ...) arasında iş devri.
 
 Kayıt deponun git ortak klasöründe durur (<.git>/devir/): aynı deponun bütün çalışma
 klasörleri (worktree) aynı kaydı görür, başka depolar görmez, commit'e girmez.
@@ -9,6 +9,9 @@ klasörleri (worktree) aynı kaydı görür, başka depolar görmez, commit'e gi
                    kartları ve AD'ye gelen okunmamış mesajları göster (--isaretleme: okundu sayma)
   devir.py kaydet  --ajan AD [--gorev ..] [--durum aktif|beklemede|bitti] [--alan GLOB ...]
                    [--test ..] [--sonraki ..] [--karar ..] [--not ..]
+  devir.py devral  --ajan AD [--kimden AD]  kesintiden sonra son görevle devam et
+  devir.py devret  --ajan AD --kime AD [--sonraki ..] [--test ..] [--karar ..] [--not ..]
+                   açık işi başka asistana bırak: kart beklemede, alıcıya mesaj
   devir.py birak   --ajan AD                 kartı boşta yap, alanı bırak
   devir.py mesaj   --ajan AD --kime AD|hepsi METİN
   devir.py kur     [HEDEF_DEPO]             aracı, skill'leri ve yönerge bloğunu depoya kur
@@ -34,7 +37,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-SURUM = "1.1.0"
+SURUM = "1.4.0"
 BURASI = Path(__file__).resolve().parent
 DAGITIM = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
 PATH_ISARETI = "# devir: ~/.local/bin PATH'te"
@@ -43,6 +46,8 @@ DURUMLAR = ("aktif", "beklemede", "bitti", "boşta")
 METIN_ALANLARI = ("gorev", "test", "sonraki", "karar", "not")
 BLOK_BAS, BLOK_SON = "<!-- devir:basla -->", "<!-- devir:bitti -->"
 EN_FAZLA_DEGISEN = 40
+# CLAUDE.md'de tek başına "@AGENTS.md" satırı: Claude Code AGENTS.md'yi içe aktarır, blok orada bir kez durur.
+AGENTS_AKTARIMI = re.compile(r"^@(?:\./)?AGENTS\.md[ \t]*$", re.M)
 
 
 class Hata(Exception):
@@ -90,7 +95,8 @@ def git(kok: Path, *args: str) -> str:
         raise Hata("git bulunamadı") from e
     if r.returncode != 0:
         raise Hata(f"git {' '.join(args)}: {r.stderr.strip() or 'başarısız'}")
-    return r.stdout.strip()
+    # Porcelain çıktısında ilk sütun boş olabilir (hazırlanmamış değişiklik).
+    return r.stdout.rstrip("\r\n") if args[0] == "status" else r.stdout.strip()
 
 
 def kayit_klasoru(kok: Path) -> Path:
@@ -145,6 +151,13 @@ def kartlar(kayit: Path) -> dict[str, dict]:
                 sonuc[dosya.stem] = json.loads(dosya.read_text("utf-8"))
             except (OSError, json.JSONDecodeError):
                 sonuc[dosya.stem] = {"gorev": "(kart okunamadı)"}
+    # Devredenin dosyası değişmez. Yalnızca devralınan sürüm pasif görünür.
+    for alan, kart in sonuc.items():
+        for ad, zaman in kart.get("devirler", {}).items():
+            kaynak = sonuc.get(ad)
+            if kaynak and zaman and kaynak.get("zaman") == zaman:
+                kaynak["durum"] = "devredildi"
+                kaynak["devralan"] = alan
     return sonuc
 
 
@@ -166,7 +179,7 @@ def mesajlar(kayit: Path) -> list[dict]:
 
 
 def simdi() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 def yas(zaman: str | None) -> str:
@@ -201,12 +214,13 @@ def desenler_kesisir(a: str, b: str) -> bool:
 
 
 def cakismalar(ajan: str, kart: dict, tum: dict[str, dict]) -> list[str]:
-    if kart.get("durum") not in ("aktif", "beklemede"):
+    # Beklemedeki kart alan bilgisini devralacak asistana bırakır.
+    if kart.get("durum") != "aktif":
         return []
     benim = list(kart.get("alan", [])) + list(kart.get("degisen", []))
     sonuc = []
     for diger, dk in tum.items():
-        if diger == ajan or dk.get("durum") not in ("aktif", "beklemede"):
+        if diger == ajan or dk.get("durum") != "aktif":
             continue
         onun = list(dk.get("alan", [])) + list(dk.get("degisen", []))
         ortak = sorted({f"{x} ↔ {y}" for x in kart.get("alan", []) for y in onun if desenler_kesisir(x, y)}
@@ -221,6 +235,10 @@ def cakismalar(ajan: str, kart: dict, tum: dict[str, dict]) -> list[str]:
 def kart_metni(ajan: str, k: dict, kisa: bool) -> list[str]:
     bas = f"## {ajan} · {k.get('durum', '?')} · {yas(k.get('zaman'))}"
     satirlar = [bas, f"  görev: {k.get('gorev') or '-'}"]
+    if k.get("devredilen") and k.get("durum") == "beklemede":
+        satirlar.append(f"  devredilen: {k['devredilen']}")
+    if k.get("devralan"):
+        satirlar.append(f"  devralan: {k['devralan']}")
     satirlar.append(f"  dal: {k.get('dal', '?')} @ {k.get('head', '?')} · klasör: {k.get('klasor', '?')}")
     if k.get("alan"):
         satirlar.append(f"  alan: {', '.join(k['alan'])}")
@@ -271,6 +289,10 @@ def komut_kaydet(kok: Path, ajan: str, args: argparse.Namespace) -> int:
     kayit = kayit_klasoru(kok)
     tum = kartlar(kayit)
     kart = dict(tum.get(ajan, {}))
+    if kart.get("devralan"):
+        if not args.gorev or args.durum != "aktif":
+            raise Hata(f"Bu işi {kart['devralan']} devraldı. Yeni görev için --gorev ve --durum aktif kullan.")
+        kart = {"devirler": kart.get("devirler", {})}
     for alan in METIN_ALANLARI:
         deger = getattr(args, alan)
         if deger is not None:
@@ -278,19 +300,104 @@ def komut_kaydet(kok: Path, ajan: str, args: argparse.Namespace) -> int:
     if args.alan is not None:
         kart["alan"] = [a for a in args.alan if a]
     kart["durum"] = args.durum or kart.get("durum") or "aktif"
+    if kart["durum"] != "beklemede":
+        kart.pop("devredilen", None)
     kart.update(git_bilgisi(kok))
     kart["zaman"] = simdi()
     kart_yaz(kayit, ajan, kart)
-    tum[ajan] = kart
     print(f"{ajan} kartı kaydedildi ({kart['durum']}, {kart['dal']} @ {kart['head']}).")
-    for uyari in cakismalar(ajan, kart, tum):
+    # İlk okumadan sonra başka bir asistan da aynı alanı kaydetmiş olabilir.
+    for uyari in cakismalar(ajan, kart, kartlar(kayit)):
         print(uyari)
+    return 0
+
+
+def komut_devral(kok: Path, ajan: str, kimden: str | None) -> int:
+    kayit = kayit_klasoru(kok)
+    kayit.mkdir(parents=True, exist_ok=True)
+    # İki devral isteğini sırala. Süreç kapanınca işletim sistemi kilidi bırakır.
+    with (kayit / "devral.lock").open("a+b") as kilit:
+        if os.name == "nt":
+            import msvcrt
+            kilit.seek(0)
+            msvcrt.locking(kilit.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(kilit, fcntl.LOCK_EX)
+        tum = kartlar(kayit)
+        kendi = tum.get(ajan, {})
+        if kendi.get("durum") in ("aktif", "beklemede"):
+            raise Hata("Kendi açık kartın var. Aynı işe devam et veya ayrı ajan adı kullan.")
+        adaylar = {ad: k for ad, k in tum.items() if ad != ajan
+                   and k.get("durum") in ("aktif", "beklemede") and (not kimden or kimden == ad)}
+        if not adaylar:
+            raise Hata("Devralınabilecek açık kart yok. Son durumu ve git farklarını incele.")
+        if len(adaylar) > 1:  # bana devredilmiş tek iş varsa seçim bellidir
+            bana = {ad: k for ad, k in adaylar.items() if k.get("durum") == "beklemede" and k.get("devredilen") == ajan}
+            adaylar = bana if len(bana) == 1 else adaylar
+        if len(adaylar) > 1:
+            raise Hata("Birden fazla açık iş var. --kimden ile seç: " + ", ".join(adaylar))
+        ad, eski = next(iter(adaylar.items()))
+        bilgi = git_bilgisi(kok)
+        if not all(eski.get(k) for k in ("klasor", "dal", "zaman")):
+            raise Hata("Kaynak kart eksik. Çalışma klasörü, dal ve kayıt zamanı doğrulanamadı.")
+        klasor = eski["klasor"]
+        if os.name == "nt" and (yol := re.fullmatch(r"/mnt/([a-zA-Z])/(.*)", klasor)):
+            klasor = f"{yol[1]}:/{yol[2]}"
+        elif os.name != "nt":
+            klasor = wsl_yolu(klasor) or klasor
+        if Path(klasor).resolve() != Path(bilgi["klasor"]).resolve() or eski["dal"] != bilgi["dal"]:
+            raise Hata(f"Kaynak çalışma klasöründe ve dalında yeniden çalıştır: {klasor} ({eski['dal']})")
+        kart = {alan: eski[alan] for alan in (*METIN_ALANLARI, "alan") if alan in eski}
+        kart.update(bilgi, durum="aktif", zaman=simdi(),
+                    devirler={**kendi.get("devirler", {}), ad: eski["zaman"]})
+        uyarilar = cakismalar(ajan, kart, {a: k for a, k in tum.items() if a != ad})
+        if uyarilar:
+            raise Hata("\n".join(uyarilar))
+        kart_yaz(kayit, ajan, kart)
+        print(f"{ad} → {ajan} devralındı. Çalışma dosyaları değiştirilmedi.")
+        print("\n".join(kart_metni(ajan, kart, False)))
+        return 0
+
+
+def komut_devret(kok: Path, ajan: str, kime: str, args: argparse.Namespace) -> int:
+    """Açık işi başka bir asistana bırakır. Alan kartta kalır: beklemedeki kart çakışma saymaz, devral onu taşır."""
+    kime = ad_dogrula(kime, "alıcı")
+    if kime in (ajan, "hepsi"):
+        raise Hata("İş tek bir başka asistana devredilir.")
+    kayit = kayit_klasoru(kok)
+    kart = dict(kartlar(kayit).get(ajan, {}))
+    if kart.get("devralan"):
+        raise Hata(f"Bu işi {kart['devralan']} devraldı.")
+    if kart.get("durum") not in ("aktif", "beklemede"):
+        raise Hata(f"{ajan} için açık iş yok. Önce kaydet ile görevi yaz.")
+    for alan in METIN_ALANLARI:
+        deger = getattr(args, alan)
+        if deger is not None:
+            kart[alan] = deger.strip()
+    if not kart.get("gorev"):
+        raise Hata("Görev yazılmamış. --gorev ekle.")
+    kart.update(git_bilgisi(kok))
+    kart.update(durum="beklemede", devredilen=kime, zaman=simdi())
+    kart_yaz(kayit, ajan, kart)
+    parcalar = [f"DEVİR: {kart['gorev']}", f"dal: {kart['dal']} @ {kart['head']}", f"klasör: {kart['klasor']}"]
+    if kart.get("alan"):
+        parcalar.append("alan: " + ", ".join(kart["alan"]))
+    if kart.get("degisen_sayisi"):
+        parcalar.append(f"commit edilmemiş dosya: {kart['degisen_sayisi']}")
+    for alan, etiket in (("test", "son test"), ("sonraki", "sonraki"), ("karar", "açık karar"), ("not", "not")):
+        if kart.get(alan):
+            parcalar.append(f"{etiket}: {kart[alan]}")
+    komut_mesaj(kok, ajan, kime, " · ".join(parcalar))
+    print(f"İş {kime} için beklemede. O klasörde: devral --ajan {kime} --kimden {ajan}")
     return 0
 
 
 def komut_birak(kok: Path, ajan: str) -> int:
     kayit = kayit_klasoru(kok)
     kart = kartlar(kayit).get(ajan, {})
+    kart.pop("devralan", None)
+    kart.pop("devredilen", None)
     kart.update({"durum": "boşta", "alan": [], "zaman": simdi()})
     kart_yaz(kayit, ajan, kart)
     print(f"{ajan} boşta; alan bırakıldı.")
@@ -344,13 +451,36 @@ def blok_cikar(dosya: Path) -> bool:
     return True
 
 
+def agents_aktarir(dosya: Path) -> bool:
+    """CLAUDE.md, AGENTS.md'yi '@AGENTS.md' satırıyla içe aktarıyor mu?"""
+    try:
+        return bool(AGENTS_AKTARIMI.search(dosya.read_text("utf-8", errors="replace")))
+    except OSError:
+        return False
+
+
+def blok_var(kok: Path, ad: str) -> bool:
+    """ad (CLAUDE.md, AGENTS.md, ...) asistana devir yönergesini veriyor mu: blok kendisinde ya da
+    CLAUDE.md, devir bloğu olan AGENTS.md'yi içe aktarıyor."""
+    def iceriyor(d: Path) -> bool:
+        try:
+            return BLOK_BAS in d.read_text("utf-8", errors="replace")
+        except OSError:
+            return False
+    dosya = Path(kok) / ad
+    if iceriyor(dosya):
+        return True
+    return ad == "CLAUDE.md" and agents_aktarir(dosya) and iceriyor(Path(kok) / "AGENTS.md")
+
+
 # --- yalnızca bu bilgisayarda kurulum (.git/info/exclude) ---------------------
 # Paylaşılan depoda devir dosyaları git'e girmesin diye deponun kendi, yerel dışlama listesine
 # (.git/info/exclude) yazılır. Bu dosya commit'lenmez, push'lanmaz; .gitignore'a dokunulmaz.
 
 DISLAMA_BAS = "# devir:basla - yalnızca bu bilgisayar (devir kur --yerel / pano ekle yazdı)"
 DISLAMA_SON = "# devir:bitti"
-YEREL_DOSYALAR = {"CLAUDE.md": "CLAUDE.local.md", "AGENTS.md": None}  # izleniyorsa bloğun yazılacağı yer
+# Önce ortak dosyayı hazırla, sonra Claude'un aktarımını denetle.
+YEREL_DOSYALAR = {"AGENTS.md": None, "CLAUDE.md": "CLAUDE.local.md"}
 
 
 def dislama_dosyasi(kok: Path) -> Path:
@@ -405,10 +535,15 @@ def komut_kur(hedef: Path, yerel: bool = False) -> int:
         return yerel_kur(hedef)
     arac_ve_skill_yaz(hedef)
     blok = (BURASI / "yonerge.md").read_text("utf-8")
-    blok_ekle(hedef / "CLAUDE.md", blok, "CLAUDE.md")
     blok_ekle(hedef / "AGENTS.md", blok, "AGENTS.md")
+    if agents_aktarir(hedef / "CLAUDE.md"):
+        blok_cikar(hedef / "CLAUDE.md")  # blok AGENTS.md'den gelir; iki kez yüklenmesin
+        claude = "CLAUDE.md @AGENTS.md ile aktarıyor"
+    else:
+        blok_ekle(hedef / "CLAUDE.md", blok, "CLAUDE.md")
+        claude = "CLAUDE.md devir bloğu"
     print(f"devir kuruldu: {hedef}")
-    print("  tools/devir/, .claude/skills/devir/, .agents/skills/devir/, CLAUDE.md ve AGENTS.md devir bloğu")
+    print(f"  tools/devir/, .claude/skills/devir/, .agents/skills/devir/ (Codex, Antigravity), AGENTS.md devir bloğu, {claude}")
     return 0
 
 
@@ -434,6 +569,9 @@ def yerel_kur(hedef: Path) -> int:
     desenler = ["/tools/devir/", "/.claude/skills/devir/", "/.agents/skills/devir/"]
     notlar = []
     for ad, yedek in YEREL_DOSYALAR.items():
+        if ad == "CLAUDE.md" and agents_aktarir(hedef / ad) and blok_var(hedef, "AGENTS.md"):
+            notlar.append("CLAUDE.md ortak yönergeyi AGENTS.md'den alıyor")
+            continue
         if not izleniyor(hedef, ad):
             blok_ekle(hedef / ad, blok, ad)
             desenler.append(f"/{ad}")
@@ -448,7 +586,7 @@ def yerel_kur(hedef: Path) -> int:
             desenler.append(f"/{yedek}")
             notlar.append(f"{ad} depoda paylaşılıyor: blok {yedek} dosyasına yazıldı")
         else:
-            notlar.append(f"{ad} depoda paylaşılıyor: değiştirilmedi (Codex devir'i skill'den bulur)")
+            notlar.append(f"{ad} depoda paylaşılıyor: değiştirilmedi (Codex ve Antigravity devir'i skill'den bulur)")
     dosya = dislama_yaz(hedef, desenler)
     print(f"devir kuruldu (yalnızca bu bilgisayar): {hedef}")
     print(f"  git dışı: {', '.join(d.strip('/') for d in desenler)} ({dosya})")
@@ -461,7 +599,10 @@ def yerel_eksikler(hedef: Path) -> list[str]:
     """Yerel kurulumda eksik olanlar (boşsa tam)."""
     eksik = [p for p in ("tools/devir/devir.py", ".claude/skills/devir/SKILL.md", ".agents/skills/devir/SKILL.md")
              if not (hedef / p).is_file()]
-    for ad, yedek in YEREL_DOSYALAR.items():
+    # Pano eksik dosyaları önce CLAUDE.md, sonra AGENTS.md olarak gösterir.
+    for ad, yedek in reversed(YEREL_DOSYALAR.items()):
+        if ad == "CLAUDE.md" and agents_aktarir(hedef / ad) and blok_var(hedef, "AGENTS.md"):
+            continue
         if izleniyor(hedef, ad):
             if BLOK_BAS in head_icerigi(hedef, ad):
                 continue
@@ -608,6 +749,16 @@ def main(argv: list[str] | None = None) -> int:
     for alan in METIN_ALANLARI:
         k.add_argument(f"--{alan}")
 
+    al = alt.add_parser("devral", help="kesilen işi devral")
+    al.add_argument("--ajan", required=True)
+    al.add_argument("--kimden")
+
+    dv = alt.add_parser("devret", help="açık işi başka asistana bırak")
+    dv.add_argument("--ajan", required=True)
+    dv.add_argument("--kime", required=True)
+    for alan in METIN_ALANLARI:
+        dv.add_argument(f"--{alan}")
+
     b = alt.add_parser("birak")
     b.add_argument("--ajan", required=True)
 
@@ -633,6 +784,10 @@ def main(argv: list[str] | None = None) -> int:
             return komut_durum(args.kok, ad_dogrula(args.ajan) if args.ajan else None, args.kisa, not args.isaretleme)
         if args.komut == "kaydet":
             return komut_kaydet(args.kok, ad_dogrula(args.ajan), args)
+        if args.komut == "devral":
+            return komut_devral(args.kok, ad_dogrula(args.ajan), ad_dogrula(args.kimden) if args.kimden else None)
+        if args.komut == "devret":
+            return komut_devret(args.kok, ad_dogrula(args.ajan), args.kime, args)
         if args.komut == "birak":
             return komut_birak(args.kok, ad_dogrula(args.ajan))
         if args.komut == "mesaj":

@@ -1,4 +1,4 @@
-"""pano'nun açılır pencereleri: proje ekleme, onay, rehber, depo tarama, temizlik."""
+"""pano'nun açılır pencereleri: proje ekleme, onay, metin girişi, rehber, depo tarama, temizlik."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -9,13 +9,13 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Checkbox, Input, Label, MarkdownViewer, SelectionList, Static
+from textual.widgets import Button, Checkbox, Input, Label, MarkdownViewer, OptionList, SelectionList, Static
 
 import cekirdek as c
 import eylemler as e
 
 CSS = """
-EkleEkrani, OnayEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani { align: center middle; }
+EkleEkrani, OnayEkrani, GirdiEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani { align: center middle; }
 #rehber-kutu { width: 95%; height: 95%; border: thick $primary; background: $surface; }
 .alt-not { height: auto; padding: 0 1; color: $text-muted; }
 .kutu { width: 85%; max-width: 120; height: auto; max-height: 90%; padding: 1 2; border: thick $primary;
@@ -43,6 +43,62 @@ def devir_kipi(ekran: ModalScreen) -> str:
     if not ekran.query_one("#devir", Checkbox).value:
         return ""
     return "yerel" if ekran.query_one("#yerel", Checkbox).value else "paylasilan"
+
+
+class IslemEkrani(ModalScreen):
+    """Pano komutlarını etiket ve kısayolla bul."""
+    DEFAULT_CSS = """
+    IslemEkrani { align: center middle; }
+    IslemEkrani Vertical { width: 64; max-width: 96%; height: 22; max-height: 95%;
+                          padding: 1 2; background: #152332; }
+    IslemEkrani OptionList { height: 1fr; }
+    """
+    BINDINGS = [("escape", "kapat", "Vazgeç")]
+
+    def __init__(self, hedef, islemler):
+        super().__init__()
+        self.hedef = hedef
+        self.islemler = self.gorunen = islemler
+
+    def compose(self):
+        with Vertical():
+            yield Static(Text(self.hedef, style="bold"))
+            yield Input(placeholder="İşlem ara", id="islem-ara")
+            yield OptionList()
+            yield Static("↑ ↓ Seç   Enter Uygula   Esc Vazgeç")
+
+    def on_mount(self):
+        self.filtrele()
+        self.query_one(Input).focus()
+
+    @on(Input.Changed)
+    def filtrele(self):
+        sorgu = self.query_one(Input).value.lower().replace("i̇", "i").strip()
+        self.gorunen = [i for i in self.islemler if sorgu in i[0].lower().replace("i̇", "i")]
+        liste = self.query_one(OptionList)
+        liste.clear_options()
+        liste.add_options([f"{tus:5} {ad}" for ad, tus, _ in self.gorunen])
+        if self.gorunen:
+            liste.highlighted = 0
+
+    def on_key(self, olay):
+        if self.query_one(Input).has_focus and olay.key in ("up", "down"):
+            liste = self.query_one(OptionList)
+            if self.gorunen:
+                liste.highlighted = ((liste.highlighted or 0) + (1 if olay.key == "down" else -1)) % len(self.gorunen)
+            olay.stop()
+
+    @on(Input.Submitted)
+    @on(OptionList.OptionSelected)
+    def uygula(self):
+        i = self.query_one(OptionList).highlighted
+        if i is not None and self.gorunen:
+            self.dismiss(self.gorunen[i][2])
+        else:
+            self.notify("Eşleşen işlem yok.")
+
+    def action_kapat(self):
+        self.dismiss(None)
 
 
 class EkleEkrani(ModalScreen[tuple[str, str] | None]):
@@ -92,6 +148,41 @@ class OnayEkrani(ModalScreen[bool]):
     @on(Button.Pressed, "#hayir")
     def action_hayir(self) -> None:
         self.dismiss(False)
+
+
+class GirdiEkrani(ModalScreen[str | None]):
+    """Tek satırlık metin sorar (dal adı, stash mesajı...). Enter: tamam, Esc: vazgeç."""
+    BINDINGS = [Binding("escape", "iptal", "Vazgeç")]
+
+    def __init__(self, soru: str, varsayilan: str = "", ipucu: str = "", bos_olabilir: bool = False,
+                 tamam: str = "Tamam (Enter)") -> None:
+        super().__init__()
+        self.soru, self.varsayilan, self.ipucu = soru, varsayilan, ipucu
+        self.bos_olabilir, self.tamam_metni = bos_olabilir, tamam
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="kutu"):
+            yield Label(self.soru)
+            yield Input(value=self.varsayilan, placeholder=self.ipucu, id="girdi")
+            with Horizontal(classes="dugmeler"):
+                yield Button(self.tamam_metni, variant="primary", id="tamam")
+                yield Button("Vazgeç (Esc)", id="iptal")
+
+    def on_mount(self) -> None:
+        self.query_one("#girdi", Input).focus()
+
+    @on(Input.Submitted)
+    @on(Button.Pressed, "#tamam")
+    def tamam(self) -> None:
+        deger = self.query_one("#girdi", Input).value.strip()
+        if not deger and not self.bos_olabilir:
+            self.app.notify("Boş olamaz.", severity="warning")
+            return
+        self.dismiss(deger)
+
+    @on(Button.Pressed, "#iptal")
+    def action_iptal(self) -> None:
+        self.dismiss(None)
 
 
 class RehberEkrani(ModalScreen[None]):

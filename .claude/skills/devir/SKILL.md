@@ -1,7 +1,7 @@
 ---
 name: devir
-description: Aynı depoda çalışan asistanlar (Claude, Codex, ...) arasında iş devri - durumu oku, kendi kartını kaydet, alan üstlen, diğerine mesaj bırak. Oturum başında, iş üstlenirken, anlamlı bir adım bitince ve devrederken kullan. "/devir" veya "$devir" isteklerinde de.
-argument-hint: "[durum | kaydet | devral | mesaj] [not]"
+description: Aynı depoda çalışan asistanlar (Claude Code, Codex, Antigravity, ...) arasında iş devri - durumu oku, kendi kartını kaydet, alan üstlen, işi devret, diğerine mesaj bırak. Oturum başında, iş üstlenirken, anlamlı bir adım bitince ve devrederken kullan. "/devir" veya "$devir" isteklerinde de.
+argument-hint: "[durum | kaydet | devret | devral | mesaj] [not]"
 ---
 
 # Devir
@@ -12,7 +12,7 @@ Ortak kayıt deponun git klasöründedir (`.git/devir/`); bu deponun bütün ça
 python tools/devir/devir.py <komut> ...
 ```
 
-Komutları deponun içindeki herhangi bir klasörden çalıştır (ana klasör veya worktree fark etmez). `<ad>` senin ajan adın: Claude için `claude`, Codex için `codex`.
+Komutları çalıştığın worktree'nin kökünde çalıştır. WSL'de `python3` kullan. `<ad>` yerine Claude Code için `claude`, Codex için `codex`, Antigravity için `antigravity` yaz. Aynı asistanın ikinci oturumunda ayırt edici bir ad kullan (ör. `claude-git`).
 
 ## durum (argüman yoksa bu)
 
@@ -32,15 +32,27 @@ python tools/devir/devir.py kaydet --ajan <ad> --gorev "<görev>" --durum aktif 
 
 - Dal, commit, çalışma klasörü ve commit edilmemiş dosyalar kendiliğinden yazılır.
 - Verilmeyen alan önceki değerini korur. İş bitince `--durum bitti`; yarıda bırakıyorsan `beklemede`.
+- Devretmeden önce (oturum kapanacaksa, kota bitecekse, kullanıcı başka asistana geçecekse) kartı güncelle: `--sonraki` başka bir asistanın hiçbir şey sormadan sürdürebileceği kadar somut olsun (dosya, komut, kalan iş).
 - `ÇAKIŞMA` uyarısı çıkarsa o dosyalara dokunmadan önce kullanıcıya sor; aynı dosyalarda sırayla çalışılır.
 - Kullanıcının verdiği notu `--not` ile ekle.
 
+## devret
+
+Kullanıcı işi başka asistana bırakmanı istediğinde ya da kotan bitmek üzereyken:
+
+```
+python tools/devir/devir.py devret --ajan <ad> --kime <diğer-ad> --sonraki "<ilk somut adım>" [--test "..."] [--karar "..."] [--not "..."]
+```
+
+Kartın `beklemede` olur, alan kartta kalır ve alıcıya `DEVİR:` mesajı gider. Bundan sonra dosya yazma. Kullanıcıya diğer asistanı hangi klasörde açıp “devral” diyeceğini söyle.
+
 ## devral
 
-1. `durum --ajan <ad>` ile devredenin kartını ve mesajları oku.
-2. Kartta yazan klasörde `git status --short --branch` ve ilgili farklarla durumu doğrula. Devredenin düzenlemeyi bıraktığını (kart `beklemede`/`bitti` ya da kullanıcı söyledi) teyit et.
-3. Kendi kartını `kaydet` ile aynı görev ve alanla aç; devredene `mesaj` ile haber ver.
-4. Açık karar varsa çözülmeden ilgili dosyaları değiştirme.
+1. Kullanıcının “devral” demesi kesilen işi sürdürme yetkisidir. Önceden mesaj, `devret`, kota açıklaması veya ikinci onay gerekmez. Önce `durum --ajan <ad>` çıktısını oku. Yeni görev kartı açmadan devral.
+2. Tek açık iş varsa onu seç. Kullanıcı kaynağı belirttiyse `--kimden claude` gibi bir seçim ekle. Birden fazla olası kaynak varsa yalnızca hangisini istediğini sor. Kendi açık işini sürdürüyorsan mevcut kartını kullan. Başka bir açık kartını korumak için gerekirse ayrı ajan adı seç.
+3. Kaynak kartın çalışma klasörüne geç. `git status --short --branch`, `git diff`, `git diff --cached` ve ilgili yeni dosyaları incele. Son kayıttan sonra yapılmış değişiklikleri koru. Kaynak ajan hâlâ dosya yazıyorsa eşzamanlı düzenleme yapma.
+4. O klasörde `python tools/devir/devir.py devral --ajan <ad>` çalıştır. Kaynak kartın `aktif` kalması tek başına engel değildir. Üçüncü ajanla çakışma veya dal uyuşmazlığı varsa çözmeden yazma. Devralınmış eski bir oturum yeniden açılırsa çalışmayı durdur.
+5. Karttaki test ve sonraki adım eski olabilir. Dosyalarla karşılaştır, gerekli testi yeniden çalıştır ve ilk eksik adımdan devam et. Kart yoksa Git durumundan yararlan, yalnızca eksik hedefi sor. Açık karar varsa ilgili değişikliği ertele.
 
 ## mesaj
 

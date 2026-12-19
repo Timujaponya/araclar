@@ -1,0 +1,133 @@
+"""Claude Code adaptörü: satır satır JSON akışı (2.1.335 ile denendi)."""
+import json
+import os
+import uuid
+from pathlib import Path
+
+from .temel import RET, RISKLI_KOMUTLAR, BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda
+
+
+class ClaudeOturumu(Oturum):
+    BASLIK = "Claude Code"
+    KOMUT = "claude"
+    SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh", "max"))}
+    KIPLER = {"planla": "plan", "sor": "manual", "duzenle": "acceptEdits", "otomatik": "auto"}
+
+    def kurallar(self):
+        """Sor kuralları kullanıcının kendi izin listesinden önce gelir."""
+        mcp = [f"mcp__{ad}" for ad in self.mcp]
+        if self.mod == "otomatik":
+            return mcp + [f"{kabuk}({k} *)" for kabuk in ("Bash", "PowerShell") for k in RISKLI_KOMUTLAR]
+        return mcp + ["Bash", "PowerShell"] + ([] if self.mod == "duzenle" else ["Edit", "Write", "NotebookEdit"])
+
+    def baslat(self):
+        arglar = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
+                  "--verbose", "--include-partial-messages", "--permission-prompts", "host",
+                  "--permission-prompt-tool", "stdio", "--permission-mode", self.KIPLER[self.mod],
+                  "--disallowedTools", "AskUserQuestion",
+                  "--settings", json.dumps({"permissions": {"ask": self.kurallar()}})]
+        if self.mcp:
+            arglar += ["--mcp-config", json.dumps({"mcpServers": {
+                ad: {"type": "http", "url": url} for ad, url in self.mcp.items()}})]
+        if self.secenekler.get("efor"):
+            arglar += ["--effort", self.secenekler["efor"]]
+        if self.model:
+            arglar += ["--model", self.model]
+        if self.kimlik:
+            arglar += ["--resume", self.kimlik]
+        self.kanal = self.kanal_ac(*arglar)
+        self.bilgi = self.denetim("initialize")
+
+    def denetim(self, tur):
+        no = uuid.uuid4().hex
+        self.yaz({"type": "control_request", "request_id": no, "request": {"subtype": tur}})
+        while True:
+            yanit = self.kanal.satir_oku(60).get("response") or {}
+            if yanit.get("request_id") == no:
+                if yanit.get("subtype") != "success":
+                    raise RuntimeError(yanit.get("error") or "Claude isteği tamamlayamadı.")
+                return yanit.get("response") or {}
+
+    def skiller(self):
+        return [Oge(k["name"], aciklama=k.get("description", "")) for k in self.bilgi.get("commands", [])]
+
+    def modeller(self):
+        return [Oge(m["value"], m.get("displayName", ""), m.get("description", "")) for m in self.bilgi.get("models", [])]
+
+    def mcpler(self):
+        return [Oge(m["name"], durum=m.get("status", "")) for m in self.denetim("mcp_status").get("mcpServers", [])]
+
+    def tur(self, mesaj):
+        self.yaz({"type": "user", "message": {"role": "user", "content": mesaj}})
+        akti = doldu = False
+        while True:
+            olay = self.kanal.satir_oku(BEKLEME)
+            tur = olay.get("type")
+            if tur == "system" and olay.get("session_id"):
+                self.kimlik = olay["session_id"]
+            elif tur == "stream_event" and not olay.get("parent_tool_use_id"):
+                fark = olay["event"].get("delta", {})
+                if fark.get("type") == "text_delta":
+                    akti = True
+                    yield "metin", fark["text"]
+            elif tur == "rate_limit_event":
+                bilgi = olay.get("rate_limit_info", {})
+                doldu = bilgi.get("status") == "rejected"
+                yield "kota", self.kota(bilgi)
+            elif tur == "control_request":
+                istek = olay["request"]
+                if istek.get("subtype") != "can_use_tool":
+                    self.yaz({"type": "control_response", "response": {
+                        "subtype": "error", "request_id": olay["request_id"], "error": "Desteklenmeyen istek"}})
+                    continue
+                izin = self.izin(olay["request_id"], istek)
+                if istek["tool_name"] == "ExitPlanMode":
+                    self.izin_gonder(izin, False, "Plan kullanıcıya gösterildi. Uygulama, bekle.")
+                    yield "plan", istek["input"].get("plan", "")
+                    continue
+                if self.mod == "planla" and izin.tur == "dosya":  # kendi plan dosyası serbest, proje değil
+                    ayar = os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"
+                    self.izin_gonder(izin, altinda(izin.baslik, Path(ayar) / "plans"))
+                    continue
+                yield "izin", izin
+            elif tur == "result":
+                if olay.get("is_error") and not self.durduruldu:
+                    ileti = olay.get("result") or "Claude isteği tamamlayamadı."
+                    raise (KotaBitti if doldu else RuntimeError)(ileti)
+                if not akti and olay.get("result"):
+                    yield "metin", olay["result"]
+                return
+
+    @staticmethod
+    def kota(bilgi):
+        adlar = {"five_hour": "5 saat", "seven_day": "Haftalık"}
+        return [Kota(adlar[a], round(p.get("utilization", 0) * 100), p.get("resetsAt"))
+                for a, p in (bilgi.get("unifiedWindows") or {}).items() if a in adlar]
+
+    @staticmethod
+    def izin(no, istek):
+        ad, girdi = istek["tool_name"], istek.get("input") or {}
+        ham = {"no": no, "girdi": girdi}
+        if ad in ("Bash", "PowerShell"):
+            return Izin("komut", girdi.get("command", ""), girdi.get("description", ""), ham)
+        if ad in ("Write", "Edit", "NotebookEdit"):
+            ayrinti = girdi.get("content", girdi.get("new_source", ""))
+            if ad == "Edit":
+                ayrinti = "\n".join([*("- " + s for s in girdi.get("old_string", "").splitlines()),
+                                     *("+ " + s for s in girdi.get("new_string", "").splitlines())])
+            return Izin("dosya", girdi.get("file_path") or girdi.get("notebook_path", ""), ayrinti, ham)
+        if ad.startswith("mcp__"):
+            ad = " · ".join(ad.split("__", 2)[1:])
+        return Izin("arac", ad, json.dumps(girdi, ensure_ascii=False, indent=1), ham)
+
+    def izin_gonder(self, izin, kabul, neden=RET):
+        yanit = ({"behavior": "allow", "updatedInput": izin.ham["girdi"]} if kabul
+                 else {"behavior": "deny", "message": neden})
+        self.yaz({"type": "control_response", "response": {
+            "subtype": "success", "request_id": izin.ham["no"], "response": yanit}})
+
+    def durdur_gonder(self):
+        self.yaz({"type": "control_request", "request_id": uuid.uuid4().hex, "request": {"subtype": "interrupt"}})
+
+
+ADAPTOR = ClaudeOturumu

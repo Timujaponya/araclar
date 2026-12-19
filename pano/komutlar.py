@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import cekirdek as c
+import skill
 
 SURUM = "0.1.0"
 
@@ -122,8 +123,10 @@ def komut_ekle(yol: str, ad: str | None, devirsiz: bool, depo_yap: bool = False,
     eksik = c.devir_eksikleri(kok, not paylasilan)
     if not eksik:
         print("devir dosyaları zaten kurulu" + ("" if paylasilan else " (yalnızca bu bilgisayar, git dışı)"))
-        return 0
-    print(c.devir_kur(kok, not paylasilan))
+    else:
+        print(c.devir_kur(kok, not paylasilan))
+    if sonuc := skill.varsayilani_kur(kok):
+        print(sonuc)
     return 0
 
 
@@ -182,6 +185,18 @@ def komut_gecmis(yol: str, sinir: int) -> int:
     return 0
 
 
+def komut_git(yol: str, panel: str | None) -> int:
+    """Git ekranını bulunulan worktree'de açar (ana klasöre değil: worktree'nin kendi dalı)."""
+    ust = c.git(yol, "rev-parse", "--show-toplevel").strip()
+    kok = c.yerel_yol(ust) or ust
+    try:
+        from gitekran import GitUygulamasi
+    except ImportError as e:
+        raise c.Hata(f"git ekranı için Textual gerekli ({e}). Kurulum: python kur.py yukle") from e
+    GitUygulamasi(kok, panel).run()
+    return 0
+
+
 def komut_rehber(duz: bool) -> int:
     metin = c.rehber_metni()
     if not duz and sys.stdout.isatty():
@@ -204,7 +219,19 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="pano", description="Projeler, dallar, worktree'ler ve devir kartları için terminal panosu.")
     p.add_argument("--surum", action="version", version=f"pano {SURUM}")
     p.add_argument("--yenile", type=int, default=30, metavar="SN", help="arayüz kendini kaç saniyede bir yenilesin (0: kapalı)")
+    p.add_argument("--git", choices=["lazygit", "pano"], default=None,
+                   help="Enter/g hangi git arayüzünü açsın (varsayılan: PANO_GIT ortam değişkeni, yoksa lazygit; "
+                        "lazygit kurulu değilse pano)")
     alt = p.add_subparsers(dest="komut")
+    sk = alt.add_parser("kur", help="kütüphanedeki skill'leri geçerli projeye kur")
+    sk.add_argument("yol", nargs="?", default=".")
+    secim = sk.add_mutually_exclusive_group()
+    secim.add_argument("--preset", help="kayıtlı seçim")
+    secim.add_argument("--skill", nargs="+", help="özel seçim için skill adları")
+    sk.add_argument("--ajan", nargs="+", choices=skill.AJANLAR, help="hedef asistanları sınırla")
+    sk.add_argument("--onizle", action="store_true", help="dosya yazmadan planı göster")
+    ls = alt.add_parser("skills", help="skill envanteri ve presetler")
+    ls.add_argument("--ajan", choices=skill.AJANLAR)
     e = alt.add_parser("ekle", help="projeyi ekle ve devir dosyalarını yaz (CLAUDE.md, AGENTS.md, skill'ler, tools/devir)")
     e.add_argument("yol", nargs="?", default=".", help="depo yolu ya da kayıtlı proje adı (varsayılan: bulunulan klasör)")
     e.add_argument("--ad")
@@ -234,10 +261,31 @@ def main(argv: list[str] | None = None) -> int:
     g = alt.add_parser("gecmis", help="commit grafiği")
     g.add_argument("yol", nargs="?", default=".")
     g.add_argument("-n", type=int, default=40)
+    gt = alt.add_parser("git", help="pano'nun kendi git ekranı (commit, dal, birleştirme, stash, pull/push)")
+    gt.add_argument("yol", nargs="?", default=".", help="depo ya da worktree klasörü (varsayılan: bulunulan)")
+    gt.add_argument("--panel", choices=["status", "branch", "log", "stash"], help="açılışta gösterilecek sekme")
     r = alt.add_parser("rehber", help="kullanım rehberi (arayüzde: ?)")
     r.add_argument("--duz", action="store_true", help="biçimlendirmeden, olduğu gibi yaz")
     args = p.parse_args(argv)
     try:
+        if args.komut == "kur":
+            veri = skill.oku()
+            adlar = skill.sec(veri, args.preset, args.skill)
+            print("\n".join(skill.kur(c.yerel_yol(args.yol) or args.yol, veri, adlar, args.ajan,
+                                      uygula=not args.onizle)))
+            return 0
+        if args.komut == "skills":
+            veri = skill.oku()
+            try:
+                kok = skill.kok_bul(".")
+            except c.Hata:
+                kok = None
+            for s in skill.envanter(veri, kok):
+                if not args.ajan or args.ajan in s.ajanlar:
+                    print(f"{s.kategori} · {s.ad} · {skill.etiket(s.ajanlar)} · {s.kaynak} · {s.dosya or ''}")
+            for ad, skiller in veri["presetler"].items():
+                print(f"Preset {ad}{' (varsayılan)' if ad == veri.get('varsayilan') else ''}: {', '.join(skiller)}")
+            return 0
         if args.komut == "ekle":
             return komut_ekle(args.yol, args.ad, args.devirsiz, args.depo_yap, args.paylasilan)
         if args.komut == "depo":
@@ -265,6 +313,8 @@ def main(argv: list[str] | None = None) -> int:
             return komut_gecmis(os.path.abspath(args.yol), args.n)
         if args.komut == "rehber":
             return komut_rehber(args.duz)
+        if args.komut == "git":
+            return komut_git(os.path.abspath(c.yerel_yol(args.yol) or args.yol), args.panel)
         if args.komut == "ayar":
             print(c.ayar_dosyasi())
             return 0
@@ -276,5 +326,5 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError as e:
         print(f"pano: arayüz için Textual gerekli ({e}). Kurulum: python kur.py yukle", file=sys.stderr)
         return 1
-    PanoUygulamasi(aralik=max(0, args.yenile)).run()
+    PanoUygulamasi(aralik=max(0, args.yenile), git_arayuzu=args.git).run()
     return 0
