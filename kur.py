@@ -108,6 +108,8 @@ def dosyalari_kopyala(klasor: Path) -> None:
             hedef = klasor / alt / ad
             hedef.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(BURASI / alt / ad, hedef)
+    shutil.rmtree(klasor / "asistanlar", ignore_errors=True)  # kaldırılan adaptör kalmasın
+    shutil.copytree(BURASI / "asistanlar", klasor / "asistanlar", ignore=shutil.ignore_patterns("__pycache__"))
     for ad in ("gereksinimler.txt", "REHBER.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py", "sohbet.py", "degisiklik.py"):
         shutil.copy2(BURASI / ad, klasor / ad)
 
@@ -274,12 +276,12 @@ def komut_kaldir(args) -> int:
     ozel = args.klasor is not None
     klasor = (args.klasor or varsayilan_klasor()).resolve()
     bin_ = bin_klasoru(klasor, ozel)
-    print(f"Kaldırılacak: {klasor} (devir/, pano/, bakim/, venv/) ve {bin_} içindeki araclar/devir/pano/bakim başlatıcıları")
+    print(f"Kaldırılacak: {klasor} (devir/, pano/, bakim/, asistanlar/, venv/) ve {bin_} içindeki araclar/devir/pano/bakim başlatıcıları")
     onay("Devam edilsin mi?", args.evet)
     for b in baslaticilar(bin_):
         if b.exists() and bizim_mi(b):
             b.unlink()
-    for alt in ("devir", "pano", "bakim", "venv"):
+    for alt in ("devir", "pano", "bakim", "asistanlar", "venv"):
         shutil.rmtree(klasor / alt, ignore_errors=True)
     for ad in ("gereksinimler.txt", "REHBER.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py", "sohbet.py", "degisiklik.py"):
         (klasor / ad).unlink(missing_ok=True)

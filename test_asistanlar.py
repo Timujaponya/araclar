@@ -1,0 +1,341 @@
+"""asistanlar/ testleri (gerçek asistan açmadan): python -m unittest test_asistanlar.py"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from collections import deque
+from pathlib import Path
+from unittest.mock import patch
+
+import asistanlar as o
+from asistanlar import temel
+from asistanlar.gecis import Sohbet
+
+
+class SahteKanal:
+    """Sırayla olay verir; yazılanları saklar. Olay bir işlevse yazılanlarla çağrılır."""
+    olaylar, yanitlar, son = [], {}, None
+
+    def __init__(self, komut, kok, iptal=None):
+        self.komut, self.giden, self.istekler = komut, [], []
+        self.kuyruk, self.bekleyen = deque(self.olaylar), deque()
+        self.surec, self.kapandi = self, False
+        SahteKanal.son = self
+
+    def poll(self):
+        return None if self.kuyruk else 1
+
+    def gonder(self, veri):
+        self.giden.append(veri)
+        tur = (veri.get("request") or {}).get("subtype")
+        if tur in ("initialize", "mcp_status"):  # Claude'un açılış ve liste istekleri
+            self.kuyruk.appendleft({"type": "control_response", "response": {
+                "subtype": "success", "request_id": veri["request_id"], "response": self.yanitlar.get(tur, {})}})
+
+    def satir_oku(self, sure):
+        if not self.kuyruk:
+            raise RuntimeError("Bağlantı erken kapandı.")
+        olay = self.kuyruk.popleft()
+        return olay(self) if callable(olay) else olay
+
+    def istek(self, yontem, parametre):
+        self.istekler.append((yontem, parametre))
+        return self.yanitlar.get(yontem, {})
+
+    def __exit__(self, *_):
+        self.kapandi = True
+
+
+class Temel(unittest.TestCase):
+    def setUp(self):
+        gecici = tempfile.TemporaryDirectory()
+        self.addCleanup(gecici.cleanup)
+        self.kok = Path(gecici.name).resolve()
+        for ad, yeni in (("Kanal", SahteKanal), ("calistirici", lambda komut: komut)):
+            yama = patch.object(temel, ad, yeni)
+            yama.start()
+            self.addCleanup(yama.stop)
+
+    def ac(self, ajan, olaylar, yanitlar=None, **secenek):
+        SahteKanal.olaylar, SahteKanal.yanitlar = olaylar, yanitlar or {}
+        return o.oturum_ac(ajan, self.kok, kayit=self.kok / "kayit", **secenek)
+
+
+def claude_izin(arac, girdi, no="i1"):
+    return {"type": "control_request", "request_id": no,
+            "request": {"subtype": "can_use_tool", "tool_name": arac, "input": girdi}}
+
+
+BITTI = {"type": "result", "is_error": False, "result": "son"}
+
+
+class ClaudeTestleri(Temel):
+    def karar(self):
+        return [g["response"]["response"]["behavior"] for g in SahteKanal.son.giden if g["type"] == "control_response"]
+
+    def test_izin_kabul_ve_yanitsiz_ret(self):
+        yaz = claude_izin("Write", {"file_path": "a.txt", "content": "bir"})
+        with self.ac("claude", [{"type": "system", "session_id": "s1"}, yaz, claude_izin("Bash", {"command": "ls"}, "i2"), BITTI]) as s:
+            gelen = []
+            for tur, veri in s.gonder("merhaba"):
+                gelen.append(tur)
+                if tur == "izin" and veri.tur == "dosya":
+                    self.assertEqual((veri.baslik, veri.ayrinti), ("a.txt", "bir"))
+                    s.yanitla(veri, True)
+            self.assertEqual(gelen, ["izin", "izin", "metin", "bitti"])
+            self.assertEqual(self.karar(), ["allow", "deny"])
+            self.assertEqual(s.kimlik, "s1")
+
+    def test_otomatik_riskli_isleri_sorar(self):
+        s = self.ac("claude", [BITTI], mod="otomatik", kimlik="eski")
+        list(s.gonder("x"))
+        komut = SahteKanal.son.komut
+        kural = json.loads(komut[komut.index("--settings") + 1])["permissions"]["ask"]
+        for beklenen in ("Bash(git commit *)", "PowerShell(git push *)", "Bash(rm *)", "PowerShell(Remove-Item *)"):
+            self.assertIn(beklenen, kural)
+        self.assertEqual(komut[-2:], ["--resume", "eski"])
+
+    def test_plan_gosterilir_ama_uygulanmaz(self):
+        plan = Path.home() / ".claude" / "plans" / "p.md"
+        with patch.dict("os.environ"):
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+            s = self.ac("claude", [claude_izin("Write", {"file_path": str(plan)}),
+                                   claude_izin("Write", {"file_path": str(self.kok / "a.txt")}),
+                                   claude_izin("ExitPlanMode", {"plan": "1. yaz"}), BITTI], mod="planla")
+            gelen = list(s.gonder("x"))
+        self.assertIn(("plan", "1. yaz"), gelen)
+        self.assertNotIn("izin", [t for t, _ in gelen])
+        self.assertEqual(self.karar(), ["allow", "deny", "deny"])
+
+    def test_kota_bitince_ayri_hata(self):
+        kota = {"type": "rate_limit_event", "rate_limit_info": {
+            "status": "rejected", "unifiedWindows": {"five_hour": {"utilization": 1.0, "resetsAt": 5}}}}
+        s = self.ac("claude", [kota, {"type": "result", "is_error": True, "result": "limit"}])
+        gelen = []
+        with self.assertRaises(o.KotaBitti):
+            for olay in s.gonder("x"):
+                gelen.append(olay)
+        self.assertEqual(gelen, [("kota", [o.Kota("5 saat", 100, 5)])])
+
+    def test_durdur_kopma_ve_mod(self):
+        parca = {"type": "stream_event", "event": {"delta": {"type": "text_delta", "text": "a"}}}
+        s = self.ac("claude", [parca, claude_izin("Bash", {"command": "ls"}), {"type": "result", "is_error": True}])
+        gelen = []
+        for tur, veri in s.gonder("x"):
+            gelen.append((tur, veri))
+            if tur == "metin":
+                with self.assertRaises(RuntimeError):
+                    s.mod_sec("planla")
+                s.durdur()
+        self.assertEqual(gelen[-1], ("bitti", "durduruldu"))
+        self.assertNotIn("izin", [t for t, _ in gelen])
+        self.assertEqual(self.karar(), ["deny"])
+        with self.assertRaises(o.BaglantiKoptu):
+            list(s.gonder("süreç kapandı"))
+        s.mod_sec("planla")
+        self.assertEqual(s.mod, "planla")
+
+
+class CodexTestleri(Temel):
+    YANIT = {"thread/start": {"thread": {"id": "t1"}, "model": "m"}, "thread/resume": {"thread": {"id": "t1"}, "model": "m"},
+             "turn/start": {"turn": {"id": "u1"}}}
+
+    def test_izin_ve_dosya_farki(self):
+        olaylar = [
+            {"method": "item/started", "params": {"threadId": "t1", "item": {"id": "d", "type": "fileChange", "changes": [{"path": "a.txt", "diff": "+bir"}]}}},
+            {"id": 7, "method": "item/fileChange/requestApproval", "params": {"threadId": "t1", "itemId": "d"}},
+            {"id": 8, "method": "bilinmeyen/istek", "params": {}},
+            {"method": "turn/completed", "params": {"threadId": "t1", "turn": {"status": "completed"}}}]
+        s = self.ac("codex", olaylar, self.YANIT)
+        for tur, veri in s.gonder("x"):
+            if tur == "izin":
+                self.assertEqual((veri.baslik, veri.ayrinti), ("a.txt", "+bir"))
+                s.yanitla(veri, True)
+        giden = SahteKanal.son.giden
+        self.assertIn({"id": 7, "result": {"decision": "accept"}}, giden)
+        self.assertTrue(any(g.get("id") == 8 and "error" in g for g in giden))
+        ayar = dict(SahteKanal.son.istekler)["thread/start"]
+        self.assertEqual((ayar["sandbox"], ayar["approvalPolicy"], ayar["approvalsReviewer"]), ("read-only", "untrusted", "user"))
+
+    def test_otomatik_kapali(self):
+        self.assertNotIn("otomatik", o.modlar("codex"))
+        self.assertEqual(list(o.modlar("claude")), list(o.MODLAR))
+        with self.assertRaisesRegex(ValueError, "Otomatik modu bu asistanda kapalı"):
+            self.ac("codex", [], mod="otomatik")
+        with self.assertRaises(ValueError):
+            self.ac("codex", []).mod_sec("otomatik")
+
+    def test_duzenlemede_yalniz_guvenli_degisiklik_sorulmaz(self):
+        def degisiklik(no, yol, tur, **ek):
+            return [{"method": "item/started", "params": {"threadId": "t1", "item": {
+                        "id": str(no), "type": "fileChange", "changes": [{"path": str(yol), "diff": "", "kind": {"type": tur, **ek}}]}}},
+                    {"id": no, "method": "item/fileChange/requestApproval", "params": {"threadId": "t1", "itemId": str(no)}}]
+        olaylar = [*degisiklik(1, self.kok / "a.txt", "add"), *degisiklik(2, self.kok / "a.txt", "delete"),
+                   *degisiklik(3, self.kok.parent / "a.txt", "add"), *degisiklik(4, self.kok / ".git" / "config", "update"),
+                   *degisiklik(5, self.kok / "a.txt", "update", move_path="b.txt"),
+                   {"method": "turn/completed", "params": {"threadId": "t1", "turn": {"status": "completed"}}}]
+        s = self.ac("codex", olaylar, self.YANIT, mod="duzenle")
+        self.assertEqual([v.ham["no"] for t, v in s.gonder("x") if t == "izin"], [2, 3, 4, 5])
+
+    def test_kota_bitti(self):
+        hata = {"message": "usage limit", "codexErrorInfo": "usageLimitExceeded"}
+        s = self.ac("codex", [{"method": "turn/completed", "params": {"threadId": "t1", "turn": {"status": "failed", "error": hata}}}],
+                    self.YANIT, kimlik="t1")
+        with self.assertRaises(o.KotaBitti):
+            list(s.gonder("x"))
+        self.assertIn("thread/resume", dict(SahteKanal.son.istekler))
+
+
+class AntigravityTestleri(Temel):
+    YANIT = {"session/new": {"sessionId": "g1"}}
+
+    @staticmethod
+    def izin(girdi, no=3):
+        return {"id": no, "method": "session/request_permission", "params": {
+            "toolCall": {"name": "write_file", "args": girdi},
+            "options": [{"kind": "allow_once", "optionId": "evet"}, {"kind": "reject_once", "optionId": "hayir"}]}}
+
+    @staticmethod
+    def bitir(kanal):
+        return {"id": next(g["id"] for g in kanal.giden if g.get("method") == "session/prompt"), "result": {}}
+
+    def secimler(self):
+        return [g["result"]["outcome"]["optionId"] for g in SahteKanal.son.giden if "result" in g]
+
+    def test_ayri_ayar_klasoru_ve_izin(self):
+        s = self.ac("antigravity", [self.izin({"Path": "a.txt", "Content": "bir"}), self.bitir], self.YANIT)
+        turler = [(t, getattr(v, "tur", v)) for t, v in s.gonder("x")]
+        self.assertEqual(turler, [("izin", "dosya"), ("bitti", "tamam")])
+        self.assertEqual(self.secimler(), ["hayir"])
+        klasor, _, no = s.kimlik.partition(":")
+        self.assertEqual(no, "g1")
+        ayar = json.loads((self.kok / "kayit" / "antigravity" / klasor / "antigravity-cli" / "settings.json").read_text("utf-8"))
+        self.assertEqual(ayar["permissions"]["ask"], ["command(*)", "write_file(*)"])
+        with self.assertRaises(ValueError):
+            self.ac("antigravity", [], kimlik="../../baska:g1").baslat()
+
+    def test_planda_yalniz_kendi_klasoru(self):
+        s = self.ac("antigravity", [], self.YANIT, mod="planla", kimlik="a" * 32)
+        kendi = self.kok / "kayit" / "antigravity" / ("a" * 32) / "plan.md"
+        SahteKanal.olaylar = [self.izin({"Path": str(kendi)}), self.izin({"Path": str(self.kok / "a.txt")}), self.bitir]
+        self.assertEqual(list(s.gonder("x")), [("bitti", "tamam")])
+        self.assertEqual(self.secimler(), ["evet", "hayir"])
+
+    def test_otomatik_kural_kalibi(self):
+        s = self.ac("antigravity", [], mod="otomatik")
+        kalip = s.kurallar()[0][len("command(regex:"):-1]
+        for komut in ("git commit -m x", "cd a; git  push", "rm a.txt", "Remove-Item a", "echo a && del b"):
+            self.assertRegex(komut, f"^(?:{kalip})$".replace("(?:(?i)", "(?i:"))
+        for komut in ("git status", "npm run format", "python model.py", "git log"):
+            self.assertNotRegex(komut, f"^(?:{kalip})$".replace("(?:(?i)", "(?i:"))
+
+
+class SozlesmeTestleri(Temel):
+    def test_her_adaptor(self):
+        self.assertLessEqual({"claude", "codex", "antigravity"}, o.ADAPTORLER.keys())
+        for ad, sinif in o.ADAPTORLER.items():
+            with self.subTest(ad):
+                self.assertTrue(sinif.BASLIK and sinif.KOMUT)
+                self.assertIn("sor", sinif.KIPLER)
+                self.assertLessEqual(sinif.KIPLER.keys(), o.MODLAR.keys())
+                for yontem in ("baslat", "tur", "izin_gonder", "durdur_gonder"):
+                    self.assertIsNot(getattr(sinif, yontem), getattr(o.Oturum, yontem))
+                with self.assertRaises(ValueError):
+                    sinif(self.kok, olmayan="x")
+
+    def test_listeler_ve_secenek(self):
+        s = self.ac("claude", [], {"initialize": {"commands": [{"name": "devir"}], "models": [{"value": "opus"}]},
+                                   "mcp_status": {"mcpServers": [{"name": "m", "status": "connected"}]}}, efor="high")
+        self.assertEqual([s.liste(x)[0].ad for x in ("skill", "model", "mcp")], ["devir", "opus", "m"])
+        self.assertIn("--effort", SahteKanal.son.komut)
+        with self.assertRaises(ValueError):
+            s.liste("kota")  # Claude kotayı yalnız yanıt akışında bildirir
+        s = self.ac("codex", [], {**CodexTestleri.YANIT, "skills/list": {"data": [{"skills": [{"name": "devir"}]}]},
+                                  "account/rateLimits/read": {"rateLimits": {"primary": {"usedPercent": 4, "windowDurationMins": 300}}}})
+        self.assertEqual((s.liste("skill")[0].ad, s.liste("kota")), ("devir", [o.Kota("5 saat", 4)]))
+        komutlar = {"method": "session/update", "params": {"update": {
+            "sessionUpdate": "available_commands_update", "availableCommands": [{"name": "browser"}]}}}
+        self.assertEqual(self.ac("antigravity", [komutlar], AntigravityTestleri.YANIT).liste("skill")[0].ad, "browser")
+
+
+ACP_SUNUCU = '''
+import json, sys
+def yaz(v): print(json.dumps(v), flush=True)
+for satir in sys.stdin:
+    v = json.loads(satir); y = v.get("method")
+    if y == "session/new": yaz({"id": v["id"], "result": {"sessionId": "y1"}})
+    elif y == "session/prompt":
+        istem = v["id"]
+        yaz({"id": 1, "method": "session/request_permission", "params": {
+             "toolCall": {"kind": "execute", "title": "ls", "rawInput": {"command": "ls"}},
+             "options": [{"kind": "allow_once", "optionId": "a"}, {"kind": "reject_once", "optionId": "r"}]}})
+    elif y: yaz({"id": v["id"], "result": {}})
+    else:
+        yaz({"method": "session/update", "params": {"update": {
+             "sessionUpdate": "agent_message_chunk", "content": {"text": v["result"]["outcome"]["optionId"]}}}})
+        yaz({"id": istem, "result": {}})
+'''
+YENI_ASISTAN = '''
+from asistanlar.acp import AcpOturumu
+
+class YeniOturumu(AcpOturumu):
+    BASLIK = "Yeni"
+    KOMUT = "yeni"
+    ARGLAR = ("sunucu.py",)
+    KIPLER = {"sor": "default"}
+
+ADAPTOR = YeniOturumu
+'''
+
+
+class YeniAsistanTesti(unittest.TestCase):
+    def test_tek_dosyayla_gercek_surecte_calisir(self):
+        with tempfile.TemporaryDirectory() as d:
+            kok = Path(d).resolve()
+            (kok / "sunucu.py").write_text(ACP_SUNUCU, "utf-8")
+            paket = kok / "ek_asistanlar"
+            paket.mkdir()
+            (paket / "__init__.py").touch()
+            (paket / "yeni.py").write_text(YENI_ASISTAN, "utf-8")
+            with patch.object(sys, "path", [str(kok), *sys.path]), patch.object(temel, "calistirici", lambda k: sys.executable):
+                bulunan = o.bul([str(paket)], "ek_asistanlar")
+                self.assertEqual(list(bulunan), ["yeni"])
+                gelen = []
+                with bulunan["yeni"](kok) as s:
+                    for tur, veri in s.gonder("x"):
+                        gelen.append((tur, getattr(veri, "baslik", veri)))
+                        if tur == "izin":
+                            s.yanitla(veri, True)
+            self.assertEqual(gelen, [("izin", "ls"), ("metin", "a"), ("bitti", "tamam")])
+
+
+class GecisTestleri(Temel):
+    def test_asistan_degisir_baglam_tasinir_ve_geri_donulur(self):
+        SahteKanal.yanitlar = CodexTestleri.YANIT
+        SahteKanal.olaylar = [{"type": "system", "session_id": "s1"}, {"type": "result", "result": "claude yanıtı"}]
+        s = Sohbet(self.kok, "claude", mod="otomatik", kayit=self.kok / "kayit")
+        list(s.gonder("ilk"))
+        self.assertEqual(SahteKanal.son.giden[-1]["message"]["content"], "ilk")
+        self.assertEqual(s.sec("codex"), "sor")  # Codex'te Otomatik yok
+        SahteKanal.olaylar = [
+            {"method": "item/agentMessage/delta", "params": {"threadId": "t1", "itemId": "m", "delta": "codex yanıtı"}},
+            {"method": "turn/completed", "params": {"threadId": "t1", "turn": {"status": "completed"}}}]
+        list(s.gonder("ikinci"))
+        giden = dict(SahteKanal.son.istekler)["turn/start"]["input"][0]["text"]
+        self.assertIn("Kullanıcı: ilk\n\nClaude Code: claude yanıtı", giden)
+        self.assertTrue(giden.endswith("Yeni mesaj:\nikinci"))
+        s = Sohbet(self.kok, durum=json.loads(json.dumps(s.durum())), kayit=self.kok / "kayit")
+        s.sec("claude")
+        SahteKanal.olaylar = [BITTI]
+        list(s.gonder("üçüncü", skill="devir"))
+        donus = SahteKanal.son.giden[-1]["message"]["content"]
+        self.assertTrue(donus.startswith("/devir üçüncü"))
+        self.assertIn("Codex: codex yanıtı", donus)
+        self.assertNotIn("claude yanıtı", donus)
+        self.assertEqual(SahteKanal.son.komut[-2:], ["--resume", "s1"])
+        self.assertEqual(s.baglam(), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

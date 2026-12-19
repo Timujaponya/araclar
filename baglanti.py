@@ -42,7 +42,8 @@ class Kanal:
     def __init__(self, komut, kok, iptal=None):
         self.iptal = iptal
         self.surec = subprocess.Popen(komut, cwd=kok, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                      stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+                                      stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.kuyruk = queue.Queue()
         self.sira = 0
         self.bekleyen = deque()
@@ -83,7 +84,7 @@ class Kanal:
 
     def istek(self, yontem, parametre):
         self.sira += 1
-        self.gonder({"id": self.sira, "method": yontem, "params": parametre})
+        self.gonder({"jsonrpc": "2.0", "id": self.sira, "method": yontem, "params": parametre})
         son = time.monotonic() + 30
         while True:
             olay = self.satir_oku(son - time.monotonic())

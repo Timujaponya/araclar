@@ -22,6 +22,7 @@ Sohbet ayrı bir penceredir: Claude Code, Codex ve Antigravity uygulamalarına b
 - `devir/devir.py`: asistanlar arası iş devri kaydı (tek dosya, yalnızca standart kütüphane). **Kaynak burası.** `tools/devir/`, `.claude/skills/devir/` ve `.agents/skills/devir/` bundan üretilen kopyalardır; elle düzenleme, `devir/` altında değiştirip `python devir/devir.py kur` çalıştır.
 - `pano/`: git projeleri panosu. `cekirdek.py`, `gecmis.py`, `eylemler.py`, `komutlar.py`, `gitislem.py` standart kütüphane; `arayuz.py`, `ekranlar.py`, `gitekran.py` Textual.
 - `bakim/`: bakım ve temizlik merkezi; araçlar `bakim/eklentiler/*.py`.
+- `asistanlar/`: sohbet penceresinin asistan adaptörleri (ortak sözleşme `temel.py`, ACP konuşanlar için `acp.py`, sohbette asistan değiştirme `gecis.py`). Yeni asistan tek dosyadır; adımlar `asistanlar/__init__.py` başında. Pencere koduna asistana özel dal ekleme.
 - `kur.py`: makineye kurulum. Yeni bir kaynak dosya eklersen `kur.py`'deki dosya listelerine de ekle.
 
 ## Kurallar
@@ -35,7 +36,7 @@ Sohbet ayrı bir penceredir: Claude Code, Codex ve Antigravity uygulamalarına b
 python -m unittest discover -s devir
 python -m unittest discover -s pano
 python -m unittest discover -s bakim
-python -m unittest test_kur.py
+python -m unittest test_kur.py test_asistanlar.py
 ```
 
 WSL'de `python3`. Arayüz testleri Textual yoksa atlanır.
