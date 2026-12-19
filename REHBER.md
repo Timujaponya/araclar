@@ -223,7 +223,7 @@ Claude için `.claude/skills`, Codex için `.agents/skills`, yalnız Antigravity
 
 ## 7. Asistanlarla çalışırken: devir
 
-**Sırayla çalışmak için** Claude'a “İşi Codex'e devret, son testi ve kalan adımı yaz” de. Claude kartını `beklemede` yapıp Codex'e mesaj bırakır. Aynı klasörü Codex'te açıp “Claude'un işini devral” de. Codex'ten Antigravity'ye geçerken aynı adımları tekrarla. Kaydedilmemiş editör içeriği ve sohbet geçmişi aktarılmaz. Commit edilmemiş dosyalar yalnızca düzenlendikleri çalışma klasöründe bulunur.
+**Sırayla çalışmak için** Claude'a “İşi Codex'e devret, son testi ve kalan adımı yaz” de. Claude `devret` komutuyla kartını `beklemede` yapar ve Codex'e görevi, son testi ve kalan adımı yazar. Aynı klasörü Codex'te açıp “devral” de. Codex'ten Antigravity'ye geçerken aynı adımları tekrarla. Kaydedilmemiş editör içeriği ve sohbet geçmişi aktarılmaz. Commit edilmemiş dosyalar yalnızca düzenlendikleri çalışma klasöründe bulunur.
 
 **Aynı anda çalışmak için** her asistana ayrı dal, çalışma klasörü ve dosya alanı ver. Örneğin Claude `pano/**`, Codex `devir/**`, Antigravity `bakim/**` üzerinde çalışabilir. Aynı yerel deponun worktree'leri kayıtları paylaşır. Ayrı klonların kayıtları ayrıdır.
 

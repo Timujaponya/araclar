@@ -10,6 +10,8 @@ klasörleri (worktree) aynı kaydı görür, başka depolar görmez, commit'e gi
   devir.py kaydet  --ajan AD [--gorev ..] [--durum aktif|beklemede|bitti] [--alan GLOB ...]
                    [--test ..] [--sonraki ..] [--karar ..] [--not ..]
   devir.py devral  --ajan AD [--kimden AD]  kesintiden sonra son görevle devam et
+  devir.py devret  --ajan AD --kime AD [--sonraki ..] [--test ..] [--karar ..] [--not ..]
+                   açık işi başka asistana bırak: kart beklemede, alıcıya mesaj
   devir.py birak   --ajan AD                 kartı boşta yap, alanı bırak
   devir.py mesaj   --ajan AD --kime AD|hepsi METİN
   devir.py kur     [HEDEF_DEPO]             aracı, skill'leri ve yönerge bloğunu depoya kur
@@ -35,7 +37,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-SURUM = "1.3.0"
+SURUM = "1.4.0"
 BURASI = Path(__file__).resolve().parent
 DAGITIM = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
 PATH_ISARETI = "# devir: ~/.local/bin PATH'te"
@@ -233,6 +235,8 @@ def cakismalar(ajan: str, kart: dict, tum: dict[str, dict]) -> list[str]:
 def kart_metni(ajan: str, k: dict, kisa: bool) -> list[str]:
     bas = f"## {ajan} · {k.get('durum', '?')} · {yas(k.get('zaman'))}"
     satirlar = [bas, f"  görev: {k.get('gorev') or '-'}"]
+    if k.get("devredilen") and k.get("durum") == "beklemede":
+        satirlar.append(f"  devredilen: {k['devredilen']}")
     if k.get("devralan"):
         satirlar.append(f"  devralan: {k['devralan']}")
     satirlar.append(f"  dal: {k.get('dal', '?')} @ {k.get('head', '?')} · klasör: {k.get('klasor', '?')}")
@@ -296,6 +300,8 @@ def komut_kaydet(kok: Path, ajan: str, args: argparse.Namespace) -> int:
     if args.alan is not None:
         kart["alan"] = [a for a in args.alan if a]
     kart["durum"] = args.durum or kart.get("durum") or "aktif"
+    if kart["durum"] != "beklemede":
+        kart.pop("devredilen", None)
     kart.update(git_bilgisi(kok))
     kart["zaman"] = simdi()
     kart_yaz(kayit, ajan, kart)
@@ -326,6 +332,9 @@ def komut_devral(kok: Path, ajan: str, kimden: str | None) -> int:
                    and k.get("durum") in ("aktif", "beklemede") and (not kimden or kimden == ad)}
         if not adaylar:
             raise Hata("Devralınabilecek açık kart yok. Son durumu ve git farklarını incele.")
+        if len(adaylar) > 1:  # bana devredilmiş tek iş varsa seçim bellidir
+            bana = {ad: k for ad, k in adaylar.items() if k.get("durum") == "beklemede" and k.get("devredilen") == ajan}
+            adaylar = bana if len(bana) == 1 else adaylar
         if len(adaylar) > 1:
             raise Hata("Birden fazla açık iş var. --kimden ile seç: " + ", ".join(adaylar))
         ad, eski = next(iter(adaylar.items()))
@@ -351,10 +360,44 @@ def komut_devral(kok: Path, ajan: str, kimden: str | None) -> int:
         return 0
 
 
+def komut_devret(kok: Path, ajan: str, kime: str, args: argparse.Namespace) -> int:
+    """Açık işi başka bir asistana bırakır. Alan kartta kalır: beklemedeki kart çakışma saymaz, devral onu taşır."""
+    kime = ad_dogrula(kime, "alıcı")
+    if kime in (ajan, "hepsi"):
+        raise Hata("İş tek bir başka asistana devredilir.")
+    kayit = kayit_klasoru(kok)
+    kart = dict(kartlar(kayit).get(ajan, {}))
+    if kart.get("devralan"):
+        raise Hata(f"Bu işi {kart['devralan']} devraldı.")
+    if kart.get("durum") not in ("aktif", "beklemede"):
+        raise Hata(f"{ajan} için açık iş yok. Önce kaydet ile görevi yaz.")
+    for alan in METIN_ALANLARI:
+        deger = getattr(args, alan)
+        if deger is not None:
+            kart[alan] = deger.strip()
+    if not kart.get("gorev"):
+        raise Hata("Görev yazılmamış. --gorev ekle.")
+    kart.update(git_bilgisi(kok))
+    kart.update(durum="beklemede", devredilen=kime, zaman=simdi())
+    kart_yaz(kayit, ajan, kart)
+    parcalar = [f"DEVİR: {kart['gorev']}", f"dal: {kart['dal']} @ {kart['head']}", f"klasör: {kart['klasor']}"]
+    if kart.get("alan"):
+        parcalar.append("alan: " + ", ".join(kart["alan"]))
+    if kart.get("degisen_sayisi"):
+        parcalar.append(f"commit edilmemiş dosya: {kart['degisen_sayisi']}")
+    for alan, etiket in (("test", "son test"), ("sonraki", "sonraki"), ("karar", "açık karar"), ("not", "not")):
+        if kart.get(alan):
+            parcalar.append(f"{etiket}: {kart[alan]}")
+    komut_mesaj(kok, ajan, kime, " · ".join(parcalar))
+    print(f"İş {kime} için beklemede. O klasörde: devral --ajan {kime} --kimden {ajan}")
+    return 0
+
+
 def komut_birak(kok: Path, ajan: str) -> int:
     kayit = kayit_klasoru(kok)
     kart = kartlar(kayit).get(ajan, {})
     kart.pop("devralan", None)
+    kart.pop("devredilen", None)
     kart.update({"durum": "boşta", "alan": [], "zaman": simdi()})
     kart_yaz(kayit, ajan, kart)
     print(f"{ajan} boşta; alan bırakıldı.")
@@ -710,6 +753,12 @@ def main(argv: list[str] | None = None) -> int:
     al.add_argument("--ajan", required=True)
     al.add_argument("--kimden")
 
+    dv = alt.add_parser("devret", help="açık işi başka asistana bırak")
+    dv.add_argument("--ajan", required=True)
+    dv.add_argument("--kime", required=True)
+    for alan in METIN_ALANLARI:
+        dv.add_argument(f"--{alan}")
+
     b = alt.add_parser("birak")
     b.add_argument("--ajan", required=True)
 
@@ -737,6 +786,8 @@ def main(argv: list[str] | None = None) -> int:
             return komut_kaydet(args.kok, ad_dogrula(args.ajan), args)
         if args.komut == "devral":
             return komut_devral(args.kok, ad_dogrula(args.ajan), ad_dogrula(args.kimden) if args.kimden else None)
+        if args.komut == "devret":
+            return komut_devret(args.kok, ad_dogrula(args.ajan), args.kime, args)
         if args.komut == "birak":
             return komut_birak(args.kok, ad_dogrula(args.ajan))
         if args.komut == "mesaj":

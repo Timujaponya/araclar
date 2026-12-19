@@ -59,6 +59,7 @@ python tools/devir/devir.py durum  [--ajan AD] [--kisa] [--isaretleme]
 python tools/devir/devir.py kaydet --ajan AD --gorev "..." [--durum aktif|beklemede|bitti]
                                    [--alan "src/**" ...] [--test "..."] [--sonraki "..."] [--karar "..."] [--not "..."]
 python tools/devir/devir.py birak  --ajan AD
+python tools/devir/devir.py devret --ajan AD --kime AD [--sonraki "..."] [--test "..."] [--karar "..."] [--not "..."]
 python tools/devir/devir.py devral --ajan AD [--kimden AD]
 python tools/devir/devir.py mesaj  --ajan AD --kime AD|hepsi "metin"
 python tools/devir/devir.py kur    [HEDEF_DEPO]       (verilmezse bulunulan depo)
@@ -73,7 +74,7 @@ python tools/devir/devir.py --surum
 
 Ani kesintide kaynak kart `aktif` kalsa bile kaynak çalışma klasöründe `python tools/devir/devir.py devral --ajan codex` çalışır. Birden çok açık iş varsa `--kimden claude` ekle. Alıcının başka bir açık görevi varsa ayrı bir ad kullan. Araç görev, alan, test, karar, not ve sonraki adımı alıcının kartına taşır. Dalı doğrular, değişen dosyaları Git'ten yeniden okur. Eski kartın o sürümü `devredildi` görünür. Dosyalar ve kaynak kart değişmez. Bu işlem çalışan bir süreci durdurmaz.
 
-Devreden asistan kartını `beklemede` yapar ve alıcıya mesaj bırakır. Devralan, karttaki klasörü ve dalı doğruladıktan sonra kendi kartını `aktif` yapar. Yalnızca iki aktif kart aynı alana dokunduğunda uyarı çıkar. Uyarı dosyaları kilitlemez.
+Planlı devirde devreden asistan `devret --ajan claude --kime codex` çalıştırır. Kart `beklemede` olur ve alıcıya görev, dal, klasör, alan, son test, sonraki adım ve açık kararla mesaj gider. Birden çok açık iş olsa da `devral`, alıcıya devredilen tek işi seçer. Devralan, karttaki klasörü ve dalı doğruladıktan sonra kendi kartını `aktif` yapar. Yalnızca iki aktif kart aynı alana dokunduğunda uyarı çıkar. Uyarı dosyaları kilitlemez.
 
 ## Kaynak depoda test
 

@@ -133,6 +133,36 @@ class DevirTestleri(unittest.TestCase):
         self.assertEqual(0, devir(self.ana, *sec)[0])
         self.assertNotEqual(0, devir(self.ana, *sec)[0])
 
+    def test_devret_alici_isi_alaniyla_devralir(self):
+        kart = lambda: json.loads((self.ana / ".git/devir/kartlar/claude.json").read_text("utf-8"))
+        devir(self.yan, "kaydet", "--ajan", "gemini", "--gorev", "başka iş")
+        devir(self.ana, "kaydet", "--ajan", "claude", "--gorev", "Pano", "--alan", "pano/**", "--test", "12 geçti")
+        kod, cikti = devir(self.ana, "devret", "--ajan", "claude", "--kime", "codex", "--sonraki", "arayüzü bitir")
+        self.assertEqual(0, kod, cikti)
+        self.assertEqual(("beklemede", "codex", ["pano/**"]),
+                         tuple(kart()[a] for a in ("durum", "devredilen", "alan")))
+        self.assertNotIn("DEVİR:", devir(self.ana, "durum", "--ajan", "antigravity")[1])
+        gelen = devir(self.ana, "durum", "--ajan", "codex")[1]
+        for parca in ("DEVİR: Pano", "pano/**", "12 geçti", "arayüzü bitir", "devredilen: codex"):
+            self.assertIn(parca, gelen)
+        self.assertIn("--kimden", devir(self.ana, "devral", "--ajan", "antigravity")[1])
+        kod, cikti = devir(self.ana, "devral", "--ajan", "codex")
+        self.assertEqual(0, kod, cikti)
+        self.assertIn("alan: pano/**", cikti)
+        self.assertIn("codex devraldı", devir(self.ana, "devret", "--ajan", "claude", "--kime", "antigravity")[1])
+
+    def test_devret_gecersiz_istekleri_reddeder_ve_isaret_kalkar(self):
+        devret = ("devret", "--ajan", "claude", "--kime")
+        self.assertNotEqual(0, devir(self.ana, *devret, "codex")[0])
+        devir(self.ana, "kaydet", "--ajan", "claude", "--gorev", "x")
+        for kime in ("claude", "hepsi", "../kotu"):
+            self.assertNotEqual(0, devir(self.ana, *devret, kime)[0])
+        self.assertEqual(0, devir(self.ana, *devret, "codex")[0])
+        devir(self.ana, "kaydet", "--ajan", "claude", "--durum", "aktif")
+        self.assertNotIn("devredilen", (self.ana / ".git/devir/kartlar/claude.json").read_text("utf-8"))
+        devir(self.ana, "kaydet", "--ajan", "claude", "--durum", "bitti")
+        self.assertNotEqual(0, devir(self.ana, *devret, "codex")[0])
+
     def test_uc_asistan_sirali_devir_ve_eszamanli_calisma(self):
         ucuncu = self.tmp / "ucuncu"
         git(self.ana, "worktree", "add", "-q", "-b", "ucuncu", str(ucuncu))

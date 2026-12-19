@@ -1,7 +1,7 @@
 ---
 name: devir
-description: Aynı depoda çalışan asistanlar (Claude Code, Codex, Antigravity, ...) arasında iş devri - durumu oku, kendi kartını kaydet, alan üstlen, diğerine mesaj bırak. Oturum başında, iş üstlenirken, anlamlı bir adım bitince ve devrederken kullan. "/devir" veya "$devir" isteklerinde de.
-argument-hint: "[durum | kaydet | devral | mesaj] [not]"
+description: Aynı depoda çalışan asistanlar (Claude Code, Codex, Antigravity, ...) arasında iş devri - durumu oku, kendi kartını kaydet, alan üstlen, işi devret, diğerine mesaj bırak. Oturum başında, iş üstlenirken, anlamlı bir adım bitince ve devrederken kullan. "/devir" veya "$devir" isteklerinde de.
+argument-hint: "[durum | kaydet | devret | devral | mesaj] [not]"
 ---
 
 # Devir
@@ -35,6 +35,16 @@ python tools/devir/devir.py kaydet --ajan <ad> --gorev "<görev>" --durum aktif 
 - Devretmeden önce (oturum kapanacaksa, kota bitecekse, kullanıcı başka asistana geçecekse) kartı güncelle: `--sonraki` başka bir asistanın hiçbir şey sormadan sürdürebileceği kadar somut olsun (dosya, komut, kalan iş).
 - `ÇAKIŞMA` uyarısı çıkarsa o dosyalara dokunmadan önce kullanıcıya sor; aynı dosyalarda sırayla çalışılır.
 - Kullanıcının verdiği notu `--not` ile ekle.
+
+## devret
+
+Kullanıcı işi başka asistana bırakmanı istediğinde ya da kotan bitmek üzereyken:
+
+```
+python tools/devir/devir.py devret --ajan <ad> --kime <diğer-ad> --sonraki "<ilk somut adım>" [--test "..."] [--karar "..."] [--not "..."]
+```
+
+Kartın `beklemede` olur, alan kartta kalır ve alıcıya `DEVİR:` mesajı gider. Bundan sonra dosya yazma. Kullanıcıya diğer asistanı hangi klasörde açıp “devral” diyeceğini söyle.
 
 ## devral
 
