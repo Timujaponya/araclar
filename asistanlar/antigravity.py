@@ -6,7 +6,7 @@ import time
 import uuid
 
 from .acp import AcpOturumu
-from .temel import RISKLI_KOMUTLAR, Izin, Kota, altinda, calistirici, ozel_klasor
+from .temel import RISKLI_KOMUTLAR, Izin, Kota, altinda, calistirici, ozel_klasor, yerine_koy
 
 
 class AntigravityOturumu(AcpOturumu):
@@ -14,6 +14,7 @@ class AntigravityOturumu(AcpOturumu):
     sohbet, modun sor kurallarını taşıyan kendi ayar klasörüyle açılır; kullanıcının ayarlarına dokunulmaz.
     Kimlik: <ayar klasörü>:<Antigravity oturumu>."""
     BASLIK = "Antigravity"
+    RENK, SIRA = "#2450c8", 30
     KOMUT = "agy"
     KIPLER = {"planla": "plan", "sor": "default", "duzenle": "accept-edits", "otomatik": "auto"}
 
@@ -62,7 +63,10 @@ class AntigravityOturumu(AcpOturumu):
         yol = girdi.get("Path") or girdi.get("TargetFile")
         metin = json.dumps(girdi, ensure_ascii=False, indent=1)
         if yol and arac.get("kind") != "read" and not ad.startswith(("read", "view", "list")):
-            return Izin("dosya", yol, girdi.get("Content") or metin, ham)
+            yeni = girdi.get("Content")
+            if yeni is None and "Target" in girdi and "Replacement" in girdi:
+                yeni = yerine_koy(yol, girdi["Target"], girdi["Replacement"])
+            return Izin("dosya", yol, girdi.get("Content") or metin, ham, yeni=yeni)
         return Izin("arac", arac.get("title") or ad, metin, ham)
 
     def kota_oku(self):

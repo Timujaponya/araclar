@@ -4,11 +4,12 @@ import os
 import uuid
 from pathlib import Path
 
-from .temel import RET, RISKLI_KOMUTLAR, BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda
+from .temel import RET, RISKLI_KOMUTLAR, BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda, yerine_koy
 
 
 class ClaudeOturumu(Oturum):
     BASLIK = "Claude Code"
+    KISA, RENK, SIRA = "Claude", "#b4532f", 10
     KOMUT = "claude"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh", "max"))}
     KIPLER = {"planla": "plan", "sor": "manual", "duzenle": "acceptEdits", "otomatik": "auto"}
@@ -115,7 +116,11 @@ class ClaudeOturumu(Oturum):
             if ad == "Edit":
                 ayrinti = "\n".join([*("- " + s for s in girdi.get("old_string", "").splitlines()),
                                      *("+ " + s for s in girdi.get("new_string", "").splitlines())])
-            return Izin("dosya", girdi.get("file_path") or girdi.get("notebook_path", ""), ayrinti, ham)
+            yol = girdi.get("file_path") or girdi.get("notebook_path", "")
+            yeni = girdi.get("content") if ad == "Write" else None
+            if ad == "Edit":
+                yeni = yerine_koy(yol, girdi.get("old_string", ""), girdi.get("new_string", ""), girdi.get("replace_all"))
+            return Izin("dosya", yol, ayrinti, ham, yeni=yeni)
         if ad.startswith("mcp__"):
             ad = " · ".join(ad.split("__", 2)[1:])
         return Izin("arac", ad, json.dumps(girdi, ensure_ascii=False, indent=1), ham)

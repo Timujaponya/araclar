@@ -307,6 +307,7 @@ class KurulumTestleri(unittest.TestCase):
         self.assertEqual(0, kod, cikti)
         self.assertFalse((self.klasor / "pano" / "test_cekirdek.py").exists())  # testler kurulmaz
         self.assertTrue((self.klasor / "asistanlar" / "claude.py").exists())
+        self.assertTrue((self.klasor / "pencere" / "web" / "pencere.js").exists())
         kod, cikti = self.komut("araclar", "--help")
         self.assertEqual(0, kod, cikti)
         for ad in ("Pano", "Skills", "Bakım ve temizlik", "Devir", "Rehber"):

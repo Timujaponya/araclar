@@ -137,6 +137,25 @@ class ClaudeTestleri(Temel):
         self.assertEqual(s.mod, "planla")
 
 
+class OnizlemeTestleri(Temel):
+    def test_duzenlemenin_tam_hali(self):
+        (self.kok / "a.txt").write_text("bir\niki\n", "utf-8")
+        yol = str(self.kok / "a.txt")
+        from asistanlar.claude import ClaudeOturumu
+        izin = ClaudeOturumu.izin("i", {"tool_name": "Edit", "input": {"file_path": yol, "old_string": "iki", "new_string": "üç"}})
+        self.assertEqual(izin.yeni, "bir\nüç\n")
+        izin = ClaudeOturumu.izin("i", {"tool_name": "Edit", "input": {"file_path": yol, "old_string": "i", "new_string": "x"}})
+        self.assertIsNone(izin.yeni)  # birden çok yerde geçiyor, tahmin edilmez
+
+    def test_codex_kabugu_yalniz_sistem_yolunda_gizlenir(self):
+        from asistanlar.codex import KABUK
+        on = r'"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '
+        self.assertEqual(KABUK.sub("", on + "dir"), "dir")
+        self.assertEqual(KABUK.sub("", "/bin/bash -lc ls"), "ls")
+        sahte = r'"C:\kotu\powershell.exe" -Command dir'
+        self.assertEqual(KABUK.sub("", sahte), sahte)
+
+
 class CodexTestleri(Temel):
     YANIT = {"thread/start": {"thread": {"id": "t1"}, "model": "m"}, "thread/resume": {"thread": {"id": "t1"}, "model": "m"},
              "turn/start": {"turn": {"id": "u1"}}}

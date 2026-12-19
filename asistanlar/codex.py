@@ -1,8 +1,14 @@
 """Codex adaptörü: codex app-server (0.179.0 ile denendi)."""
 import json
+import re
 import uuid
 
 from .temel import BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda
+
+
+# Codex her komutu kabukla sarar. Yalnızca sistemin kendi kabuğu gizlenir, başka yoldaki program görünür kalır.
+KABUK = re.compile(r'^(?:"C:\\{1,2}WINDOWS\\{1,2}System32\\{1,2}WindowsPowerShell\\{1,2}v1\.0\\{1,2}powershell\.exe" -Command'
+                   r'|/(?:usr/)?bin/(?:ba|z)?sh -l?c) ', re.I)
 
 
 def pencere_adi(dakika):
@@ -11,6 +17,7 @@ def pencere_adi(dakika):
 
 class CodexOturumu(Oturum):
     BASLIK = "Codex"
+    HARF, RENK, SIRA = "CX", "#1d1f23", 20
     KOMUT = "codex"
     SKILL_ONEKI = "$"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh"))}
@@ -114,7 +121,7 @@ class CodexOturumu(Oturum):
     def izin(olay, p, ogeler):
         ham = {"no": olay["id"]}
         if olay["method"] == "item/commandExecution/requestApproval":
-            return Izin("komut", p.get("command") or "Ağ erişimi", p.get("reason") or "", ham)
+            return Izin("komut", KABUK.sub("", p.get("command") or "Ağ erişimi"), p.get("reason") or "", ham)
         if olay["method"] == "item/fileChange/requestApproval":
             degisen = ogeler.get(p.get("itemId"), {}).get("changes") or []
             return Izin("dosya", ", ".join(d.get("path", "") for d in degisen) or p.get("grantRoot") or "Dosya değişikliği",

@@ -62,7 +62,7 @@ tar xf "lazygit_${V}_linux_x86_64.tar.gz" lazygit && install -D -t ~/.local/bin 
 
 ## Kullanım
 
-**Grafik sohbet** için `araclar sohbet` çalıştır. Proje klasörünü, asistanı ve modeli seç. Mesajı **Ctrl+Enter** ile gönder, gerekirse **Durdur** ile kes. **Dosya düzenle** ile seçtiğin dosya için öneri al, farkı inceleyip onayla. [Geçmiş ve paylaşım](REHBER.md#grafik-sohbet)
+**Sohbet penceresi** için `araclar sohbet` çalıştır. Projeyi seç, ne istediğini yaz. Yazma alanının altından asistanı (Claude, Codex, Antigravity) ve modu değiştirebilirsin. Asistan değişince aynı sohbet sürer. Dosya değişikliklerini ve komutları onay kartından yanıtla, son değişikliği **Geri al** ile geri çevir. [Modlar, kayıt ve sınırlar](REHBER.md#sohbet-penceresi)
 
 ### Canlı yanıt prototipi
 
