@@ -31,6 +31,7 @@ class Izin:
     ayrinti: str = ""
     ham: dict = field(default_factory=dict, repr=False)
     yanitlandi: bool = False
+    yeni: str | None = None  # tek dosyanın bilinen tam yeni içeriği; pencere farkı bundan çıkarır
 
 
 @dataclass
@@ -63,6 +64,16 @@ def calistirici(komut):
     return yol
 
 
+def yerine_koy(yol, eski, yeni, hepsi=False):
+    """Dosyanın düzenleme sonrası tam metni; hesaplanamıyorsa None."""
+    try:
+        metin = Path(yol).read_text("utf-8")
+    except (OSError, ValueError):
+        return None
+    adet = metin.count(eski) if eski else 0
+    return metin.replace(eski, yeni) if adet == 1 or (adet and hepsi) else None
+
+
 def altinda(yol, klasor):
     try:
         return Path(yol).resolve().is_relative_to(Path(klasor).resolve())
@@ -74,6 +85,9 @@ class Oturum:
     """Adaptör BASLIK, KOMUT, KIPLER alanlarını ve "asistana özel" yöntemleri doldurur. skiller, mcpler,
     modeller ve kota_oku isteğe bağlıdır; yazılan yöntem ozellikler() içinde kendiliğinden görünür."""
     BASLIK = ""      # kullanıcının gördüğü ad
+    KISA = ""        # dar yerlerde görünen ad; boşsa BASLIK
+    SIRA = 100       # listelerdeki yeri; küçük olan önce
+    HARF, RENK = "", "#5c616b"  # pencerede simge; harf boşsa adın ilk harfi
     KOMUT = ""       # PATH'te aranan program
     KIPLER = {}      # desteklenen modlar ve asistandaki karşılıkları; yazılmayan mod kapalıdır
     SECENEKLER = {}  # asistana özel ayarlar: {"efor": Secenek(...)}

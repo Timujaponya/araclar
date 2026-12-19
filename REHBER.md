@@ -175,9 +175,32 @@ pano'nun git ekranında: üstte kırmızı "BİRLEŞTİRME SÜRÜYOR" yazar, ça
 
 Ana menüde **3** ile Bakım ve temizliği aç. Bir araç seçip Enter ile işlem listesine geç. **Salt okuma** rapor verir. **Değiştirir** dosyaları veya ayarları etkileyebilir. **Terminal** yalnızca gösterilen komutla çalışır. Esc ile araçlara, F10 ile ana menüye dön. İşlem sürerken tamamlanmasını bekle.
 
-## Grafik sohbet
+## Sohbet penceresi
 
-`araclar sohbet` ile ayrı pencereyi aç. Tkinter gerekir. Pano projelerinden birini seç veya **Klasör ekle** ile güvendiğin bir çalışma klasörü ekle. Klasör eklemek depoya dosya yazmaz. Ana klasör ve farklı worktree'ler ayrı geçmiş tutar.
+`araclar sohbet` Edge içinde ayrı bir uygulama penceresi açar. İlk açılışta projeyi seç ya da **Klasör ekle** ile güvendiğin bir klasörü ekle. Önceki sohbetler aynı listede durur.
+
+**Enter** gönderir, **Shift+Enter** yeni satır açar. Yanıt sürerken gönder düğmesi **Durdur** olur.
+
+**Asistan değiştirme:** Yazma alanının altındaki asistan adına bas ve başkasını seç. Sonraki mesajı o yanıtlar ve sohbetin görmediği kısmını alır. Önceki asistan onayını bekliyorsa önce onu yanıtla.
+
+| Mod | Ne yapar |
+| --- | --- |
+| Planla | Dosyaya dokunmaz, plan yazar. Karttaki düğmeyle planı uygulatabilirsin. |
+| Sor | Her dosya değişikliği ve komuttan önce sorar. Varsayılan budur. |
+| Düzenlemeye izin ver | Dosyaları değiştirir, komutları sorar. |
+| Otomatik | Kendi ilerler, riskli adımda sorar. Codex'te kapalıdır. |
+
+**Geri al** yalnız son yanıtın dosya değişikliklerini geri çevirir ve git deposu ister. Dosyalardan biri sonradan değiştiyse ya da commit atıldıysa hiçbirine dokunmaz. `.env`, anahtar dosyaları ve 5 MB'tan büyük dosyalar geri alma için saklanmaz. Git'in yok saydığı dosyalar ve komutların proje dışındaki etkileri geri alınmaz.
+
+**Araçlar** asistanların bu projede gördüğü skill'leri ve MCP sunucularını listeler. "Bilinmiyor", asistanın bu bilgiyi vermediği anlamına gelir.
+
+Aynı klasörde aynı anda tek asistan çalışır. Planla modu bunun dışındadır. Pencereyi kapatırsan süren yanıt bitene kadar komut açık kalır, en çok bir saat bekler. Onay bekleyen iş için `araclar sohbet` ile pencereyi yeniden aç.
+
+Sohbetler `~/.config/araclar/sohbetler.sqlite3` içinde şifrelenmeden saklanır. Çöp kutusu düğmesi bir sohbeti kalıcı olarak siler. Pencere yalnızca bu bilgisayardan ve her açılışta değişen bir anahtarla erişilebilen yerel bir adres kullanır. Edge bulunamazsa başka tarayıcı açılır. `araclar sohbet --adres` pencere açmadan adresi yazar. Bu adresi paylaşma.
+
+## Grafik sohbet (önceki ekran)
+
+`araclar sohbet --eski` ile aç. 1.0'da kaldırılacak. Tkinter gerekir. Pano projelerinden birini seç veya **Klasör ekle** ile güvendiğin bir çalışma klasörü ekle. Klasör eklemek depoya dosya yazmaz. Ana klasör ve farklı worktree'ler ayrı geçmiş tutar.
 
 Asistanı seç. **Varsayılan** seçimi istemciye bırakır. Model kimliğini elle de yazabilirsin. **Kota yenile** ile hesap bilgilerini tekrar al. Parantezdeki yenilenme saatleri yerel saattir. Model kataloğu erişim garantisi vermez. Claude Code için kota ve model listesini kendi istemcisinde kontrol et.
 

@@ -1,0 +1,123 @@
+"""Bir turda değişen dosyaları bulma ve geri alma (git depolarında). Yalnızca standart kütüphane.
+
+Görüntü yalnızca commit'ten farklı dosyaları saklar: {"head": ..., "dosyalar": {yol: blob | None | "?"}}.
+None silinmiş, "?" saklanmayan (gizli, çok büyük ya da bağlantı) dosyadır. İçerik git nesnesi olarak
+bayt bayt durur; index'e, dallara ve stash'e dokunulmaz."""
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+from pano import cekirdek
+
+EN_BUYUK = 5 * 1024 * 1024
+
+
+def _git(kok, *args, girdi=None, crlf="input"):
+    ayar = ["-c", f"core.autocrlf={crlf}"] if os.name != "nt" and str(kok).startswith("/mnt/") else []
+    r = subprocess.run(["git", "-C", str(kok), *ayar, *args], input=girdi, capture_output=True, timeout=60,
+                       env={**os.environ, **cekirdek.git_ortami(Path(kok)), "GIT_OPTIONAL_LOCKS": "0"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode:
+        raise RuntimeError(r.stderr.decode("utf-8", "replace").strip() or "git çalışmadı")
+    return r.stdout
+
+
+def gizli_mi(yol):
+    ad = Path(yol).name.lower()
+    return ad.startswith(".env") or ad.endswith((".key", ".pem", ".pfx"))
+
+
+def _tepe(kok):
+    return Path(_git(kok, "rev-parse", "--show-toplevel").decode("utf-8").strip())
+
+
+def goruntu(kok):
+    """Çalışma klasörünün durumu; git deposu değilse ya da okunamıyorsa None."""
+    try:
+        tepe = _tepe(kok)
+        head = _git(tepe, "rev-parse", "--verify", "HEAD").decode().strip()
+        ham = _git(tepe, "status", "--porcelain=v1", "-z", "-uall", "--no-renames").decode("utf-8", "surrogateescape")
+        dosyalar, oku = {}, []
+        for kayit in filter(None, ham.split("\0")):
+            yol = kayit[3:]
+            tam = tepe / yol
+            if not os.path.lexists(tam):
+                dosyalar[yol] = None
+            elif gizli_mi(yol) or "\n" in yol or tam.is_symlink() or not tam.is_file() or tam.stat().st_size > EN_BUYUK:
+                dosyalar[yol] = "?"
+            else:
+                oku.append(yol)
+        if oku:
+            bloblar = _git(tepe, "hash-object", "-w", "--no-filters", "--stdin-paths",
+                           girdi="".join(y + "\n" for y in oku).encode("utf-8", "surrogateescape")).decode().split()
+            dosyalar.update(zip(oku, bloblar))
+        return {"head": head, "dosyalar": dosyalar}
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        return None
+
+
+def degisenler(kok, once, sonra):
+    """(değişen yollar, geri alınabilir mi)"""
+    if not once or not sonra:
+        return [], False
+    a, b = once["dosyalar"], sonra["dosyalar"]
+    yollar = {y for y in a.keys() | b.keys() if a.get(y, "") != b.get(y, "")}
+    if once["head"] != sonra["head"]:
+        try:
+            fark = _git(_tepe(kok), "diff", "--name-only", "-z", once["head"], sonra["head"])
+            yollar |= set(filter(None, fark.decode("utf-8", "surrogateescape").split("\0")))
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            pass
+        return sorted(yollar), False  # commit atılmış; geçmişe dokunulmaz
+    return sorted(yollar), bool(yollar) and not any("?" in (a.get(y), b.get(y)) for y in yollar)
+
+
+def geri_al(kok, once, sonra):
+    """Turdan önceki içeriği geri yazar. Dosyalardan biri sonradan değiştiyse hiçbirine dokunmaz."""
+    yollar, olur = degisenler(kok, once, sonra)
+    if not olur:
+        raise ValueError("Bu değişiklik buradan geri alınamaz.")
+    simdi = goruntu(kok)
+    if not simdi or simdi["head"] != sonra["head"]:
+        raise ValueError("Bu arada commit atılmış ya da dal değişmiş. Dosyalara dokunulmadı.")
+    farkli = [y for y in yollar if simdi["dosyalar"].get(y, "") != sonra["dosyalar"].get(y, "")]
+    if farkli:
+        raise ValueError("Sonradan değişen dosya var, hiçbirine dokunulmadı: " + ", ".join(farkli[:5]))
+    tepe = _tepe(kok)
+    yeni = {}
+    for yol in yollar:  # yazmadan önce bütün içerikleri hazırla
+        if not (tepe / yol).parent.resolve().is_relative_to(tepe.resolve()):
+            raise ValueError(f"{yol} proje dışına çıkıyor. Dosyalara dokunulmadı.")
+        if yol in once["dosyalar"]:
+            blob = once["dosyalar"][yol]
+            yeni[yol] = None if blob is None else _git(tepe, "cat-file", "blob", blob)
+        elif _git(tepe, "ls-tree", "-z", "HEAD", "--", yol):
+            simdiki = (tepe / yol).read_bytes() if (tepe / yol).is_file() else None
+            crlf = simdiki is not None and b"\r\n" in simdiki  # WSL'de Windows checkout'u
+            icerik = _git(tepe, "cat-file", "--filters", f"HEAD:{yol}", crlf="true" if crlf else "input")
+            if simdiki is not None and not crlf:  # dosya LF ise autocrlf yüzünden CRLF'ye dönmesin
+                ham = _git(tepe, "cat-file", "blob", f"HEAD:{yol}")
+                icerik = ham if icerik.replace(b"\r\n", b"\n") == ham else icerik
+            yeni[yol] = icerik
+        else:
+            yeni[yol] = None  # bu turda oluşmuş
+    for yol, icerik in yeni.items():
+        tam = tepe / yol
+        if icerik is None:
+            tam.unlink(missing_ok=True)
+            ust = tam.parent
+            while ust != tepe and ust.is_dir() and not any(ust.iterdir()):
+                ust.rmdir()
+                ust = ust.parent
+            continue
+        tam.parent.mkdir(parents=True, exist_ok=True)
+        kip = tam.stat().st_mode & 0o777 if tam.exists() else 0o644
+        fd, gecici = tempfile.mkstemp(dir=tam.parent)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(icerik)
+            os.chmod(gecici, kip)
+            os.replace(gecici, tam)
+        finally:
+            Path(gecici).unlink(missing_ok=True)
+    return yollar

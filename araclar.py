@@ -65,6 +65,9 @@ def uygulama():
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] == ["sohbet"] and sys.argv[2:3] != ["--eski"]:
+        from pencere import sunucu
+        return sunucu.main(sys.argv[2:])
     if sys.argv[1:2] == ["sohbet"]:
         try:
             import sohbet
@@ -95,7 +98,7 @@ def main():
         print("\n  q   Çıkış")
         if "--help" in sys.argv:
             print("  araclar --metin   Basit menü")
-            print("  araclar sohbet    Grafik sohbet ekranı")
+            print("  araclar sohbet    Sohbet penceresi (önceki ekran: --eski)")
             print("  araclar baglanti   Asistan durumları ve canlı sohbet denemesi")
             return 0
         try:

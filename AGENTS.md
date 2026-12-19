@@ -23,6 +23,7 @@ Sohbet ayrı bir penceredir: Claude Code, Codex ve Antigravity uygulamalarına b
 - `pano/`: git projeleri panosu. `cekirdek.py`, `gecmis.py`, `eylemler.py`, `komutlar.py`, `gitislem.py` standart kütüphane; `arayuz.py`, `ekranlar.py`, `gitekran.py` Textual.
 - `bakim/`: bakım ve temizlik merkezi; araçlar `bakim/eklentiler/*.py`.
 - `asistanlar/`: sohbet penceresinin asistan adaptörleri (ortak sözleşme `temel.py`, ACP konuşanlar için `acp.py`, sohbette asistan değiştirme `gecis.py`). Yeni asistan tek dosyadır; adımlar `asistanlar/__init__.py` başında. Pencere koduna asistana özel dal ekleme.
+- `pencere/`: sohbet penceresi (`araclar sohbet`). `merkez.py` sohbetler, izinler ve kayıt; `gerial.py` son yanıttaki değişikliği geri alma; `sunucu.py` yalnızca bu bilgisayara açık, anahtarlı yerel sunucu; `web/` arayüz. İki taraf yalnızca JSON iletileriyle konuşur, iletilere Python'a özgü nesne koyma. Önceki Tkinter ekranı `sohbet.py` 1.0'a kadar `--eski` ile durur.
 - `kur.py`: makineye kurulum. Yeni bir kaynak dosya eklersen `kur.py`'deki dosya listelerine de ekle.
 
 ## Kurallar
@@ -36,7 +37,7 @@ Sohbet ayrı bir penceredir: Claude Code, Codex ve Antigravity uygulamalarına b
 python -m unittest discover -s devir
 python -m unittest discover -s pano
 python -m unittest discover -s bakim
-python -m unittest test_kur.py test_asistanlar.py
+python -m unittest test_kur.py test_asistanlar.py test_pencere.py
 ```
 
 WSL'de `python3`. Arayüz testleri Textual yoksa atlanır.

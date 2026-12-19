@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Araçlar</title>
+<link rel="stylesheet" href="pencere.css">
+<link rel="icon" href="data:,">
+<script src="pencere.js" defer></script>
+</head>
+<body>
+<svg hidden>
+<symbol id="i-arti" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-asagi" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+<symbol id="i-gonder" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-dur" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor"/></symbol>
+<symbol id="i-tamam" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-kutu" viewBox="0 0 24 24"><path d="M4 8h16v11H4z"/><path d="M9 8V5h6v3M4 13h16"/></symbol>
+<symbol id="i-liste" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-sil" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+</svg>
+<nav id="yan" aria-label="Sohbetler">
+<div class="konumlu"><button type="button" id="proje" class="proje" aria-haspopup="true" aria-expanded="false"></button><div id="proje-menu" class="menu asagi" hidden></div></div>
+<button type="button" id="yeni" class="dugme sola"><svg aria-hidden="true"><use href="#i-arti"/></svg>Yeni sohbet</button>
+<div id="sohbetler"></div>
+<button type="button" id="araclar" class="satir"><svg aria-hidden="true"><use href="#i-kutu"/></svg>Araçlar</button>
+</nav>
+<main>
+<header>
+<button type="button" id="yan-ac" class="simge" aria-label="Sohbet listesi" aria-expanded="false"><svg aria-hidden="true"><use href="#i-liste"/></svg></button>
+<div class="baslik"><h1 id="baslik"></h1><span id="alt"></span></div>
+<button type="button" id="sil" class="simge" aria-label="Sohbeti sil" title="Sohbeti sil" hidden><svg aria-hidden="true"><use href="#i-sil"/></svg></button>
+</header>
+<p id="uyari" role="alert" hidden></p>
+<div id="govde" tabindex="-1"><div id="icerik"></div></div>
+<form id="yazma" autocomplete="off" hidden>
+<div class="kutu">
+<div id="ajan-menu" class="menu" hidden></div><div id="mod-menu" class="menu" hidden></div>
+<p id="bilgi" role="status" hidden></p>
+<label for="mesaj" class="gizli">Mesaj</label>
+<textarea id="mesaj" rows="1"></textarea>
+<div class="alt">
+<button type="button" id="ajan" class="secici" aria-haspopup="true" aria-expanded="false"></button>
+<button type="button" id="mod" class="secici" aria-haspopup="true" aria-expanded="false"></button>
+<button type="submit" id="gonder" aria-label="Gönder"></button>
+</div>
+</div>
+</form>
+</main>
+</body>
+</html>
