@@ -48,6 +48,19 @@ class SkillTestleri(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((self.kok / ".agent").exists())
         self.assertEqual("koru", dosya.read_text("utf-8"))
 
+    def test_kaldir(self):
+        s.kur(self.kok, self.v, ["bir", "iki"], uygula=True)
+        s.kur(self.kok, self.v, ["iki"], ["codex"], uygula=True)
+        self.assertTrue(s.acik_mi(self.kok, "bir", "claude"))
+        s.kaldir(self.kok, "bir", "claude")
+        self.assertFalse((self.kok / ".claude/skills/bir").exists())
+        self.assertFalse(s.acik_mi(self.kok, "bir", "claude"))
+        dosya = next(self.kok.rglob("iki/SKILL.md"))
+        dosya.write_text("elle", encoding="utf-8")
+        with self.assertRaises(c.Hata):  # değişmiş dosya silinmez
+            s.kaldir(self.kok, "iki", "codex")
+        self.assertEqual("elle", dosya.read_text("utf-8"))
+
     def test_secim(self):
         with self.assertRaises(c.Hata):
             s.kayit("../ad", "a", "", "b", ["codex"])

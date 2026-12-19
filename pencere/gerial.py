@@ -72,6 +72,23 @@ def degisenler(kok, once, sonra):
     return sorted(yollar), bool(yollar) and not any("?" in (a.get(y), b.get(y)) for y in yollar)
 
 
+def zincir(turlar):
+    """Art arda turların (once, sonra) görüntülerini tek bir (once, sonra) çiftine indirir. Turların arasında
+    elle değişmiş dosya varsa ValueError; o dosyanın hangi hale döneceği belirsizdir."""
+    ilk, son = {}, {}
+    head = turlar[0][0]["head"]
+    for once, sonra in turlar:
+        if once["head"] != head or sonra["head"] != head:
+            raise ValueError("Arada commit atılmış. Dosyalara dokunulmadı.")
+        a, b = once["dosyalar"], sonra["dosyalar"]
+        for yol in {y for y in a.keys() | b.keys() if a.get(y, "") != b.get(y, "")}:
+            if yol in son and son[yol] != a.get(yol, ""):
+                raise ValueError(f"{yol} yanıtların arasında elle değişmiş. Dosyalara dokunulmadı.")
+            ilk.setdefault(yol, a.get(yol, ""))
+            son[yol] = b.get(yol, "")
+    return tuple({"head": head, "dosyalar": {y: d for y, d in g.items() if d != ""}} for g in (ilk, son))
+
+
 def geri_al(kok, once, sonra):
     """Turdan önceki içeriği geri yazar. Dosyalardan biri sonradan değiştiyse hiçbirine dokunmaz."""
     yollar, olur = degisenler(kok, once, sonra)

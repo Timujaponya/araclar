@@ -177,47 +177,50 @@ Ana menüde **3** ile Bakım ve temizliği aç. Bir araç seçip Enter ile işle
 
 ## Sohbet penceresi
 
-`araclar sohbet` Edge içinde ayrı bir uygulama penceresi açar. İlk açılışta projeyi seç ya da **Klasör ekle** ile güvendiğin bir klasörü ekle. Önceki sohbetler aynı listede durur.
+Başlat menüsünden **Araçlar**'ı aç ya da terminalde `araclar sohbet` çalıştır. Edge içinde ayrı bir uygulama penceresi açılır. İlk açılışta projeyi seç ya da **Klasör ekle** ile güvendiğin bir klasörü ekle.
+
+Açılış ekranında iki liste vardır. **Yarım kalan işler** onay bekleyen, kesilen ya da planı hazır sohbetleri ve terminalde başlamış açık devir kartlarını gösterir. **Projeler** Pano'nun her proje için söylediğini özetler.
 
 **Enter** gönderir, **Shift+Enter** yeni satır açar. Yanıt sürerken gönder düğmesi **Durdur** olur.
 
-**Asistan değiştirme:** Yazma alanının altındaki asistan adına bas ve başkasını seç. Sonraki mesajı o yanıtlar ve sohbetin görmediği kısmını alır. Önceki asistan onayını bekliyorsa önce onu yanıtla.
-
 | Mod | Ne yapar |
 | --- | --- |
-| Planla | Dosyaya dokunmaz, plan yazar. Karttaki düğmeyle planı uygulatabilirsin. |
+| Planla | Dosyaya dokunmaz, plan yazar. Planı karttaki düğmeyle aynı ya da başka bir asistana uygulatabilirsin. |
 | Sor | Her dosya değişikliği ve komuttan önce sorar. Varsayılan budur. |
-| Düzenlemeye izin ver | Dosyaları değiştirir, komutları sorar. |
-| Otomatik | Kendi ilerler, riskli adımda sorar. Codex'te kapalıdır. |
+| Düzenlemeye izin ver | Proje içindeki dosyaları değiştirir, komutları sorar. |
+| Otomatik | Kendi ilerler. Commit, push, dosya silme komutları ve proje dışına dosya yazma yine sorulur. Codex'te kapalıdır. |
 
-**Geri al** yalnız son yanıtın dosya değişikliklerini geri çevirir ve git deposu ister. Dosyalardan biri sonradan değiştiyse ya da commit atıldıysa hiçbirine dokunmaz. `.env`, anahtar dosyaları ve 5 MB'tan büyük dosyalar geri alma için saklanmaz. Git'in yok saydığı dosyalar ve komutların proje dışındaki etkileri geri alınmaz.
+Dosya yazma aracı proje dışına ya da `.git` ve asistan ayarı klasörlerine yazacaksa her modda sorulur. Otomatik modda çalışan bir komut ya da betik kendi içinde başka yere yazabilir, bunu pencere göremez. Planla modunda komutlar yine sorulur.
 
-**Araçlar** asistanların bu projede gördüğü skill'leri ve MCP sunucularını listeler. "Bilinmiyor", asistanın bu bilgiyi vermediği anlamına gelir.
+### İşi başka asistana geçirme
 
-Aynı klasörde aynı anda tek asistan çalışır. Planla modu bunun dışındadır. Pencereyi kapatırsan süren yanıt bitene kadar komut açık kalır, en çok bir saat bekler. Onay bekleyen iş için `araclar sohbet` ile pencereyi yeniden aç.
+- **Aynı sohbette:** Yazma alanının altındaki asistan adına bas ve başkasını seç. Sonraki mesajı o yanıtlar, sohbetin görmediği kısmını ve commit edilmemiş dosyaları bilir. Yeni asistanın görmediği proje skill'i ya da MCP sunucusu varsa yazma alanında yazar.
+- **Terminalde başlamış iş:** Açılış ekranında **Devral**'a bas, kimin devam edeceğini seç. Gidecek metni göndermeden önce görürsün.
+- **İkinci görüş:** Değişiklik kartında başka bir asistana **incelesin** de. İnceleme Planla modunda yapılır, sohbetin asistanı değişmez.
+- **Kota:** Asistanın kotası azalınca ya da bitince uyarı çıkar. Asistan kendiliğinden değişmez, sen seçersin.
 
-Sohbetler `~/.config/araclar/sohbetler.sqlite3` içinde şifrelenmeden saklanır. Çöp kutusu düğmesi bir sohbeti kalıcı olarak siler. Pencere yalnızca bu bilgisayardan ve her açılışta değişen bir anahtarla erişilebilen yerel bir adres kullanır. Edge bulunamazsa başka tarayıcı açılır. `araclar sohbet --adres` pencere açmadan adresi yazar. Bu adresi paylaşma.
+Her sohbetin devir kartı kendiliğinden tutulur (ör. `claude-s3f2a1`). `devir durum` ile terminalden de görünür ve oradan devralınabilir. Sohbetteki iş tamamsa **Bitti** ile kartı kapat.
 
-## Grafik sohbet (önceki ekran)
+Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. Klasörde başka biri çalışıyorsa pencere sorar. **Ayrı kopyada çalış**, projenin yanında yeni bir dal ve klasör açar. Commit edilmemiş değişiklikler kopyaya gelmez. Kopyayı işin bitince Pano'nun git ekranından birleştirip silebilirsin.
 
-`araclar sohbet --eski` ile aç. 1.0'da kaldırılacak. Tkinter gerekir. Pano projelerinden birini seç veya **Klasör ekle** ile güvendiğin bir çalışma klasörü ekle. Klasör eklemek depoya dosya yazmaz. Ana klasör ve farklı worktree'ler ayrı geçmiş tutar.
+### Geri alma
 
-Asistanı seç. **Varsayılan** seçimi istemciye bırakır. Model kimliğini elle de yazabilirsin. **Kota yenile** ile hesap bilgilerini tekrar al. Parantezdeki yenilenme saatleri yerel saattir. Model kataloğu erişim garantisi vermez. Claude Code için kota ve model listesini kendi istemcisinde kontrol et.
+**Geri al** son yanıtın dosya değişikliklerini geri çevirir. Daha eski bir yanıtta **Bu yanıttan öncesine dön** sonraki değişiklikleri de geri alır, konuşma kalır. Git deposu ister. Dosyalardan biri sonradan elle değiştiyse ya da commit atıldıysa hiçbirine dokunmaz. `.env`, anahtar dosyaları ve 5 MB'tan büyük dosyalar geri alma için saklanmaz. Git'in yok saydığı dosyalar ve komutların proje dışındaki etkileri geri alınmaz.
 
-**Ctrl+Enter** gönderir. Enter yeni satır açar. **Durdur** yerel akışı keser, alınmış metni korur. Sağlayıcıda başlamış kullanım ücretlendirilebilir. Tek seferde bir istek çalışır.
+### Skill, MCP ve tarayıcı
 
-Her istek yeni bir istemci oturumu açar. Bağlam için son 12 soru ve yanıt çiftinden en fazla 16.000 karakter kullanılır. Başka bir asistanın mesajları varsa gönderimden önce onay istenir. İptal edersen taslak kalır. Geçmişi paylaşmadan başlamak için **Yeni sohbet** seç. İstemci seçili proje bağlamına erişebilir.
+- Mesaja `/` yazınca asistanın gördüğü skill'ler açılır. Birini seç, istersen not ekle ve gönder.
+- **Araçlar** ekranında skill kütüphanendeki skill'leri bu projede asistan asistan açıp kapatırsın. Kapatmak kütüphaneden silmez. Elle değiştirilmiş ya da projeye ait dosyaya dokunulmaz. Codex ve Antigravity aynı klasörü okuyabildiği için birinde açılan skill öbüründe de açılabilir.
+- **Bütün asistanlarda MCP** bölümüne eklenen adres yalnız bu pencereden açılan sohbetlere bağlanır. Asistanların kendi ayarları değişmez. Anahtar ya da giriş isteyen sunucuyu asistanın kendi ayarından ekle.
+- **Tarayıcı** mod menüsünden açılır. Asistan siteyi kişisel oturumlarının olmadığı ayrı bir profilde açar, ekran görüntüleri sohbete düşer. Node.js gerekir, ilk kullanımda Playwright indirilir. Adımlar her modda sorulur. Codex ekran görüntüsü gibi yalnız okuyan adımları sormadan yapabilir.
 
-Yalnız bu pencerede başlatılan sohbetler `~/.config/araclar/sohbetler.sqlite3` içinde şifrelenmeden saklanır. Gizli bilgi girme. Mevcut istemcilerin eski sohbetleri içe aktarılmaz. Bu sürüm sohbet odaklıdır. Codex salt okunur, Claude yerleşik araçları kapalı, Antigravity kendi sandbox seçeneğiyle çalışır.
+### Ayarlar ve kayıtlar
 
-### Bir dosyayı düzenletme
+**Ayarlar** ekranında asistanların sürümü, modeli, düşünme düzeyi ve yeni sohbetin modu var. "İzinler … sürümünde denendi" yazısı, kurulu sürümün onay davranışının henüz denenmediğini söyler.
 
-1. **Dosya düzenle** ile projeden tek bir dosya seç. UTF-8 metin olmalı, en çok 64 KB. `.env` ve anahtar dosyaları kabul edilmez.
-2. İstediğin değişikliği yazıp gönder. Dosyanın tamamı seçili asistanla paylaşılmadan önce onay istenir.
-3. Öneri gelince önceki ve sonraki hali gösterilir. **Dosyaya uygula** demeden hiçbir şey yazılmaz. **Vazgeç** veya Esc dosyayı olduğu gibi bırakır.
-4. **Geri al** yalnız son uygulanan düzenlemeyi geri çevirir. Proje değiştirince veya pencereyi kapatınca bu seçenek kaybolur.
+Sohbetler ve ekran görüntüleri `~/.config/araclar` içinde şifrelenmeden saklanır. Çöp kutusu düğmesi bir sohbeti, Ayarlar'daki düğme hepsini kalıcı olarak siler. Pencereyi kapatırsan süren yanıt bitene kadar Araçlar arka planda açık kalır, en çok bir saat bekler. Onay bekleyen iş için pencereyi yeniden aç.
 
-Her öneri dosyanın tek bir bölümünü değiştirir. Dosya bu arada başka yerde değiştiyse üzerine yazılmaz. Dosyayı yeniden seçip tekrar iste.
+Pencere yalnızca bu bilgisayardan ve her açılışta değişen bir anahtarla erişilebilen yerel bir adres kullanır. Edge bulunamazsa başka tarayıcı açılır. `araclar sohbet --adres` pencere açmadan adresi yazar. Bu adresi paylaşma.
 
 ## Canlı yanıt prototipi
 

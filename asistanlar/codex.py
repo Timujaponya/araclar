@@ -19,6 +19,7 @@ class CodexOturumu(Oturum):
     BASLIK = "Codex"
     HARF, RENK, SIRA = "CX", "#1d1f23", 20
     KOMUT = "codex"
+    DENENEN = "0.179.0"
     SKILL_ONEKI = "$"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh"))}
     # Otomatik yok: korumalı alan proje içindeki dosya silmeyi sormuyor, Codex'in kendi onaylayıcısı da

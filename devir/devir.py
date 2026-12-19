@@ -312,7 +312,16 @@ def komut_kaydet(kok: Path, ajan: str, args: argparse.Namespace) -> int:
     return 0
 
 
-def komut_devral(kok: Path, ajan: str, kimden: str | None) -> int:
+def yerel_klasor(klasor: str) -> str:
+    """Karttaki çalışma klasörünün bu ortamdaki yazılışı (Windows ↔ WSL)."""
+    if os.name != "nt":
+        return wsl_yolu(klasor) or klasor
+    yol = re.fullmatch(r"/mnt/([a-zA-Z])/(.*)", klasor)
+    return f"{yol[1]}:/{yol[2]}" if yol else klasor
+
+
+def devral(kok: Path, ajan: str, kimden: str | None = None) -> tuple[str, dict]:
+    """Açık kartı devralır; (kaynak asistan, yeni kart) döndürür. Çalışma dosyalarına dokunmaz."""
     kayit = kayit_klasoru(kok)
     kayit.mkdir(parents=True, exist_ok=True)
     # İki devral isteğini sırala. Süreç kapanınca işletim sistemi kilidi bırakır.
@@ -341,11 +350,7 @@ def komut_devral(kok: Path, ajan: str, kimden: str | None) -> int:
         bilgi = git_bilgisi(kok)
         if not all(eski.get(k) for k in ("klasor", "dal", "zaman")):
             raise Hata("Kaynak kart eksik. Çalışma klasörü, dal ve kayıt zamanı doğrulanamadı.")
-        klasor = eski["klasor"]
-        if os.name == "nt" and (yol := re.fullmatch(r"/mnt/([a-zA-Z])/(.*)", klasor)):
-            klasor = f"{yol[1]}:/{yol[2]}"
-        elif os.name != "nt":
-            klasor = wsl_yolu(klasor) or klasor
+        klasor = yerel_klasor(eski["klasor"])
         if Path(klasor).resolve() != Path(bilgi["klasor"]).resolve() or eski["dal"] != bilgi["dal"]:
             raise Hata(f"Kaynak çalışma klasöründe ve dalında yeniden çalıştır: {klasor} ({eski['dal']})")
         kart = {alan: eski[alan] for alan in (*METIN_ALANLARI, "alan") if alan in eski}
@@ -355,9 +360,14 @@ def komut_devral(kok: Path, ajan: str, kimden: str | None) -> int:
         if uyarilar:
             raise Hata("\n".join(uyarilar))
         kart_yaz(kayit, ajan, kart)
-        print(f"{ad} → {ajan} devralındı. Çalışma dosyaları değiştirilmedi.")
-        print("\n".join(kart_metni(ajan, kart, False)))
-        return 0
+        return ad, kart
+
+
+def komut_devral(kok: Path, ajan: str, kimden: str | None) -> int:
+    ad, kart = devral(kok, ajan, kimden)
+    print(f"{ad} → {ajan} devralındı. Çalışma dosyaları değiştirilmedi.")
+    print("\n".join(kart_metni(ajan, kart, False)))
+    return 0
 
 
 def komut_devret(kok: Path, ajan: str, kime: str, args: argparse.Namespace) -> int:

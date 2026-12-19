@@ -87,6 +87,16 @@ class ClaudeTestleri(Temel):
             self.assertEqual(self.karar(), ["allow", "deny"])
             self.assertEqual(s.kimlik, "s1")
 
+    def test_proje_disina_yazma_her_modda_sorulur(self):
+        for mod, beklenen in (("sor", ["a.txt", "../disari.txt", ".git/config"]), ("duzenle", ["../disari.txt", ".git/config"]),
+                              ("otomatik", ["../disari.txt", ".git/config"])):
+            with self.subTest(mod):
+                s = self.ac("claude", [claude_izin("Write", {"file_path": y, "content": "x"}, y)
+                                       for y in ("a.txt", "../disari.txt", ".git/config")] + [BITTI], mod=mod)
+                self.assertIn("Write", s.kurallar())
+                self.assertEqual([v.baslik for t, v in s.gonder("x") if t == "izin"], beklenen)
+                self.assertEqual(self.karar(), ["deny" if mod == "sor" else "allow", "deny", "deny"])
+
     def test_otomatik_riskli_isleri_sorar(self):
         s = self.ac("claude", [BITTI], mod="otomatik", kimlik="eski")
         list(s.gonder("x"))
@@ -230,7 +240,7 @@ class AntigravityTestleri(Temel):
         klasor, _, no = s.kimlik.partition(":")
         self.assertEqual(no, "g1")
         ayar = json.loads((self.kok / "kayit" / "antigravity" / klasor / "antigravity-cli" / "settings.json").read_text("utf-8"))
-        self.assertEqual(ayar["permissions"]["ask"], ["command(*)", "write_file(*)"])
+        self.assertEqual(ayar["permissions"]["ask"], ["write_file(*)", "command(*)"])
         with self.assertRaises(ValueError):
             self.ac("antigravity", [], kimlik="../../baska:g1").baslat()
 

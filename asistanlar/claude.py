@@ -11,15 +11,17 @@ class ClaudeOturumu(Oturum):
     BASLIK = "Claude Code"
     KISA, RENK, SIRA = "Claude", "#b4532f", 10
     KOMUT = "claude"
+    YAZMAYI_DENETLE = True
+    DENENEN = "2.1.335"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh", "max"))}
     KIPLER = {"planla": "plan", "sor": "manual", "duzenle": "acceptEdits", "otomatik": "auto"}
 
     def kurallar(self):
         """Sor kuralları kullanıcının kendi izin listesinden önce gelir."""
-        mcp = [f"mcp__{ad}" for ad in self.mcp]
+        hep = [f"mcp__{ad}" for ad in self.mcp] + ["Edit", "Write", "NotebookEdit"]
         if self.mod == "otomatik":
-            return mcp + [f"{kabuk}({k} *)" for kabuk in ("Bash", "PowerShell") for k in RISKLI_KOMUTLAR]
-        return mcp + ["Bash", "PowerShell"] + ([] if self.mod == "duzenle" else ["Edit", "Write", "NotebookEdit"])
+            return hep + [f"{kabuk}({k} *)" for kabuk in ("Bash", "PowerShell") for k in RISKLI_KOMUTLAR]
+        return hep + ["Bash", "PowerShell"]
 
     def baslat(self):
         arglar = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",

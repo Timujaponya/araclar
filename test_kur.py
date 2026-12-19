@@ -1,4 +1,5 @@
 """kur.py testleri (pip'siz, geçici klasöre): python -m unittest test_kur.py"""
+import json
 import os
 import subprocess
 import sys
@@ -7,160 +8,6 @@ import unittest
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parent
-
-
-class DosyaTestleri(unittest.TestCase):
-    def test_oneri_uygula_geri_al_ve_cakisma(self):
-        from degisiklik import Dosya
-        with tempfile.TemporaryDirectory() as d:
-            yol = Path(d).resolve() / "ornek.txt"
-            yol.write_bytes(b"ilk\r\nson\r\n")
-            dosya = Dosya(yol.parent, yol)
-            yeni, fark = dosya.oneri('{"eski":"ilk","yeni":"yeni"}')
-            self.assertIn("+yeni", fark)
-            self.assertEqual(yol.read_bytes(), dosya.eski)
-            dosya.yaz(dosya.eski, yeni)
-            self.assertEqual(yol.read_bytes(), b"yeni\r\nson\r\n")
-            dosya.yaz(yeni, dosya.eski)
-            self.assertEqual(yol.read_bytes(), dosya.eski)
-            yol.write_bytes(b"koru")
-            with self.assertRaises(ValueError):
-                dosya.yaz(dosya.eski, yeni)
-            self.assertEqual(yol.read_bytes(), b"koru")
-            with self.assertRaises(ValueError):
-                Dosya(yol.parent / "proje", yol)
-            with self.assertRaises(ValueError):
-                dosya.oneri('{"eski":"bilinmeyen","yeni":"yeni"}')
-
-
-class SohbetTestleri(unittest.TestCase):
-    def test_akis_ve_paylasim(self):
-        import time
-        from unittest.mock import patch
-        try:
-            import sohbet as s
-        except ModuleNotFoundError as hata:
-            if hata.name in ("tkinter", "_tkinter"):
-                self.skipTest("Tk yok")
-            raise
-        try:
-            p = s.tk.Tk()
-        except s.tk.TclError:
-            self.skipTest("Görüntü birimi yok")
-        p.withdraw()
-        self.addCleanup(p.destroy)
-        db = s.veritabani(":memory:")
-        self.addCleanup(db.close)
-        db.execute("INSERT INTO proje VALUES (?)", (str(KOK),))
-        def akis(ajan, yol, istem, model, iptal):
-            yield "metin", "İlk parça"
-            if ajan == "codex":
-                iptal.wait(3)
-            yield "metin", " ve son"
-        def bekle(kosul):
-            son = time.monotonic() + 4
-            while not kosul() and time.monotonic() < son:
-                p.update()
-                time.sleep(0.01)
-            self.assertTrue(kosul())
-        with (patch.object(s.cekirdek, "projeleri_oku", return_value=[]),
-              patch.object(s.baglanti, "durum", return_value=["model"]),
-              patch.object(s.baglanti, "akis", side_effect=akis) as istek):
-            app = s.Calisma(p, db)
-            app.girdi.insert("1.0", "Selam")
-            app.bas()
-            bekle(lambda: "İlk parça" in app.metin.get("1.0", "end"))
-            app.bas()
-            bekle(lambda: app.iptal is None)
-            self.assertIn("Durduruldu", s.baglam(db, app.no))
-            app.ajan.set("Antigravity")
-            app.girdi.insert("1.0", "devam")
-            with patch.object(s.messagebox, "askyesno", return_value=False):
-                app.bas()
-            self.assertEqual(istek.call_count, 1)
-            with patch.object(s.messagebox, "askyesno", return_value=True):
-                app.bas()
-            bekle(lambda: app.iptal is None)
-            self.assertIn("İlk parça", istek.call_args.args[2])
-            app.ac(app.no)
-            self.assertIn("İlk parça ve son", app.metin.get("1.0", "end"))
-
-    def test_oneri_onaysiz_yazilmaz_ve_geri_alinir(self):
-        import time
-        from unittest.mock import patch
-        try:
-            import sohbet as s
-        except ModuleNotFoundError as hata:
-            if hata.name in ("tkinter", "_tkinter"):
-                self.skipTest("Tk yok")
-            raise
-        try:
-            p = s.tk.Tk()
-        except s.tk.TclError:
-            self.skipTest("Görüntü birimi yok")
-        self.addCleanup(p.destroy)
-        gecici = tempfile.TemporaryDirectory()
-        self.addCleanup(gecici.cleanup)
-        kok = Path(gecici.name).resolve()
-        yol = kok / "ornek.txt"
-        yol.write_bytes(b"ilk\r\nson\r\n")
-        db = s.veritabani(":memory:")
-        self.addCleanup(db.close)
-        db.execute("INSERT INTO proje VALUES (?)", (str(kok),))
-        klasorler, yanitlar = [], []
-        def akis(ajan, klasor, istem, model, iptal):
-            klasorler.append(klasor)
-            yield "metin", yanitlar[-1]
-        def bekle(kosul):
-            son = time.monotonic() + 4
-            while not kosul() and time.monotonic() < son:
-                p.update()
-                time.sleep(0.01)
-            self.assertTrue(kosul())
-        def kutular():
-            return [w for w in p.winfo_children() if isinstance(w, s.tk.Toplevel)]
-        def dugmeler(w):
-            for c in w.winfo_children():
-                if isinstance(c, s.tk.Button):
-                    yield c
-                yield from dugmeler(c)
-        def bas(ad):
-            next(d for d in dugmeler(kutular()[0]) if d["text"] == ad).invoke()
-            bekle(lambda: not kutular())
-        with (patch.object(s.cekirdek, "projeleri_oku", return_value=[]),
-              patch.object(s.baglanti, "durum", return_value=[]),
-              patch.object(s.baglanti, "akis", side_effect=akis),
-              patch.object(s.filedialog, "askopenfilename", return_value=str(yol)),
-              patch.object(s.messagebox, "askyesno", return_value=True) as onay,
-              patch.object(s.messagebox, "showwarning") as uyari):
-            app = s.Calisma(p, db)
-            def iste(yanit):
-                yanitlar.append(yanit)
-                app.dosya_sec()
-                app.girdi.insert("1.0", "değiştir")
-                app.bas()
-            onay.return_value = False  # paylaşım reddedilirse istek gitmez
-            iste("")
-            self.assertEqual([], klasorler)
-            app.dosya_sec()
-            app.girdi.delete("1.0", "end")
-            onay.return_value = True
-            iste('{"eski":"ilk","yeni":"yeni"}')
-            bekle(kutular)
-            self.assertNotEqual(kok, klasorler[-1])  # asistan proje klasöründe çalışmaz
-            self.assertEqual(b"ilk\r\nson\r\n", yol.read_bytes())
-            bas("Vazgeç")
-            self.assertEqual(b"ilk\r\nson\r\n", yol.read_bytes())
-            iste('{"eski":"ilk","yeni":"yeni"}')
-            bekle(kutular)
-            bas("Dosyaya uygula")
-            self.assertEqual(b"yeni\r\nson\r\n", yol.read_bytes())
-            app.geri_al()
-            self.assertEqual(b"ilk\r\nson\r\n", yol.read_bytes())
-            iste("JSON değil")
-            bekle(lambda: uyari.called)
-            self.assertFalse(kutular())
-            self.assertEqual(b"ilk\r\nson\r\n", yol.read_bytes())
 
 
 class BaglantiTestleri(unittest.TestCase):
@@ -302,12 +149,24 @@ class KurulumTestleri(unittest.TestCase):
         self.assertIn("--evet", cikti)
         self.assertFalse((self.klasor / "pano").exists())
 
+    @unittest.skipUnless(os.name == "nt", "Windows kısayolu")
+    def test_baslat_kisayolu(self):
+        import kur
+        dosya = self.tmp / "Araçlar.lnk"
+        self.assertIn("eklendi", kur.kisayol_yaz(dosya, self.klasor))
+        self.assertIn("pythonw.exe".encode("utf-16-le"), dosya.read_bytes())
+
     def test_yukle_calisan_komutlar_ve_kaldir(self):
+        self.klasor.mkdir()
+        (self.klasor / "sohbet.py").write_text("eski", encoding="utf-8")
         kod, cikti = self.kur("yukle", "--path-ekleme", "--pip-yok", "--evet", "--ayar", str(self.ayar))
         self.assertEqual(0, kod, cikti)
         self.assertFalse((self.klasor / "pano" / "test_cekirdek.py").exists())  # testler kurulmaz
         self.assertTrue((self.klasor / "asistanlar" / "claude.py").exists())
         self.assertTrue((self.klasor / "pencere" / "web" / "pencere.js").exists())
+        self.assertFalse((self.klasor / "sohbet.py").exists())  # önceki sürümün dosyası güncellemede kalkar
+        if subprocess.run(["git", "-C", str(KOK), "rev-parse", "HEAD"], capture_output=True).returncode == 0:
+            self.assertEqual(len(json.loads((self.klasor / "kurulum.json").read_text("utf-8"))["commit"]), 40)
         kod, cikti = self.komut("araclar", "--help")
         self.assertEqual(0, kod, cikti)
         for ad in ("Pano", "Skills", "Bakım ve temizlik", "Devir", "Rehber"):

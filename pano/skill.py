@@ -215,3 +215,35 @@ def kur(yol, veri, adlar, ajanlar=None, *, uygula=False):
         return sonuc
     except (OSError, ValueError, c.devir.Hata) as hata:
         raise c.Hata(f"Skill kurulamadı: {hata}") from hata
+
+
+def acik_mi(kok, ad, ajan):
+    return any((Path(kok) / dizin / ad / "SKILL.md").is_file() for dizin, ajanlar in KOKLER.items() if ajan in ajanlar)
+
+
+def kaldir(yol, ad, ajan):
+    """Kütüphaneden kurulan kopyayı projeden kaldırır. Değiştirilmiş ya da projeye ait dosyaya dokunmaz."""
+    ad_dogrula(ad)
+    kok = kok_bul(yol)
+    if ajan == "antigravity" and (kok / ".agents/skills" / ad / "SKILL.md").is_file():
+        raise c.Hata("Antigravity bu skill'i Codex ile ortak klasörden okuyor. Codex'te kapatınca ikisinde de kapanır.")
+    try:
+        kayit = Path(c.devir.git(kok, "rev-parse", "--absolute-git-dir")) / "pano-skills.json"
+        izler = json.loads(kayit.read_text("utf-8")) if kayit.exists() else {}
+        silinecek = []
+        for dizin, ajanlar in KOKLER.items():
+            goreli = f"{dizin}/{ad}/SKILL.md"
+            dosya = kok / goreli
+            if ajan not in ajanlar or not dosya.is_file():
+                continue
+            if dosya.resolve() != dosya or izler.get(goreli) != ozet(dosya.read_bytes()):
+                raise c.Hata(f"Bu dosya kütüphaneden kurulmamış ya da sonradan değişmiş, korunuyor: {goreli}")
+            silinecek.append((dosya, goreli))
+        for dosya, goreli in silinecek:
+            dosya.unlink()
+            if not any(dosya.parent.iterdir()):
+                dosya.parent.rmdir()
+            izler.pop(goreli)
+            c.devir.yaz_atomik(kayit, json.dumps(izler, indent=2))
+    except (OSError, ValueError, c.devir.Hata) as hata:
+        raise c.Hata(f"Skill kapatılamadı: {hata}") from hata

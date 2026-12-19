@@ -1,4 +1,5 @@
 """Araçlar ana menüsü."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -63,20 +64,24 @@ def uygulama():
                 proje = ekran.secili
 
 
+def konsolsuz():
+    """Gizli konsollu bir süreçte çalıştırır; git ve asistan süreçleri kendi konsolunu açıp göz kırpmaz."""
+    import ctypes
+    r = subprocess.run([str(Path(sys.executable).with_name("python.exe")), str(Path(__file__).resolve()), *sys.argv[1:]],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW,
+                       env={**os.environ, "PYTHONUTF8": "1"})
+    if r.returncode:
+        ctypes.windll.user32.MessageBoxW(None, r.stderr.decode("utf-8", "replace")[-1000:] or "Araçlar açılamadı.", "Araçlar", 0x10)
+    return r.returncode
+
+
 def main():
+    if sys.stdout is None:  # Başlat menüsü kısayolu pythonw ile açar
+        return konsolsuz()
     sys.stdout.reconfigure(encoding="utf-8")
-    if sys.argv[1:2] == ["sohbet"] and sys.argv[2:3] != ["--eski"]:
+    if sys.argv[1:2] == ["sohbet"]:
         from pencere import sunucu
         return sunucu.main(sys.argv[2:])
-    if sys.argv[1:2] == ["sohbet"]:
-        try:
-            import sohbet
-        except ModuleNotFoundError as hata:
-            if hata.name != "tkinter":
-                raise
-            print("Bu Python kurulumunda Tkinter yok. Grafik ekran için Tk desteğini kur.")
-            return 1
-        return sohbet.main()
     if sys.argv[1:2] == ["baglanti"]:
         import baglanti
         return baglanti.main(sys.argv[2:])
@@ -98,7 +103,7 @@ def main():
         print("\n  q   Çıkış")
         if "--help" in sys.argv:
             print("  araclar --metin   Basit menü")
-            print("  araclar sohbet    Sohbet penceresi (önceki ekran: --eski)")
+            print("  araclar sohbet    Sohbet penceresi")
             print("  araclar baglanti   Asistan durumları ve canlı sohbet denemesi")
             return 0
         try:
