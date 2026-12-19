@@ -25,7 +25,8 @@ class AcpOturumu(Oturum):
         self.kanal.istek("initialize", {
             "protocolVersion": 1, "clientInfo": {"name": "araclar", "version": "0.7.0"},
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}})
-        ortak = {"cwd": str(self.kok), "mcpServers": []}
+        ortak = {"cwd": str(self.kok), "mcpServers": [
+            {"type": "http", "name": ad, "url": url, "headers": []} for ad, url in self.mcp.items()]}
         eski = self.acp_kimligi()
         if eski:
             self.acilis = self.kanal.istek("session/load", {"sessionId": eski, **ortak}) or {}

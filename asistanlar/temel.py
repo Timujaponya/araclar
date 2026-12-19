@@ -27,7 +27,7 @@ class BaglantiKoptu(RuntimeError):
 @dataclass
 class Izin:
     tur: str        # komut | dosya | arac
-    baslik: str     # çalışacak komut, yazılacak dosya ya da araç adı
+    baslik: str     # çalışacak komut, yazılacak dosya ya da araç (MCP için "sunucu · araç")
     ayrinti: str = ""
     ham: dict = field(default_factory=dict, repr=False)
     yanitlandi: bool = False
@@ -80,13 +80,14 @@ class Oturum:
     SKILL_ONEKI = "/"
     LISTELER = {"skill": "skiller", "mcp": "mcpler", "model": "modeller", "kota": "kota_oku"}
 
-    def __init__(self, kok, mod="sor", kimlik=None, model=None, kayit=None, **secenekler):
+    def __init__(self, kok, mod="sor", kimlik=None, model=None, kayit=None, mcp=None, **secenekler):
         self.mod_denetle(mod)
         self.kok, self.mod, self.kimlik, self.model = Path(kok), mod, kimlik, model
         for ad, deger in secenekler.items():
             if ad not in self.SECENEKLER or deger not in self.SECENEKLER[ad].degerler:
                 raise ValueError(f"{self.BASLIK} bu ayarı desteklemiyor: {ad}={deger}")
         self.secenekler = secenekler
+        self.mcp = dict(mcp or {})  # pencerenin paylaştırdığı HTTP MCP sunucuları: {ad: adres}; araçları her modda sorulur
         self.kayit = Path(kayit) if kayit else Path.home() / ".config" / "araclar"
         self.kanal = None
         self.bekleyen = None

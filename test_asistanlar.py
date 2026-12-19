@@ -224,7 +224,7 @@ class AntigravityTestleri(Temel):
 
     def test_otomatik_kural_kalibi(self):
         s = self.ac("antigravity", [], mod="otomatik")
-        kalip = s.kurallar()[0][len("command(regex:"):-1]
+        kalip = s.kurallar()[-1][len("command(regex:"):-1]
         for komut in ("git commit -m x", "cd a; git  push", "rm a.txt", "Remove-Item a", "echo a && del b"):
             self.assertRegex(komut, f"^(?:{kalip})$".replace("(?:(?i)", "(?i:"))
         for komut in ("git status", "npm run format", "python model.py", "git log"):
@@ -257,6 +257,28 @@ class SozlesmeTestleri(Temel):
         komutlar = {"method": "session/update", "params": {"update": {
             "sessionUpdate": "available_commands_update", "availableCommands": [{"name": "browser"}]}}}
         self.assertEqual(self.ac("antigravity", [komutlar], AntigravityTestleri.YANIT).liste("skill")[0].ad, "browser")
+
+    def test_ortak_mcp_baglanir_ve_her_modda_sorulur(self):
+        mcp = {"tarayici": "http://localhost:1/mcp"}
+        s = self.ac("claude", [claude_izin("mcp__tarayici__browser_click", {"target": "e3"}), BITTI], mod="otomatik", mcp=mcp)
+        self.assertEqual([v.baslik for t, v in s.gonder("x") if t == "izin"], ["tarayici · browser_click"])
+        komut = SahteKanal.son.komut
+        self.assertEqual(json.loads(komut[komut.index("--mcp-config") + 1])["mcpServers"]["tarayici"]["url"], mcp["tarayici"])
+        self.assertIn("mcp__tarayici", json.loads(komut[komut.index("--settings") + 1])["permissions"]["ask"])
+        istek = {"id": 4, "method": "mcpServer/elicitation/request", "params": {
+            "threadId": "t1", "serverName": "tarayici", "_meta": {"codex_approval_kind": "mcp_tool_call", "tool_name": "browser_click"}}}
+        s = self.ac("codex", [istek, {"method": "turn/completed", "params": {"threadId": "t1", "turn": {"status": "completed"}}}],
+                    CodexTestleri.YANIT, mcp=mcp)
+        for tur, veri in s.gonder("x"):
+            if tur == "izin":
+                self.assertEqual(veri.baslik, "tarayici · browser_click")
+                s.yanitla(veri, True)
+        self.assertIn({"id": 4, "result": {"action": "accept", "content": {}}}, SahteKanal.son.giden)
+        self.assertIn("tarayici", dict(SahteKanal.son.istekler)["thread/start"]["config"]["mcp_servers"])
+        s = self.ac("antigravity", [], AntigravityTestleri.YANIT, mod="otomatik", mcp=mcp)
+        self.assertIn("mcp(tarayici/*)", s.kurallar())
+        s.baslat()
+        self.assertEqual(dict(SahteKanal.son.istekler)["session/new"]["mcpServers"][0]["name"], "tarayici")
 
 
 ACP_SUNUCU = '''

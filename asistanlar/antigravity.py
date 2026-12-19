@@ -18,10 +18,11 @@ class AntigravityOturumu(AcpOturumu):
     KIPLER = {"planla": "plan", "sor": "default", "duzenle": "accept-edits", "otomatik": "auto"}
 
     def kurallar(self):
+        mcp = [f"mcp({ad}/*)" for ad in self.mcp]
         if self.mod == "otomatik":  # Windows'ta kural komut satırının tamamıyla eşleşmeli
             kalip = "|".join(re.escape(k).replace(r"\ ", r"\s+") for k in RISKLI_KOMUTLAR)
-            return [rf"command(regex:(?i)(.*[^\w-])?({kalip})([^\w-].*)?)"]
-        return ["command(*)"] + ([] if self.mod == "duzenle" else ["write_file(*)"])
+            return mcp + [rf"command(regex:(?i)(.*[^\w-])?({kalip})([^\w-].*)?)"]
+        return mcp + ["command(*)"] + ([] if self.mod == "duzenle" else ["write_file(*)"])
 
     def arglar(self):
         return ("acp", "--gemini-dir", str(self.klasor))
@@ -55,6 +56,9 @@ class AntigravityOturumu(AcpOturumu):
         ham = super().izin(no, p).ham
         if "CommandLine" in girdi:
             return Izin("komut", girdi["CommandLine"], girdi.get("toolSummary", ""), ham)
+        if "ServerName" in girdi and "ToolName" in girdi:
+            return Izin("arac", f"{girdi['ServerName']} · {girdi['ToolName']}",
+                        json.dumps(girdi.get("Arguments") or {}, ensure_ascii=False, indent=1), ham)
         yol = girdi.get("Path") or girdi.get("TargetFile")
         metin = json.dumps(girdi, ensure_ascii=False, indent=1)
         if yol and arac.get("kind") != "read" and not ad.startswith(("read", "view", "list")):

@@ -15,9 +15,10 @@ class ClaudeOturumu(Oturum):
 
     def kurallar(self):
         """Sor kuralları kullanıcının kendi izin listesinden önce gelir."""
+        mcp = [f"mcp__{ad}" for ad in self.mcp]
         if self.mod == "otomatik":
-            return [f"{kabuk}({k} *)" for kabuk in ("Bash", "PowerShell") for k in RISKLI_KOMUTLAR]
-        return ["Bash", "PowerShell"] + ([] if self.mod == "duzenle" else ["Edit", "Write", "NotebookEdit"])
+            return mcp + [f"{kabuk}({k} *)" for kabuk in ("Bash", "PowerShell") for k in RISKLI_KOMUTLAR]
+        return mcp + ["Bash", "PowerShell"] + ([] if self.mod == "duzenle" else ["Edit", "Write", "NotebookEdit"])
 
     def baslat(self):
         arglar = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
@@ -25,6 +26,9 @@ class ClaudeOturumu(Oturum):
                   "--permission-prompt-tool", "stdio", "--permission-mode", self.KIPLER[self.mod],
                   "--disallowedTools", "AskUserQuestion",
                   "--settings", json.dumps({"permissions": {"ask": self.kurallar()}})]
+        if self.mcp:
+            arglar += ["--mcp-config", json.dumps({"mcpServers": {
+                ad: {"type": "http", "url": url} for ad, url in self.mcp.items()}})]
         if self.secenekler.get("efor"):
             arglar += ["--effort", self.secenekler["efor"]]
         if self.model:
@@ -112,6 +116,8 @@ class ClaudeOturumu(Oturum):
                 ayrinti = "\n".join([*("- " + s for s in girdi.get("old_string", "").splitlines()),
                                      *("+ " + s for s in girdi.get("new_string", "").splitlines())])
             return Izin("dosya", girdi.get("file_path") or girdi.get("notebook_path", ""), ayrinti, ham)
+        if ad.startswith("mcp__"):
+            ad = " · ".join(ad.split("__", 2)[1:])
         return Izin("arac", ad, json.dumps(girdi, ensure_ascii=False, indent=1), ham)
 
     def izin_gonder(self, izin, kabul, neden=RET):

@@ -1,4 +1,5 @@
 """Codex adaptörü: codex app-server (0.179.0 ile denendi)."""
+import json
 import uuid
 
 from .temel import BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda
@@ -25,6 +26,8 @@ class CodexOturumu(Oturum):
         self.yaz({"method": "initialized", "params": {}})
         onay, alan = self.KIPLER[self.mod]
         ayar = {"cwd": str(self.kok), "approvalPolicy": onay, "approvalsReviewer": "user", "sandbox": alan}
+        if self.mcp:
+            ayar["config"] = {"mcp_servers": {ad: {"url": url} for ad, url in self.mcp.items()}}
         if self.model:
             ayar["model"] = self.model
         if self.kimlik:
@@ -116,10 +119,16 @@ class CodexOturumu(Oturum):
             degisen = ogeler.get(p.get("itemId"), {}).get("changes") or []
             return Izin("dosya", ", ".join(d.get("path", "") for d in degisen) or p.get("grantRoot") or "Dosya değişikliği",
                         "\n".join(d.get("diff", "") for d in degisen) or p.get("reason") or "", ham)
+        ek = p.get("_meta") or {}
+        if olay["method"] == "mcpServer/elicitation/request" and ek.get("codex_approval_kind") == "mcp_tool_call":
+            return Izin("arac", f"{p['serverName']} · {ek.get('tool_name', '')}",
+                        json.dumps(ek.get("tool_params") or {}, ensure_ascii=False, indent=1), {**ham, "mcp": True})
         return None
 
     def izin_gonder(self, izin, kabul):
-        self.yaz({"id": izin.ham["no"], "result": {"decision": "accept" if kabul else "decline"}})
+        karar = "accept" if kabul else "decline"
+        self.yaz({"id": izin.ham["no"], "result": {"action": karar, "content": {} if kabul else None}
+                  if izin.ham.get("mcp") else {"decision": karar}})
 
     def durdur_gonder(self):
         if getattr(self, "tur_no", None):
