@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from asistanlar.temel import Izin, Kota, KotaBitti, Oturum
-from pencere import gerial, merkez
+from pencere import gerial, isler, merkez
 from pencere.sunucu import Sunucu, acik_pencere
 
 
@@ -160,8 +160,9 @@ class MerkezTestleri(Temel):
     def test_ayni_klasorde_tek_yazan(self):
         m = self.ac()
         no = m.gonder("bekle", yol=str(self.kok), ajan="sahte")["no"]
-        with self.assertRaisesRegex(merkez.Hata, "Sahte çalışıyor"):
-            m.gonder("selam", yol=str(self.kok), ajan="ikinci")
+        soru = m.gonder("selam", yol=str(self.kok), ajan="ikinci", yer="yine")["sor"]  # pencere içi çakışma geçilemez
+        self.assertIn("Sahte çalışıyor", soru["metin"])
+        self.assertEqual([s[0] for s in soru["secenekler"]], ["kopya"])
         m.gonder("selam", yol=str(self.kok), ajan="ikinci", mod="planla")
         with self.assertRaises(merkez.Hata):
             m.sil(no)
@@ -208,6 +209,180 @@ class MerkezTestleri(Temel):
         m.gonder("devam", no=1)
         self.bitir(m)
         self.assertIn("Kullanıcı: soru", Ikinci.gelen[-1])
+
+
+class DevirTestleri(Temel):
+    def kartlar(self):
+        return isler.kartlar(self.kok)
+
+    def test_kart_her_turda_guncellenir_ve_asistanla_degisir(self):
+        m = self.ac()
+        no = m.gonder("yaz", yol=str(self.kok), ajan="sahte")["no"]
+        oge = self.izin(m, no)
+        (ad, kart), = self.kartlar().items()
+        self.assertEqual((ad.partition("-")[0], kart["durum"], kart["gorev"]), ("sahte", "aktif", "yaz"))
+        m.yanitla(no, oge["no"], True)
+        self.bitir(m)
+        kart = self.kartlar()[ad]
+        self.assertEqual((kart["durum"], kart["alan"]), ("beklemede", ["a.txt"]))
+        m.sec(no, "ikinci", "sor")
+        m.gonder("kota", no=no)
+        self.bitir(m)
+        self.assertIn("a.txt", Ikinci.gelen[-1])  # commit edilmemiş dosyalar devralana söylenir
+        yeni = next(a for a in self.kartlar() if a.startswith("ikinci-"))
+        self.assertEqual(self.kartlar()[ad]["devralan"], yeni)
+        self.assertIn("Yarıda kesildi", self.kartlar()[yeni]["sonraki"])
+        self.assertEqual(m.bekleyenler()["isler"], [])  # kendi sohbetleri dış iş sayılmaz
+        m.bitir(no)
+        self.assertEqual((self.kartlar()[yeni]["durum"], m.liste()["sohbetler"][0]["hal"]), ("bitti", "bitti"))
+
+    def test_disaridaki_is_devralinir(self):
+        devir = isler.devir
+        kart = {"gorev": "Toplamayı düzelt", "sonraki": "a.txt testini çalıştır", "durum": "beklemede", "zaman": devir.simdi(), **devir.git_bilgisi(self.kok)}
+        devir.kart_yaz(devir.kayit_klasoru(self.kok), "codex", kart)
+        m = self.ac()
+        m.klasor_ekle(str(self.kok))
+        b = m.bekleyenler()
+        self.assertEqual([(i["kart"], i["baslik"]) for i in b["isler"]], [("codex", "Toplamayı düzelt")])
+        self.assertEqual(b["projeler"][0]["yol"], str(self.kok))
+        no = m.devral(str(self.kok), "codex", "sahte", ek="acele et")["no"]
+        self.bitir(m)
+        self.assertIn("a.txt testini çalıştır", Sahte.gelen[-1])
+        self.assertTrue(Sahte.gelen[-1].endswith("acele et"))
+        self.assertEqual(m.sohbet(no)["baslik"], "Toplamayı düzelt")
+        self.assertTrue(self.kartlar()["codex"]["devralan"].startswith("sahte-"))
+        with self.assertRaises(merkez.Hata):
+            m.devral(str(self.kok), "codex", "ikinci")
+
+    def test_disarida_calisan_varken_sorar_ve_ayri_kopya_acar(self):
+        devir = isler.devir
+        kart = {"gorev": "x", "durum": "aktif", "zaman": devir.simdi(), **devir.git_bilgisi(self.kok)}
+        devir.kart_yaz(devir.kayit_klasoru(self.kok), "codex", kart)
+        m = self.ac()
+        soru = m.gonder("selam", yol=str(self.kok), ajan="sahte")["sor"]
+        self.assertEqual([s[0] for s in soru["secenekler"]], ["kopya", "yine"])
+        self.assertEqual(m.liste()["sohbetler"], [])
+        no = m.gonder("selam", yol=str(self.kok), ajan="sahte", yer="kopya")["no"]
+        self.bitir(m)
+        kopya = Path(m.sohbet(no)["yol"])
+        self.assertNotEqual(kopya, self.kok)
+        self.assertTrue((kopya / "a.txt").is_file())
+        self.assertNotIn("sor", m.gonder("selam", yol=str(self.kok), ajan="sahte", yer="yine"))
+        self.bitir(m)
+
+    def test_giris_hatasi_ne_yapilacagini_soyler(self):
+        def tur(s, mesaj):
+            raise RuntimeError("Failed to authenticate")
+            yield
+        m = self.ac()
+        with patch.object(Sahte, "tur", tur):
+            no = m.gonder("selam", yol=str(self.kok), ajan="sahte")["no"]
+            self.bitir(m)
+        self.assertIn("giriş yap", m.sohbet(no)["turlar"][0]["durum"])
+
+    def test_skill_ac_kapat(self):
+        m = self.ac()
+        s = m._skill()
+        veri = {"skiller": {"inceleme": s.kayit("inceleme", "Kodu okur", "", "Oku", ["claude"])}}
+        with patch.object(s, "oku", return_value=veri), patch.object(merkez, "ADAPTORLER", {"claude": Sahte, "codex": Ikinci}):
+            self.assertEqual(m.skill_ac(str(self.kok), "inceleme", "claude", True)["kutuphane"][0]["asistanlar"], {"claude": True, "codex": False})
+            self.assertTrue((self.kok / ".claude/skills/inceleme/SKILL.md").is_file())
+            self.assertFalse(m.skill_ac(str(self.kok), "inceleme", "claude", False)["kutuphane"][0]["asistanlar"]["claude"])
+            with self.assertRaises(merkez.Hata):
+                m.skill_ac(str(self.kok), "yok", "claude", True)
+
+    def test_ikinci_gorus_asistani_degistirmez(self):
+        m = self.ac()
+        no = m.gonder("selam", yol=str(self.kok), ajan="sahte", mod="duzenle")["no"]
+        self.bitir(m)
+        m.incele(no, "ikinci")
+        self.bitir(m)
+        s = m.sohbet(no)
+        self.assertEqual((s["ajan"], s["mod"], [t["ajan"] for t in s["turlar"]]), ("sahte", "duzenle", ["sahte", "ikinci"]))
+        m.gonder("devam", no=no)
+        self.bitir(m)
+        self.assertIn("İkinci: bir iki", Sahte.gelen[-1])
+
+    def test_onceki_yanita_donus(self):
+        m = self.ac()
+        no = m.gonder("yaz", yol=str(self.kok), ajan="sahte")["no"]
+        m.yanitla(no, self.izin(m, no)["no"], True)
+        self.bitir(m)
+        with patch.object(Sahte, "tur", lambda s, mesaj: iter([(s.kok / "b.txt").write_text("yeni") and ("metin", "x")])):
+            m.gonder("ikinci", no=no)
+            self.bitir(m)
+        ilk = m.sohbet(no)["turlar"][0]["no"]
+        (self.kok / "a.txt").write_bytes(b"elle")
+        with self.assertRaisesRegex(merkez.Hata, "a.txt"):
+            m.geri_al(no, ilk)
+        self.assertTrue((self.kok / "b.txt").exists())
+        (self.kok / "a.txt").write_bytes("bir\nüç\n".encode())
+        m.geri_al(no, ilk)
+        self.assertEqual((self.kok / "a.txt").read_bytes(), b"bir\niki\n")
+        self.assertFalse((self.kok / "b.txt").exists())
+
+    def test_ani_kapanma_karti_beklemeye_alir(self):
+        m = self.ac()
+        no = m.gonder("selam", yol=str(self.kok), ajan="sahte")["no"]
+        self.bitir(m)
+        with m.db:
+            m.db.execute("UPDATE tur SET durum='çalışıyor'")
+        m.kapat()
+        m = self.ac()
+        self.assertEqual(m.liste()["sohbetler"][0]["hal"], "yarım")
+        kart, = self.kartlar().values()
+        self.assertEqual(kart["durum"], "beklemede")
+        self.assertIn("aniden kapandı", kart["sonraki"])
+
+
+class SurumTestleri(Temel):
+    def test_ana_dal_ilerleyince_uyarir(self):
+        def git(*a):
+            return isler.devir.git(self.kok, *a)
+        git("branch", "-M", "main")
+        kurulum = self.kayit / "kurulum.json"
+        kurulum.write_text(json.dumps({"depo": str(self.kok / ".git"), "commit": git("rev-parse", "HEAD")}), "utf-8")
+        self.assertEqual(isler.yeni_surum(kurulum), "")
+        (self.kok / "a.txt").write_text("yeni", "utf-8")
+        git("commit", "-qam", "yeni")
+        self.assertIn("kur.py yukle", isler.yeni_surum(kurulum))
+        self.assertEqual(isler.yeni_surum(self.kayit / "yok.json"), "")
+
+
+class AyarTestleri(Temel):
+    def test_ayar_mcp_ve_tarayici_oturuma_gider(self):
+        m = self.ac()
+        with self.assertRaises(merkez.Hata):
+            m.ayar_yaz(mod="otomatik")
+        with self.assertRaises(merkez.Hata):
+            m.mcp_yaz("uzak", "http://ornek.com/mcp")
+        m.mcp_yaz("belge", "https://ornek.com/mcp")
+        m.mcp_yaz("kapali", "https://ornek.com/mcp", acik=False)
+        m.ayar_yaz(tarayici=True)
+        m.ayar_yaz(ajan="sahte", model="hizli")
+        cikti = self.kayit / "tarayici-cikto"
+        cikti.mkdir()
+        m.tarayici.cikti = cikti
+
+        def tur(s, mesaj):
+            s.kullanilan = s.mcp, s.model
+            izin = Izin("arac", "tarayici · browser_take_screenshot")
+            yield "izin", izin
+            (cikti / "a.png").write_bytes(b"resim")
+            yield "metin", "oldu"
+        with patch.object(m.tarayici, "ac", return_value="http://localhost:1/mcp"), patch.object(Sahte, "tur", tur):
+            no = m.gonder("dene", yol=str(self.kok), ajan="sahte")["no"]
+            m.yanitla(no, self.izin(m, no)["no"], True)
+            self.bitir(m)
+        self.assertEqual(m.oturumlar[no].oturum.kullanilan,
+                         ({"belge": "https://ornek.com/mcp", "tarayici": "http://localhost:1/mcp"}, "hizli"))
+        resim = next(o for o in m.sohbet(no)["turlar"][0]["ogeler"] if o["tur"] == "resim")
+        self.assertTrue(m.resim(no, resim["ad"])["veri"].startswith("data:image/png;base64,"))
+        with self.assertRaises(merkez.Hata):
+            m.resim(no, "../../sohbetler.sqlite3")
+        m.hepsini_sil()
+        self.assertEqual(m.liste()["sohbetler"], [])
+        self.assertFalse((self.kayit / "goruntuler" / str(no)).exists())
 
 
 class GeriAlTestleri(Temel):

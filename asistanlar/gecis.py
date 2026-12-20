@@ -6,8 +6,9 @@ BAGLAM = 12000  # geçişte aktarılan en fazla karakter
 
 
 class Sohbet:
-    def __init__(self, kok, ajan=None, mod="sor", durum=None, **ortak):
+    def __init__(self, kok, ajan=None, mod="sor", durum=None, secenekler=None, **ortak):
         durum = durum or {}
+        self.secenekler = secenekler or {}  # {asistan: {"model": ..., "efor": ...}}
         self.kok, self.ortak = kok, ortak
         self.gecmis = [tuple(k) for k in durum.get("gecmis", [])]  # ("kullanici" | asistan, metin)
         self.kimlikler = dict(durum.get("kimlikler", {}))
@@ -24,7 +25,8 @@ class Sohbet:
         mod = mod or self.mod
         if mod not in ADAPTORLER[ajan].KIPLER:
             mod = "sor"
-        yeni = oturum_ac(ajan, self.kok, mod=mod, kimlik=self.kimlikler.get(ajan), **self.ortak, **secenek)
+        yeni = oturum_ac(ajan, self.kok, mod=mod, kimlik=self.kimlikler.get(ajan),
+                          **self.ortak, **{**self.secenekler.get(ajan, {}), **secenek})
         self.kapat()
         self.oturum, self.ajan, self.mod = yeni, ajan, mod
         return mod

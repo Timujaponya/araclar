@@ -17,6 +17,7 @@
 <symbol id="i-dur" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor"/></symbol>
 <symbol id="i-tamam" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 <symbol id="i-kutu" viewBox="0 0 24 24"><path d="M4 8h16v11H4z"/><path d="M9 8V5h6v3M4 13h16"/></symbol>
+<symbol id="i-ayar" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
 <symbol id="i-liste" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-sil" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
 </svg>
@@ -24,18 +25,22 @@
 <div class="konumlu"><button type="button" id="proje" class="proje" aria-haspopup="true" aria-expanded="false"></button><div id="proje-menu" class="menu asagi" hidden></div></div>
 <button type="button" id="yeni" class="dugme sola"><svg aria-hidden="true"><use href="#i-arti"/></svg>Yeni sohbet</button>
 <div id="sohbetler"></div>
-<button type="button" id="araclar" class="satir"><svg aria-hidden="true"><use href="#i-kutu"/></svg>Araçlar</button>
+<div><button type="button" id="araclar" class="satir"><svg aria-hidden="true"><use href="#i-kutu"/></svg>Araçlar</button>
+<button type="button" id="ayarlar" class="satir"><svg aria-hidden="true"><use href="#i-ayar"/></svg>Ayarlar</button></div>
 </nav>
 <main>
 <header>
 <button type="button" id="yan-ac" class="simge" aria-label="Sohbet listesi" aria-expanded="false"><svg aria-hidden="true"><use href="#i-liste"/></svg></button>
 <div class="baslik"><h1 id="baslik"></h1><span id="alt"></span></div>
+<button type="button" id="bitir" class="dugme" hidden>Bitti</button>
 <button type="button" id="sil" class="simge" aria-label="Sohbeti sil" title="Sohbeti sil" hidden><svg aria-hidden="true"><use href="#i-sil"/></svg></button>
 </header>
 <p id="uyari" role="alert" hidden></p>
 <div id="govde" tabindex="-1"><div id="icerik"></div></div>
 <form id="yazma" autocomplete="off" hidden>
+<section id="soru" class="kart acik" aria-label="Onay gerekiyor" hidden></section>
 <div class="kutu">
+<div id="skill-menu" class="menu" hidden></div>
 <div id="ajan-menu" class="menu" hidden></div><div id="mod-menu" class="menu" hidden></div>
 <p id="bilgi" role="status" hidden></p>
 <label for="mesaj" class="gizli">Mesaj</label>

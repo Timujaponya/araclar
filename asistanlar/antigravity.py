@@ -16,14 +16,16 @@ class AntigravityOturumu(AcpOturumu):
     BASLIK = "Antigravity"
     RENK, SIRA = "#2450c8", 30
     KOMUT = "agy"
+    YAZMAYI_DENETLE = True
+    DENENEN = "1.6.1"
     KIPLER = {"planla": "plan", "sor": "default", "duzenle": "accept-edits", "otomatik": "auto"}
 
     def kurallar(self):
-        mcp = [f"mcp({ad}/*)" for ad in self.mcp]
+        hep = [f"mcp({ad}/*)" for ad in self.mcp] + ["write_file(*)"]
         if self.mod == "otomatik":  # Windows'ta kural komut satırının tamamıyla eşleşmeli
             kalip = "|".join(re.escape(k).replace(r"\ ", r"\s+") for k in RISKLI_KOMUTLAR)
-            return mcp + [rf"command(regex:(?i)(.*[^\w-])?({kalip})([^\w-].*)?)"]
-        return mcp + ["command(*)"] + ([] if self.mod == "duzenle" else ["write_file(*)"])
+            return hep + [rf"command(regex:(?i)(.*[^\w-])?({kalip})([^\w-].*)?)"]
+        return hep + ["command(*)"]
 
     def arglar(self):
         return ("acp", "--gemini-dir", str(self.klasor))

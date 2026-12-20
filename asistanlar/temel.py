@@ -81,6 +81,13 @@ def altinda(yol, klasor):
         return False
 
 
+def siradan_dosya(yol, kok):
+    """Proje içinde ve git ya da asistan ayarı klasöründe değil."""
+    tam = Path(kok) / yol
+    return altinda(tam, kok) and not any(p.lower() in (".git", ".claude", ".codex", ".agents", ".agent")
+                                         for p in tam.resolve().relative_to(Path(kok).resolve()).parts)
+
+
 class Oturum:
     """Adaptör BASLIK, KOMUT, KIPLER alanlarını ve "asistana özel" yöntemleri doldurur. skiller, mcpler,
     modeller ve kota_oku isteğe bağlıdır; yazılan yöntem ozellikler() içinde kendiliğinden görünür."""
@@ -88,7 +95,9 @@ class Oturum:
     KISA = ""        # dar yerlerde görünen ad; boşsa BASLIK
     SIRA = 100       # listelerdeki yeri; küçük olan önce
     HARF, RENK = "", "#5c616b"  # pencerede simge; harf boşsa adın ilk harfi
+    DENENEN = ""     # izinlerin gerçekten sorulduğu denenen sürüm
     KOMUT = ""       # PATH'te aranan program
+    YAZMAYI_DENETLE = False  # True: asistan her yazmayı bildirir, Düzenlemeye izin ver ve Otomatik modda proje içindekiler burada kabul edilir
     KIPLER = {}      # desteklenen modlar ve asistandaki karşılıkları; yazılmayan mod kapalıdır
     SECENEKLER = {}  # asistana özel ayarlar: {"efor": Secenek(...)}
     SKILL_ONEKI = "/"
@@ -162,6 +171,10 @@ class Oturum:
                 self.bekleyen = veri
                 if self.durduruldu:
                     self.yanitla(veri, False)
+                    continue
+                if (self.YAZMAYI_DENETLE and self.mod in ("duzenle", "otomatik") and veri.tur == "dosya"
+                        and siradan_dosya(veri.baslik, self.kok)):
+                    self.yanitla(veri, True)
                     continue
                 yield tur, veri
                 if not veri.yanitlandi:

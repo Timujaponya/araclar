@@ -29,6 +29,8 @@ PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "ekr
                   "gitislem.py", "gitekran.py", "bicim.py", "lazygit.yml", "skill.py", "skill_ekrani.py")
 BAKIM_DOSYALARI = ("__main__.py", "merkez.py", "arayuz.py", "eklentiler/pano.py", "eklentiler/devir.py", "eklentiler/sistem.py",
                    "eklentiler/kurulum.py", "eklentiler/gelistirici.py")
+KOK_DOSYALARI = ("gereksinimler.txt", "REHBER.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py")
+ESKI_DOSYALAR = ("sohbet.py", "degisiklik.py")  # önceki sürümlerin kurduğu, artık dağıtılmayan dosyalar
 KOMUTLAR = ("araclar", "devir", "pano", "bakim")
 WINDOWS = os.name == "nt"
 
@@ -111,8 +113,25 @@ def dosyalari_kopyala(klasor: Path) -> None:
     for alt in ("asistanlar", "pencere"):
         shutil.rmtree(klasor / alt, ignore_errors=True)  # kaldırılan adaptör ya da sayfa kalmasın
         shutil.copytree(BURASI / alt, klasor / alt, ignore=shutil.ignore_patterns("__pycache__"))
-    for ad in ("gereksinimler.txt", "REHBER.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py", "sohbet.py", "degisiklik.py"):
+    for ad in KOK_DOSYALARI:
         shutil.copy2(BURASI / ad, klasor / ad)
+    for ad in ESKI_DOSYALAR:
+        (klasor / ad).unlink(missing_ok=True)
+    kaynak_yaz(klasor)
+
+
+def kaynak_yaz(klasor: Path) -> None:
+    """Kurulan commit'i yazar; pencere depoda daha yeni sürüm olduğunu bununla anlar."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(BURASI), *args], capture_output=True, text=True, encoding="utf-8", timeout=20)
+    try:
+        ortak, commit = git("rev-parse", "--path-format=absolute", "--git-common-dir"), git("rev-parse", "HEAD")
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    if ortak.returncode or commit.returncode:
+        return
+    veri = {"depo": ortak.stdout.strip(), "commit": commit.stdout.strip()}
+    (klasor / "kurulum.json").write_text(json.dumps(veri, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def venv_kur(klasor: Path, pip: bool) -> None:
@@ -189,6 +208,24 @@ def wt_profili_sil() -> None:
         pass
 
 
+def baslat_kisayolu() -> Path:
+    return Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Araçlar.lnk"
+
+
+def kisayol_yaz(dosya: Path, klasor: Path) -> str:
+    """Sohbet penceresini konsol göstermeden açan kısayol."""
+    betik = ("$k = (New-Object -ComObject WScript.Shell).CreateShortcut($env:KISAYOL); $k.TargetPath = $env:HEDEF; "
+             "$k.Arguments = '\"' + $env:BETIK + '\" sohbet'; $k.WorkingDirectory = $env:USERPROFILE; "
+             "$k.Description = 'Araçlar sohbet penceresi'; $k.Save()")
+    ortam = {**os.environ, "KISAYOL": str(dosya), "HEDEF": str(venv_python(klasor).with_name("pythonw.exe")),
+             "BETIK": str(klasor / "araclar.py")}
+    try:
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", betik], env=ortam, capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return "Başlat menüsü kısayolu oluşturulamadı"
+    return "Başlat menüsüne 'Araçlar' eklendi" if r.returncode == 0 and dosya.exists() else "Başlat menüsü kısayolu oluşturulamadı"
+
+
 def path_te_mi(bin_: Path) -> bool:
     if str(bin_) in os.environ.get("PATH", "").split(os.pathsep):
         return True
@@ -255,6 +292,8 @@ def komut_yukle(args) -> int:
         plan.append(f"PATH: {bin_} " + ("kullanıcı PATH'ine eklenecek" if WINDOWS else "PATH'te değilse ~/.bashrc'ye eklenecek"))
     if WINDOWS and not ozel and not args.terminal_profili_yok:
         plan.append(f"Windows Terminal profili: {wt_parca_dosyasi()}")
+    if WINDOWS and not ozel:
+        plan.append(f"Başlat menüsü kısayolu: {baslat_kisayolu()}")
     print("Kurulum planı:\n  " + "\n  ".join(plan))
     onay("Devam edilsin mi?", args.evet)
 
@@ -268,6 +307,8 @@ def komut_yukle(args) -> int:
         print(f"  PATH: {path_guncelle(bin_, True)}")
     if WINDOWS and not ozel and not args.terminal_profili_yok:
         print(f"  {wt_profili_yaz(bin_)}")
+    if WINDOWS and not ozel:
+        print(f"  {kisayol_yaz(baslat_kisayolu(), klasor)}")
     print(f"  {lazygit_durumu()}")
     print("Yeni bir terminal aç; ana menü için araclar yaz")
     return 0
@@ -284,7 +325,7 @@ def komut_kaldir(args) -> int:
             b.unlink()
     for alt in ("devir", "pano", "bakim", "asistanlar", "pencere", "venv"):
         shutil.rmtree(klasor / alt, ignore_errors=True)
-    for ad in ("gereksinimler.txt", "REHBER.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py", "sohbet.py", "degisiklik.py"):
+    for ad in (*KOK_DOSYALARI, *ESKI_DOSYALAR, "kurulum.json"):
         (klasor / ad).unlink(missing_ok=True)
     for bos in (klasor / "bin", klasor):
         try:
@@ -293,6 +334,7 @@ def komut_kaldir(args) -> int:
             pass
     if WINDOWS and not ozel:
         wt_profili_sil()
+        baslat_kisayolu().unlink(missing_ok=True)
     print("Kaldırıldı. Proje listesi (pano ayar) ve projelerdeki .git/devir/ kayıtları yerinde kalır.")
     if not args.path_ekleme and (WINDOWS or ozel):
         print(f"  PATH: {path_guncelle(bin_, False)}")
