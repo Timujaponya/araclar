@@ -22,6 +22,7 @@ class AcpOturumu(Oturum):
     def baslat(self):
         self.komutlar = self.no = None
         self.kanal = self.kanal_ac(*self.arglar())
+        self.kanal.bildirim = lambda olay: self.komutlari_al((olay.get("params") or {}).get("update") or {})
         self.yetenek = self.kanal.istek("initialize", {
             "protocolVersion": 1, "clientInfo": {"name": "araclar", "version": "0.7.0"},
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}}) or {}
@@ -35,9 +36,25 @@ class AcpOturumu(Oturum):
             self.acilis = self.kanal.istek("session/new", ortak)
             self.no = self.acilis["sessionId"]
         self.kimlik = self.no
-        self.kanal.istek("session/set_mode", {"sessionId": self.no, "modeId": self.KIPLER[self.mod]})
+        self.ayarla("mode", self.KIPLER[self.mod])
         if self.model:
-            self.kanal.istek("session/set_model", {"sessionId": self.no, "modelId": self.model})
+            self.ayarla("model", self.model)
+
+    def ayar_secenekleri(self):
+        """ACP'nin yeni "configOptions" alanı (OpenCode 2.x): {kimlik: seçenek}."""
+        return {s.get("id"): s for s in self.acilis.get("configOptions") or [] if isinstance(s, dict)}
+
+    def ayarla(self, ad, deger):
+        """Mod veya modeli seçer. configOptions bildiren asistanda session/set_config_option, ötekilerde
+        eski session/set_mode ve session/set_model kullanılır (OpenCode 2.x set_model'i tanımıyor)."""
+        if ad in self.ayar_secenekleri():
+            yanit = self.kanal.istek("session/set_config_option", {"sessionId": self.no, "configId": ad, "value": deger}) or {}
+            if yanit.get("configOptions"):
+                self.acilis["configOptions"] = yanit["configOptions"]
+        elif ad == "mode":
+            self.kanal.istek("session/set_mode", {"sessionId": self.no, "modeId": deger})
+        else:
+            self.kanal.istek("session/set_model", {"sessionId": self.no, "modelId": deger})
 
     def gorsel_alir(self):
         return bool(((self.yetenek.get("agentCapabilities") or {}).get("promptCapabilities") or {}).get("image"))
@@ -102,6 +119,10 @@ class AcpOturumu(Oturum):
         return [Oge(k["name"], aciklama=k.get("description", "")) for k in self.komutlar or []]
 
     def modeller(self):
+        secenek = self.ayar_secenekleri().get("model")
+        if secenek:
+            return [Oge(m["value"], m.get("name", ""), m.get("description") or "")
+                    for m in secenek.get("options") or [] if m.get("value")]
         return [Oge(m["modelId"], m.get("name", ""), m.get("description") or "")
                 for m in (self.acilis.get("models") or {}).get("availableModels", [])]
 
