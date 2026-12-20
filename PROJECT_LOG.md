@@ -186,3 +186,10 @@
 - Change: PR 7'deki otomatik onay bu tasarıma taşındı (`yardimci.oto_onay_engeli`, `Merkez._izin`, Ayarlar). Codex silmeyi `Izin.silme` ile bildiriyor. Veri gönderen `curl` komutları da onay bekliyor. Otomatik dağıtım testindeki zamanlama yarışı giderildi. 303 Python testi (31 atlanan) ve 26 JavaScript testi geçti.
 - Logic: Arda tasarımda PR 6'yı, telefon kontrolünde `mobil.py` çözümünü seçti. Bu yüzden PR 7'nin `telefon.py` dosyası ve PR 8 alınmadı.
 - Debt: Gerçek asistanlarla ve gerçek telefonla denenmedi. Bir betiğin içinde ne yaptığı ve tarayıcıdaki tıklamanın sonucu görülemez.
+
+### [2026-12-20] Mobil erişim: Tailscale Serve kapalıyken açık hata
+
+- Change: `pencere/mobil.py` içine `serve_baslat` ve `surec_bitir` eklendi. `tailscale serve` çıktısı okunuyor; Serve tailnet'te kapalıysa süreç kapatılıp etkinleştirme linki hata olarak dönüyor, pencere linki **Tailscale sayfasını aç** düğmesiyle gösteriyor. Serve hemen çıkarsa son satırı gösteriliyor. `test_pencere.py` içine sahte serve süreçleriyle test eklendi.
+- Logic: Kullanıcının bilgisayarında Serve kapalıydı; `tailscale serve` hata vermeden etkinleştirme linki yazıp beklediği ve çıktı atıldığı için pencere çalışmayan adresi gösteriyordu.
+- Debt: Serve açıldıktan sonra gerçek telefonla uçtan uca denenmedi.
+
