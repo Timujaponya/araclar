@@ -209,7 +209,7 @@ Yerel AI, **Sor** ve **Planla** modlarında metinle çalışır. Kendisi komut �
 
 Yazma kutusundaki **@ Dosya** ile imlecin olduğu yere proje dosyası ekleyebilirsin. **/ Skill** seçili asistanın becerilerini açar. Bir beceri seçtiğinde yazdığın taslak korunur. Esc ile seçimden vazgeçebilirsin.
 
-Ayarlar’da soldaki kategoriler dar ekranda yatay kaydırılır. Arama bütün kategorilerde çalışır. Asistanlar bölümünde model ve kota ayarları ayrı başlıklar altındadır.
+Ayarlar’da soldaki kategoriler dar ekranda yatay kaydırılır. Arama bütün kategorilerde çalışır. Asistanlar bölümünde model, düşünme düzeyi ve kota tercihlerini asistanın altındaki oklu değerlerden değiştirebilirsin.
 
 Telefonda sekiz haneli eşleştirme kodunu boşluklu veya tireli olarak da yapıştırabilirsin. Onay bekleyen işlemler sarı başlıkla görünür. **Durdur** çalışan isteği keser, **Reddet** ise yalnızca bekleyen izni reddeder.
 
@@ -485,3 +485,11 @@ Uzaktaki değişiklikleri görmek için `f` (fetch): uzak depoları okur, yerel 
 | fetch "başarısız" | Uzak depo parola istiyor olabilir; bir kez lazygit'te `p` ile çek ya da kimlik bilgisini kaydet |
 | Liste bozuldu | `pano ayar` dosyanın yerini söyler; JSON'u düzelt ya da sil ve projeleri yeniden ekle |
 | Araçları güncellemek | araclar klasöründe `git pull` (varsa), sonra `python kur.py yukle` (WSL'de `python3`) |
+
+## Windows'ta prod ve test
+
+Masaüstündeki **Araçlar Prod**, main dalından son kurulan sürümü açar. **Araçlar Test** önce dal seçtirir. Yeni denemeler için `git branch test/deneme test/base` kullanabilirsin. Yerel test dalları ve karşılaştırma için main listelenir. Main her zaman son yerel commit üzerinden test edilir. Test dalının açık çalışma klasöründeki kaydedilmiş dosya değişiklikleri de kopyaya alınır.
+
+Testte sol üstteki dal adına tıklayınca seçici tekrar açılır. Diğer dal ayrı pencerede açılır. Aynı dal zaten açıksa mevcut oturum kullanılır. Yeniden yüklemek için o dalı tepsiden de kapatıp sunucunun kapanmasını bekle.
+
+Her dalın sohbetleri, tercihleri ve proje listesi ayrıdır. Asistan hesapları ve seçtiğin gerçek proje dosyaları ortaktır. Yalnızca güvendiğin dalları çalıştır. Test seçicisini güncellemek için test dalında PowerShell ile `./tools/surumler/kur.ps1` çalıştır.

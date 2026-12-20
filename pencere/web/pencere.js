@@ -1907,6 +1907,7 @@ function ayarlarCiz() {
       h('p', { class: 'soluk kucuk' }, 'Tam otomatik modda kota dolarsa görev ve sohbet geçmişi uygun diğer asistana bir kez aktarılır. Yeni asistanın kotası kullanılır.'),
       h('div', { class: 'alan' }, d.asistanlar.filter(x => x.kurulu && x.modlar.includes('tam_otomatik')).map(x => h('span', { class: 'secenek' }, x.baslik))));
   };
+  const tercih = (ad, alan) => h('div', { class: 'model-tercih' }, h('span', { class: 'tercih-adi' }, ad), alan);
   const satirlar = d.asistanlar.filter(a => !a.yerel).map(a => {
     const x = (d.durumlar || []).find(k => k.ad === a.ad), o = d.ayar.asistan[a.ad] || {}, m = modelListesi[a.ad];
     const k = kotaKurali(a.ad);
@@ -1915,21 +1916,27 @@ function ayarlarCiz() {
     if (o.model && !m?.some(k => k.ad === o.model)) {
       modeller.push([o.model, o.model + (m?.length ? ' (listede yok)' : '')]);
     }
-    const esikler = [['0', 'Kota uyarısı kapalı'], ['10', 'Düşük kota: %10'], ['20', 'Düşük kota: %20'],
-      ['30', 'Düşük kota: %30'], ['40', 'Düşük kota: %40'], ['50', 'Düşük kota: %50']];
-    if (!esikler.some(([v]) => Number(v) === k.esik)) esikler.push([String(k.esik), `Düşük kota: %${k.esik}`]);
+    const esikler = [['0', 'Kota uyarısı kapalı'], ...[10, 20, 30, 40, 50].map(n => [String(n), '%' + n])];
+    if (!esikler.some(([v]) => Number(v) === k.esik)) esikler.push([String(k.esik), '%' + k.esik]);
     const davranisSec = secim(`${a.baslik} eşik sonrası davranış`, k.davranis,
-      [['uyar', 'Eşikte: Yalnızca uyar'], ['oner', 'Eşikte: Sor ve asistan öner'], ['dur', 'Eşikte: Gönderimi engelle']],
+      [['uyar', 'Yalnızca uyar'], ['oner', 'Sor ve asistan öner'], ['dur', 'Gönderimi engelle']],
       kota_davranis => yaz({ ajan: a.ad, kota_davranis }));
     davranisSec.disabled = k.esik === 0;
-    return h('div', { class: 'is model-satir' }, rozet(a.ad), h('div', {}, h('div', { class: 'model-ad' }, h('strong', {}, a.baslik), h('span', { class: x?.kurulu ? 'kurulu' : 'soluk' }, durum)),
-      x && x.kurulu ? [h('small', { class: 'ust-etiket' }, 'Model seçimi'), h('div', { class: 'alan' }, modelSec(a, o, m, modeller),
-        h('button', { type: 'button', class: 'dugme', onclick: dene(async e => { e.target.disabled = true; e.target.textContent = cevir('Soruluyor…'); try { modelListesi[a.ad] = (await iste('modeller', { ajan: a.ad })).modeller; } finally { ciz(); } }) }, m ? 'Modelleri yenile' : 'Modelleri göster'),
-        x.eforlar.length ? secim(`${a.baslik} düşünme düzeyi`, o.efor || '', [['', 'Varsayılan düşünme'], ...x.eforlar.map(k => [k, `Düşünme: ${k}`])], efor => yaz({ ajan: a.ad, model: o.model, efor })) : null)] : null,
-      h('small', { class: 'ust-etiket' }, 'Kota sınırı'),
-      h('div', { class: 'alan' },
-        secim(`${a.baslik} düşük kota eşiği`, String(k.esik), esikler, v => yaz({ ajan: a.ad, kota_esik: Number(v) })),
-        davranisSec)));
+    const yenile = h('button', { type: 'button', class: 'model-yenile', onclick: dene(async e => {
+      e.target.disabled = true;
+      e.target.textContent = cevir('Soruluyor…');
+      try { modelListesi[a.ad] = (await iste('modeller', { ajan: a.ad })).modeller; }
+      finally { ciz(); }
+    }) }, m ? 'Modelleri yenile' : 'Modelleri göster');
+    return h('div', { class: 'model-satir' },
+      h('div', { class: 'model-ad' }, rozet(a.ad), h('strong', {}, a.baslik),
+        h('span', { class: x?.kurulu ? 'kurulu' : 'soluk' }, durum), x?.kurulu && yenile),
+      h('div', { class: 'model-tercihler' },
+        x?.kurulu && tercih('Model', modelSec(a, o, m, modeller)),
+        x?.kurulu && x.eforlar.length > 0 ? tercih('Düşünme düzeyi', secim(`${a.baslik} düşünme düzeyi`, o.efor || '',
+          [['', 'Varsayılan'], ...x.eforlar.map(k => [k, k])], efor => yaz({ ajan: a.ad, model: o.model, efor }))) : null,
+        tercih('Düşük kota eşiği', secim(`${a.baslik} düşük kota eşiği`, String(k.esik), esikler, v => yaz({ ajan: a.ad, kota_esik: Number(v) }))),
+        tercih('Eşiğe gelince', davranisSec)));
   });
   const odakta = document.activeElement?.id === 'ayar-ara';
   const imlec = document.activeElement?.selectionStart;
@@ -2020,7 +2027,7 @@ function ayarlarCiz() {
     let adet = 0;
     bolumler.forEach((b, i) => {
       const secili = i === (d.ayarBolum || 0);
-      const etiketler = [...b.querySelectorAll('h2, label, button, strong, select, [aria-label]')]
+      const etiketler = [...b.querySelectorAll('h2, label, button, strong, select, .tercih-adi, [aria-label]')]
         .map(x => x.textContent + ' ' + (x.getAttribute('aria-label') || '')).join(' ');
       b.hidden = sorgu ? !sade(etiketler).includes(sorgu) : !secili;
       if (!b.hidden) adet++;

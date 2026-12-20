@@ -198,3 +198,9 @@
 - Change: Araçlar işareti, bakır vurgu renkleri, açık ve koyu yüzeyler, ana ekran çizimi ve simgeli durum sayaçları eklendi.
 - Logic: Durumlar metin ve simgelerle ayrılır. Yüksek karşıtlıkta çizim gizlenir. 27 JavaScript ve Edge testi geçti. Windows kurulumundaki altı web dosyası kaynakla eşleşti. Geçici projede iki tema ve gezinme denendi.
 - Debt: Mobil ekranlar Edge üzerinde sınandı. Fiziksel telefon testi yapılmadı.
+
+### [2026-12-20] Prod ve test ayrımı
+
+- Özgün temalar main üzerinde. Test dalında ayarlar ve genel bakış üzerindeki tekrarlı kutular azaltıldı.
+- Windows seçicisi, dal başına profil ve test penceresinden dal değiştirme eklendi.
+- Test profili, asistan hesabını veya proje dosyalarını yalıtmaz. Yeni sunucu sürümlerinde profil yolu eşlemesi kontrol edilmeli.

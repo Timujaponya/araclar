@@ -3,6 +3,8 @@
 // İki noktayla biten anahtar, ardından ne gelirse gelsin metnin başı için de kullanılır.
 // Burada olmayan metin Türkçe kalır. Mesajlar, yanıtlar ve dosya içerikleri çevrilmez.
 const EN = {
+  'Düşük kota eşiği': 'Low quota threshold', 'Eşiğe gelince': 'At the threshold',
+  'Yalnızca uyar': 'Only warn', 'Sor ve asistan öner': 'Ask and suggest an assistant', 'Gönderimi engelle': 'Block sending',
   'Proje klasörü aç': 'Open project folder',
   'Bir klasör seçerek ilk sohbetini başlat. Sonraki açılışta projelerini ve bekleyen işlerini burada göreceksin.': 'Choose a folder to start your first chat. Your projects and pending tasks will appear here next time.',
   'Sırada ne var?': "What's next?", 'Ne üzerinde çalışalım?': 'What should we work on?',

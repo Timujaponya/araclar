@@ -113,3 +113,7 @@ Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `tes
 - Kaynaktan çalıştırmak için `python araclar.py`, `python araclar.py sohbet` veya `python araclar.py doktor` kullan. WSL'de `python3` kullanılır.
 - Python test komutları [AGENTS.md](AGENTS.md) içinde. `node --test test_akis.js` arayüz mantığını, `node --test test_ekran.js` Playwright ile tarayıcı davranışını sınar. `python test_acilis.py` ilk sohbet verisine kadar geçen süreyi ölçer.
 - `python devir/devir.py kur` bu depodaki devir kopyalarını yeniler. Bilgisayara uygulama kurmak için ayrı olarak `python kur.py yukle` gerekir. Kaynak değişikliği kurulu kopyayı kendiliğinden güncellemez.
+
+### Windows test başlatıcısı
+
+`tools/surumler/kur.ps1` seçiciyi LocalAppData altında araclar-test dizinine kopyalar. secici.py yerel test/* ve main kaynaklarından geçici çalışma kopyası üretir. Yalnız o kopyada profil yolları ayrılır ve kenar çubuğuna seçici eklenir. /dal-sec yalnız masaüstü sunucusunun oturum denetiminden sonra sabit seçiciyi açar. Prod, main dalındaki kur.py ile kurulur.
