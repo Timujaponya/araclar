@@ -205,7 +205,17 @@ Yerel AI, **Sor** ve **Planla** modlarında metinle çalışır. Kendisi komut �
 
 **Kullanım → Token ve maliyet** model başına bildirilen giriş, çıkış ve ücret bilgilerini gösterir. Kapsam, ölçülen istek sayısının toplam isteklere oranıdır. Ollama yerel API ücreti sıfırdır. Claude tahmini fatura değildir. Fiyat gelmeyen isteklerin maliyeti bilinmiyor olarak kalır.
 
+### Sohbet ve ayarlar
+
+Yazma kutusundaki **@ Dosya** ile imlecin olduğu yere proje dosyası ekleyebilirsin. **/ Skill** seçili asistanın becerilerini açar. Bir beceri seçtiğinde yazdığın taslak korunur. Esc ile seçimden vazgeçebilirsin.
+
+Ayarlar’da soldaki kategoriler dar ekranda yatay kaydırılır. Arama bütün kategorilerde çalışır. Asistanlar bölümünde model ve kota ayarları ayrı başlıklar altındadır.
+
+Telefonda sekiz haneli eşleştirme kodunu boşluklu veya tireli olarak da yapıştırabilirsin. Onay bekleyen işlemler sarı başlıkla görünür. **Durdur** çalışan isteği keser, **Reddet** ise yalnızca bekleyen izni reddeder.
+
 ### Genel bakış
+
+Sol üstteki **Araçlar** simgesi seni Genel bakış ekranına götürür. Kalkan onayları, nabız çizgisi çalışan sohbetleri, geri dönüş oku devam edebileceğin işleri gösterir. İlgili listeye gitmek için sayaca tıkla.
 
 Kayıtlı proje varsa pencere **Genel bakış** ile açılır. Sol menüden veya Ctrl+K ile panele dönebilirsin. Son projelerden birini seçerek sohbet başlat. **Görev kuyruğu** önce onayları, ardından çalışan sohbetleri, devir kartlarını ve yarım kalan işleri gösterir. **Yenile** diğer asistanların iş kartlarını yeniden okur. Bir onayı incelemek ilgili sohbeti açar. Kararını sohbetten ver.
 

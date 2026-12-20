@@ -39,7 +39,7 @@ function dilUygula() {
   for (const alan of ['#yan', 'header', '#yazma', '#sohbet-ara', '#komutlar', '#okunmayan-don']) {
     const bas = document.querySelector(alan), gezgin = document.createTreeWalker(bas, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     for (let n = bas; n; n = gezgin.nextNode()) {
-      if (n.closest?.('#sohbetler, #baslik, #alt') || n.parentElement?.closest('#sohbetler, #baslik, #alt, textarea')) continue;
+      if (n.closest?.('#sohbetler, #baslik, #alt, [translate=no]') || n.parentElement?.closest('#sohbetler, #baslik, #alt, textarea, [translate=no]')) continue;
       const eski = asil.get(n) || (n.nodeType === 3 ? { metin: n.nodeValue } : Object.fromEntries(CEVRILEN.filter(a => n.hasAttribute(a)).map(a => [a, n.getAttribute(a)])));
       asil.set(n, eski);
       if (n.nodeType === 3) n.nodeValue = cevir(eski.metin); else for (const [a, v] of Object.entries(eski)) n.setAttribute(a, cevir(v));
@@ -72,7 +72,7 @@ const modAdi = ad => (d.modlar.find(m => m.ad === ad) || {}).baslik || ad;
 const proje = () => d.projeler.find(p => p.yol === d.yol);
 const canli = () => d.sohbet && d.sohbet.turlar.find(t => t.canli);
 const bekleyenVar = t => t.ogeler.some(o => o.karar === 'bekliyor');
-function rozet(ad) { const a = asistan(ad), e = h('span', { class: 'rozet', 'aria-hidden': 'true' }, a.harf); e.style.background = a.renk; return e; }
+function rozet(ad) { const a = asistan(ad), e = h('span', { class: 'rozet', 'aria-hidden': 'true' }, a.harf || a.baslik?.[0] || '?'); e.style.background = a.renk || '#356b68'; return e; }
 function uyar(metin) { el('uyari').textContent = cevir(metin || ''); el('uyari').hidden = !metin; }
 let tostSaati;
 function tost(metin) {  // kısa onay bildirimi; ekran okuyucuya da okunur
@@ -355,7 +355,7 @@ function izinKarti(oge) {
   });
   const ozet = dosya ? oge.baslik + (oge.eklenen + oge.silinen ? ` · ${oge.eklenen} satır eklendi, ${oge.silinen} silindi` : '') : komut ? '' : oge.baslik;
   return h('section', { class: 'kart acik', 'aria-label': 'Onay isteği', 'data-atla': 'onay' },
-    h('div', { class: 'kart-ust' }, h('strong', {}, dosya ? 'Bu değişiklik uygulansın mı?' : komut ? 'Bu komut çalışsın mı?' : 'Bu araç kullanılsın mı?'),
+    h('div', { class: 'kart-ust' }, h('strong', { class: 'izin-baslik' }, simge('kalkan'), dosya ? 'Bu değişiklik uygulansın mı?' : komut ? 'Bu komut çalışsın mı?' : 'Bu araç kullanılsın mı?'),
       komut && oge.etki ? h('span', { class: oge.etki.risk === 'yuksek' ? 'hata' : 'soluk' }, `[${oge.etki.rozet}] ${oge.etki.aciklama}`) : null,
       h('span', { class: oge.disarida ? 'hata' : 'soluk' }, (oge.disarida ? 'Proje dışında: ' : '') + ozet)),
     oge.engel ? h('p', { class: 'metin sorun' }, `Otomatik onay bunu sana bıraktı: ${oge.engel}`) : null,
@@ -592,6 +592,7 @@ function listeCiz() {
   const kutu = el('sohbetler'), odak = document.activeElement && document.activeElement.dataset.no, p = proje();
   el('proje').replaceChildren(...(p ? [projeHarfi(p)] : []), h('span', {}, p ? ham(projeEtiketi(p)) : 'Proje seçilmedi'), simge('asagi'));
   if (d.ekran === 'panel') el('panel').setAttribute('aria-current', 'page'); else el('panel').removeAttribute('aria-current');
+  for (const id of ['panel', 'gorevler', 'proje-ekrani', 'araclar', 'kullanim', 'ayarlar']) el(id).title = el(id).textContent;
   el('yan-bos').hidden = !!p;
   el('ara').hidden = el('yeni').hidden = el('proje-ekrani').hidden = el('araclar').hidden = !p;
   const sohbetler = d.sohbetler.filter(s => s.yol === d.yol);
@@ -617,7 +618,11 @@ function yazmaCiz() {
   el('mod').replaceChildren(h('span', {}, h('span', { class: 'soluk' }, 'Mod: '), h('strong', {}, modAdi(d.mod)), d.rol ? h('span', { class: 'soluk' }, ' · ' + ((d.roller || []).find(r => r.ad === d.rol)?.baslik || d.rol)) : null, d.ayar.tarayici ? h('span', { class: 'soluk' }, ' · Tarayıcı') : null), simge('asagi'));
   el('mod').setAttribute('aria-label', cevir(`Mod: ${modAdi(d.mod)}. Değiştir`));
   el('mesaj').placeholder = cevir(d.skill ? `/${d.skill} için not (isteğe bağlı)` : d.no ? `${a.baslik} için mesaj yaz` : 'Ne yapılmasını istediğini yaz');
-  if (!d.skill) el('mesaj').placeholder += cevir(' · / ile skill, @ ile dosya');
+  const hal = el('yazma-hal');
+  hal.hidden = !c;
+  hal.textContent = c ? cevir(bekleyenVar(c) ? 'Onay bekliyor' : 'Çalışıyor') : '';
+  hal.className = c && bekleyenVar(c) ? 'onay-hal' : '';
+  el('skill-kisayol').hidden = !!d.skill;
   el('gonder').replaceChildren(simge(c ? 'dur' : 'gonder'));
   el('gonder').classList?.toggle('dur', !!c);
   gonderDurumu();
@@ -744,7 +749,7 @@ function panelAsistan(a, canli) {
     : isler.length ? 'Çalışıyor' : a.kurulu ? 'Kurulu' : 'Kurulu değil';
   const kart = h('div', { class: 'panel-ajan' },
     h('div', { class: 'panel-ad' }, rozet(a.ad), h('strong', {}, ham(a.baslik)),
-      h('small', { class: olcum?.aktif || isler.length ? 'panel-aktif' : 'soluk' }, durum)));
+      h('small', { class: durum === 'Onay bekliyor' ? 'panel-onay' : olcum?.aktif || isler.length ? 'panel-aktif' : 'soluk' }, durum)));
   if (a.yerel) {
     kart.append(h('small', { class: 'soluk' }, d.ayar.yerel_gorev ? 'Görev ve denetim' : 'Yalnızca denetim'));
     const ort = olcum?.tamam ? (olcum.saniye / olcum.tamam).toLocaleString(d.ayar.dil || 'tr', { maximumFractionDigits: 2 }) : '—';
@@ -767,6 +772,27 @@ function panelAsistan(a, canli) {
   return kart;
 }
 
+// İnce çizgili sabit manzara. Canlı liste yenilendiğinde yolları tekrar hesaplama.
+let araziCizimi;
+function arazi() {
+  if (araziCizimi) return araziCizimi;
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'arazi');
+  svg.setAttribute('viewBox', '0 0 520 200');
+  svg.setAttribute('preserveAspectRatio', 'xMaxYMid slice');
+  for (let i = 0; i < 34; i++) {
+    const yol = document.createElementNS(ns, 'path');
+    const d = ['M', -5, 145 + i * 2, 'C', 100, 155 + i * 2, 114, 44 + i * 4, 216, 91 + i * 3,
+      'S', 350 - i * 2, -55 + i * 6, 435 - i * 2, 46 + i * 4,
+      'S', 517, 41 + i * 5, 560, 66 + i * 5];
+    yol.setAttribute('d', d.join(' '));
+    svg.append(yol);
+  }
+  araziCizimi = svg;
+  return svg;
+}
+
 function panelCiz(kutu, projeler, ac) {
   const canli = d.sohbetler.filter(s => ['bekliyor', 'çalışıyor'].includes(s.hal));
   const onay = canli.filter(s => s.hal === 'bekliyor');
@@ -775,8 +801,9 @@ function panelCiz(kutu, projeler, ac) {
   const gorev = s => h('button', { class: 'panel-is', type: 'button', onclick: dene(() => sohbetAc(s.no)) },
     rozet(s.calisan || s.ajan), h('span', {}, h('strong', {}, ham(s.baslik)),
       h('small', { class: 'soluk' }, ham(projeAdi(s.yol)), ' · ', HAL[s.hal] || s.hal)),
-    h('small', { class: 'panel-aktif' }, s.hal === 'bekliyor' ? 'Onayı incele' : s.hal === 'çalışıyor' ? 'İzle' : 'Devam et'));
-  const sayac = (ad, n, is) => h('button', { type: 'button', onclick: dene(is) }, h('strong', {}, n), h('span', {}, ad));
+    h('small', { class: s.hal === 'bekliyor' ? 'panel-onay' : 'panel-aktif' }, s.hal === 'bekliyor' ? 'Onayı incele' : s.hal === 'çalışıyor' ? 'İzle' : 'Devam et'));
+  const sayac = (ikon, ad, n, is) => h('button', { type: 'button', onclick: dene(is) },
+    simge(ikon), h('strong', {}, n), h('span', {}, ad));
   const bolum = (ad, dugme, ...icerik) => h('section', { class: 'panel-bolum' },
     h('div', { class: 'is-baslik' }, h('h2', {}, ad), dugme), ...icerik);
   const satirlar = [...onay.map(gorev), ...canli.filter(s => s.hal === 'çalışıyor').map(gorev),
@@ -793,12 +820,18 @@ function panelCiz(kutu, projeler, ac) {
     if (devam && canli.length >= 4) diger.open = true;
     (devam || kuyruk).focus();
   };
-  kutu.replaceChildren(h('div', { class: 'is-baslik panel-ust' }, h('h2', {}, 'Genel bakış'),
-    h('button', { class: 'dugme ana', type: 'button', onclick: dene(() => kullanimAc(true)) }, 'Canlı işler')),
+  kutu.replaceChildren(h('div', { class: 'panel-ust' }, arazi(),
+    h('div', { class: 'panel-konum' }, h('small', { class: 'ust-etiket' }, 'Genel bakış'), h('span', {}, '/'),
+      h('span', {}, d.yol ? ham(projeAdi(d.yol)) : 'Tüm projeler')),
+    h('h2', {}, 'Sırada ne var?'),
+    h('div', { class: 'alan' },
+      d.yol && h('button', { class: 'dugme ana', type: 'button', onclick: yeni }, simge('arti'), 'Yeni sohbet'),
+      h('button', { class: 'dugme', type: 'button', onclick: dene(gorevlerAc) }, simge('gorev'), 'Görevler'),
+      h('button', { class: 'dugme', type: 'button', onclick: dene(() => kullanimAc(true)) }, 'Canlı işler'))),
     h('div', { class: 'panel-sayilar' },
-      sayac('Onay bekleyen', onay.length, () => kullanimAc(true, 'bekliyor')),
-      sayac('Çalışan sohbet', canli.length - onay.length, () => kullanimAc(true, 'çalışıyor')),
-      sayac('Devam edilebilir', kalan.length + kartlar.length, devamAc)),
+      sayac('kalkan', 'Onay bekleyen', onay.length, () => kullanimAc(true, 'bekliyor')),
+      sayac('nabiz', 'Çalışan sohbet', canli.length - onay.length, () => kullanimAc(true, 'çalışıyor')),
+      sayac('devam', 'Devam edilebilir', kalan.length + kartlar.length, devamAc)),
     h('div', { class: 'panel-grid' },
       h('div', { class: 'panel-kolon' }, kuyruk, bolum('Son projeler', ac, projeler)),
       bolum('Asistanlar', h('button', { class: 'dugme kucuk-dugme', type: 'button', onclick: dene(kullanimAc) }, 'Kullanım'),
@@ -806,7 +839,7 @@ function panelCiz(kutu, projeler, ac) {
 }
 
 function ilkAcilis(kutu) {
-  el('baslik').textContent = el('alt').textContent = '';
+  el('baslik').textContent = 'Araçlar'; el('alt').textContent = '';
   kutu.className = 'ilk-acilis';
   const son = new Map();
   const bekleyen = new Map();
@@ -815,10 +848,10 @@ function ilkAcilis(kutu) {
     if (ACIL.includes(s.hal)) bekleyen.set(s.yol, (bekleyen.get(s.yol) || 0) + 1);
   }
   const projeler = [...d.projeler].sort((a, b) => (son.get(b.yol) || 0) - (son.get(a.yol) || 0)).slice(0, 5);
-  const ac = h('button', { type: 'button', class: 'dugme', onclick: dene(async () => {
+  const ac = h('button', { type: 'button', class: projeler.length ? 'dugme' : 'dugme ana', onclick: dene(async () => {
     const secim = await iste('klasor_sec');
     if (secim.yol) await klasorEkle(secim.yol);
-  }) }, simge('klasor'), 'Başka klasör aç');
+  }) }, simge('klasor'), projeler.length ? 'Başka klasör aç' : 'Proje klasörü aç');
   const liste = h('div', { class: 'liste son-projeler' }, projeler.map(p => {
     const sayi = bekleyen.get(p.yol);
     const bilgi = sayi ? cevir('Seni bekleyenler') + ' · ' + sayi : sonZaman(son.get(p.yol));
@@ -826,7 +859,9 @@ function ilkAcilis(kutu) {
       projeHarfi(p), h('span', {}, h('strong', {}, ham(p.ad)), h('small', { title: p.yol }, ham([p.yol, bilgi].filter(Boolean).join(' · ')))), h('span', {}, '›'));
   }));
   if (projeler.length) return panelCiz(kutu, liste, ac);
-  kutu.replaceChildren(h('h2', {}, 'Hangi projede çalışalım?'),
+  kutu.replaceChildren(h('div', { class: 'panel-ust ilk-proje' }, arazi(),
+    h('span', { class: 'amblem', 'aria-hidden': 'true' }), h('h2', {}, 'Hangi projede çalışalım?')),
+    h('p', { class: 'soluk' }, 'Bir klasör seçerek ilk sohbetini başlat. Sonraki açılışta projelerini ve bekleyen işlerini burada göreceksin.'),
     h('div', { class: 'alan' }, ac, h('button', { type: 'button', class: 'satir kisayol', onclick: komutAc }, 'Ara ve çalıştır', h('kbd', {}, 'Ctrl+K'))));
 }
 
@@ -852,7 +887,8 @@ function govdeCiz(kaydir) {
     if (!p) return ilkAcilis(kutu);
     el('baslik').textContent = cevir('Yeni sohbet');
     el('alt').textContent = cevir(d.yol || '');
-    kutu.replaceChildren(h('h2', {}, p ? `${p.ad} projesinde ne yapalım?` : 'Hangi projede çalışalım?'),
+    kutu.replaceChildren(h('div', { class: 'sohbet-karsila' }, arazi(), projeHarfi(p),
+      h('div', {}, h('small', { class: 'ust-etiket' }, ham(p.ad)), h('h2', {}, 'Ne üzerinde çalışalım?'))),
       ...(p ? [h('div', { class: 'ornekler' }, ['Projenin yapısını özetle.', 'Testleri nasıl çalıştırabilirim?'].map(ornek =>
         h('button', { type: 'button', class: 'dugme ornek-dugme', onclick: () => {
           if (el('mesaj').value.trim()) return el('mesaj').focus();
@@ -1874,7 +1910,7 @@ function ayarlarCiz() {
   const satirlar = d.asistanlar.filter(a => !a.yerel).map(a => {
     const x = (d.durumlar || []).find(k => k.ad === a.ad), o = d.ayar.asistan[a.ad] || {}, m = modelListesi[a.ad];
     const k = kotaKurali(a.ad);
-    const durum = !d.durumlar ? 'Bakılıyor…' : !x.kurulu ? 'Bu bilgisayarda kurulu değil' : x.surum ? `Kurulu · ${x.surum}${x.deneysel ? ' · deneysel, gerçek sürümle denenmedi' : x.surum === x.denenen ? '' : ` · izinler ${x.denenen} sürümünde denendi`}` : 'Kurulu';
+    const durum = !d.durumlar ? 'Bakılıyor…' : !x?.kurulu ? 'Bu bilgisayarda kurulu değil' : x.surum ? `Kurulu · ${x.surum}${x.deneysel ? ' · deneysel, gerçek sürümle denenmedi' : x.surum === x.denenen ? '' : ` · izinler ${x.denenen} sürümünde denendi`}` : 'Kurulu';
     const modeller = [['', 'Varsayılan model'], ...(m || []).map(k => [k.ad, k.baslik])];
     if (o.model && !m?.some(k => k.ad === o.model)) {
       modeller.push([o.model, o.model + (m?.length ? ' (listede yok)' : '')]);
@@ -1886,10 +1922,11 @@ function ayarlarCiz() {
       [['uyar', 'Eşikte: Yalnızca uyar'], ['oner', 'Eşikte: Sor ve asistan öner'], ['dur', 'Eşikte: Gönderimi engelle']],
       kota_davranis => yaz({ ajan: a.ad, kota_davranis }));
     davranisSec.disabled = k.esik === 0;
-    return h('div', { class: 'is' }, rozet(a.ad), h('div', {}, h('strong', {}, a.baslik), h('span', { class: 'soluk' }, durum),
-      x && x.kurulu ? h('div', { class: 'alan' }, modelSec(a, o, m, modeller),
+    return h('div', { class: 'is model-satir' }, rozet(a.ad), h('div', {}, h('div', { class: 'model-ad' }, h('strong', {}, a.baslik), h('span', { class: x?.kurulu ? 'kurulu' : 'soluk' }, durum)),
+      x && x.kurulu ? [h('small', { class: 'ust-etiket' }, 'Model seçimi'), h('div', { class: 'alan' }, modelSec(a, o, m, modeller),
         h('button', { type: 'button', class: 'dugme', onclick: dene(async e => { e.target.disabled = true; e.target.textContent = cevir('Soruluyor…'); try { modelListesi[a.ad] = (await iste('modeller', { ajan: a.ad })).modeller; } finally { ciz(); } }) }, m ? 'Modelleri yenile' : 'Modelleri göster'),
-        x.eforlar.length ? secim(`${a.baslik} düşünme düzeyi`, o.efor || '', [['', 'Varsayılan düşünme'], ...x.eforlar.map(k => [k, `Düşünme: ${k}`])], efor => yaz({ ajan: a.ad, model: o.model, efor })) : null) : null,
+        x.eforlar.length ? secim(`${a.baslik} düşünme düzeyi`, o.efor || '', [['', 'Varsayılan düşünme'], ...x.eforlar.map(k => [k, `Düşünme: ${k}`])], efor => yaz({ ajan: a.ad, model: o.model, efor })) : null)] : null,
+      h('small', { class: 'ust-etiket' }, 'Kota sınırı'),
       h('div', { class: 'alan' },
         secim(`${a.baslik} düşük kota eşiği`, String(k.esik), esikler, v => yaz({ ajan: a.ad, kota_esik: Number(v) })),
         davranisSec)));
@@ -1899,7 +1936,8 @@ function ayarlarCiz() {
   const ara = h('input', { id: 'ayar-ara', type: 'search', class: 'girdi', placeholder: 'Ayarlarda ara', 'aria-label': 'Ayarlarda ara' });
   ara.value = d.ayarArama || '';
   const sonuc = h('span', { class: 'kucuk soluk', role: 'status' });
-  const gezin = h('nav', { class: 'ayar-gezin', 'aria-label': 'Ayarlar' }, h('div', { class: 'alan' }, ara, sonuc));
+  const gezin = h('nav', { class: 'ayar-gezin', 'aria-label': 'Ayarlar' },
+    h('div', { class: 'ayar-bul' }, simge('ara'), ara), sonuc);
   el('icerik').replaceChildren(gezin, d.yeniSurum ? h('p', { class: 'sorun' }, d.yeniSurum) : '',
     h('section', { class: 'bolum' }, h('h2', {}, 'Asistanlar'), h('div', { class: 'liste' }, satirlar)),
     ...d.asistanlar.filter(a => a.yerel).map(yerelKart),
@@ -1968,11 +2006,13 @@ function ayarlarCiz() {
       }) }, 'Bütün sohbetleri sil')), sifreBolumu(), yedekBolumu()));
   const bolumler = [...(el('icerik').querySelectorAll?.(':scope > section') || [])];
   const sade = s => arama(s).normalize('NFD').replace(/\p{M}/gu, '');
-  const sekmeler = h('div', { class: 'alan' });
+  const sekmeler = h('div', { class: 'ayar-sekmeler' });
   gezin.append(sekmeler);
+  const simgeler = ['ajanlar', ...d.asistanlar.filter(a => a.yerel).map(() => 'kutu'), 'telefon', 'gunes', 'liste', 'kalkan', 'ayar', 'ara', 'klasor'];
   const dugmeler = bolumler.map((b, i) => h('button', { type: 'button', class: 'dugme kucuk-dugme', onclick: () => {
-    d.ayarBolum = i; ara.value = ''; goster();
-  } }, b.querySelector('h2').textContent));
+    d.ayarBolum = i; ara.value = ''; goster(); el('govde').scrollTop = 0;
+    dugmeler[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  } }, simge(simgeler[i] || 'ayar'), b.querySelector('h2').textContent));
   sekmeler.append(...dugmeler);
   function goster() {
     d.ayarArama = ara.value;
@@ -2299,6 +2339,7 @@ async function araclarYukle(yenile = false) {
   d.araclar = v;
   if (d.ekran === 'araclar') ciz();
 }
+el('marka').onclick = () => el('panel').click();
 el('panel').onclick = () => {
   taslakSakla(); d.ekran = 'panel'; document.body.classList.remove('yan-acik');
   ciz(); el('govde').scrollTop = 0; bekleyenYukle();
@@ -2451,6 +2492,22 @@ el('mesaj').addEventListener('paste', e => {
   uyar(`Yapıştırılan metindeki ${sayi} olası sır maskelendi.`);
 });
 el('mesaj').oninput = () => { boyutla(); taslakSakla(); skillMenu(); taslakBilgi(); gonderDurumu(); };
+el('dosya-kisayol').onclick = () => {
+  const alan = el('mesaj'), i = alan.selectionStart;
+  alan.setRangeText(i && !/\s/.test(alan.value[i - 1]) ? ' @' : '@', i, i, 'end');
+  alan.focus(); alan.oninput();
+};
+el('skill-kisayol').onclick = dene(async () => {
+  const yol = d.yol, ajan = d.ajan, no = d.no;
+  await araclarYukle();
+  if (d.yol !== yol || d.no !== no || d.ajan !== ajan || d.ekran !== 'sohbet') return;
+  const liste = (d.araclar?.skill || []).filter(s => (s.asistanlar[ajan] || 'yok') !== 'yok');
+  if (!liste.length) return uyar('Bu asistan için kullanılabilir skill yok.');
+  menuKapat();
+  menuAc('mesaj', liste.map(s => menuOgesi('/' + s.ad, s.aciklama.slice(0, 90), false, () => {
+    d.skill = s.ad; yazmaCiz(); el('mesaj').focus();
+  })));
+});
 el('ekle').onclick = () => el('ek-sec').click();
 el('ek-sec').onchange = dene(async () => { const f = [...el('ek-sec').files]; el('ek-sec').value = ''; await ekEkle(f); });
 const dosyaSurukleniyor = e => d.ekran === 'sohbet' && d.yol && !d.oynat && [...(e.dataTransfer?.types || [])].includes('Files');

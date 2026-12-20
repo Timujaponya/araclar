@@ -21,7 +21,9 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   const projeVerisi = { yol: proje.yol, git: true, profil: { diller: ['Python'], test_komutlari: [], derleme_komutlari: [], giris_noktalari: [] },
     ortak: [], dal_cakismasi: { cakisan: [] }, kopyalar: [], kilitler: [], talimat: [], bugun: { commitler: ['ilk'], acik_dosyalar: ['app.py'] },
     eski: [], isler: [], not: '', son_test: 'basarili', bilgi: { sabit_dosyalar: [], kararlar: [], baglantilar: [], terimler: [], test_komutu: 'pytest' } };
-  const yanit = { ayar_yaz: { mod: 'sor', asistan: {}, oto_onay: true }, proje_ekrani: projeVerisi, is_planlari: { planlar: [] }, acilis: { ...liste, son_kotalar: { a: [{ ad: 'Hafta', kullanilan: 25 }, { ad: 'Eski', kullanilan: 10, yenilenme: 1 }] },
+  const yanit = { dosya_ara: { dosyalar: ['src/app.py'] },
+    araclar: { skill: [{ ad: 'incele', asistanlar: { a: 'açık' }, aciklama: 'Değişiklikleri kontrol et' }] },
+    ayar_yaz: { mod: 'sor', asistan: {}, oto_onay: true }, proje_ekrani: projeVerisi, is_planlari: { planlar: [] }, acilis: { ...liste, son_kotalar: { a: [{ ad: 'Hafta', kullanilan: 25 }, { ad: 'Eski', kullanilan: 10, yenilenme: 1 }] },
     yerel_olcum: { yerel: { tamam: 2, hata: 1, saniye: 5 } }, projeler: [proje, diger], asistanlar: [{ ad: 'a', baslik: 'Asistan', harf: 'A', renk: '#2659b8', kurulu: true, modlar: ['sor', 'tam_otomatik'] },
       { ad: 'yerel', baslik: 'Yerel AI', yerel: true, kurulu: true, modlar: ['sor'] }],
     modlar: [{ ad: 'sor', baslik: 'Sor' }, { ad: 'tam_otomatik', baslik: 'Tam otomatik' }], ayar: { mod: 'sor', asistan: {} } }, sohbet, liste,
@@ -55,6 +57,8 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.goto('http://127.0.0.1/#test');
   p.setDefaultTimeout(4000);
   await p.locator('.panel-grid').waitFor();
+  assert.equal(await p.locator('#marka strong').textContent(), 'Araçlar');
+  assert.equal(await p.locator('.panel-ust svg.arazi[aria-hidden=true]').count(), 1);
   assert.equal(await p.locator('.panel-kota progress').count(), 1);
   assert.equal(await p.locator('.panel-kota progress').getAttribute('value'), '75');
   assert.match(await p.locator('.panel-olcum').textContent(), /2,5/);
@@ -63,12 +67,23 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.locator('.panel-is').first().click();
   await p.locator('.kart-alt .ana').waitFor();
   await p.setViewportSize({ width: 1280, height: 800 });
-  await p.locator('#panel').click();
+  await p.locator('#marka').click();
   await p.locator('.son-projeler .satir').first().click();
+  await p.locator('.sohbet-karsila .arazi').waitFor();
   await p.locator('#proje').click();
   await p.getByRole('searchbox', { name: 'Proje ara' }).fill('ikinci');
   assert.equal(await p.locator('#proje-menu > button:visible').count(), 1);
   await p.keyboard.press('Escape');
+  await p.locator('#mesaj').fill('İncele');
+  await p.locator('#dosya-kisayol').click();
+  await p.locator('#skill-menu button').first().click();
+  assert.equal(await p.locator('#mesaj').inputValue(), 'İncele @src/app.py ');
+  await p.locator('#skill-kisayol').click();
+  await p.locator('#skill-menu button').first().click();
+  assert.match(await p.locator('#bilgi').innerText(), /incele/);
+  assert.equal(await p.locator('#mesaj').inputValue(), 'İncele @src/app.py ');
+  await p.keyboard.press('Escape');
+  await p.locator('#mesaj').fill('');
   await p.locator('#ajan').click();
   assert.equal(await p.locator('#ajan-menu').getByText('Yerel AI').count(), 0);
   await p.keyboard.press('Escape');
@@ -125,6 +140,7 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.getByText('Onayı incele', { exact: true }).click();
   await p.locator('.kart-alt .ana').waitFor();
   await p.setViewportSize({ width: 1280, height: 800 });
+  await p.locator('#yazma-hal').getByText('Onay bekliyor').waitFor();
   await p.locator('#ayarlar').click();
   await p.locator('.ayar-gezin').getByText('Yerel AI').click();
   assert.equal(await p.getByRole('checkbox', { name: 'Yerel AI doğrudan görev de alabilsin' }).isChecked(), false);
@@ -137,8 +153,11 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   assert.equal(await p.locator('#icerik > section:visible').count(), 1);
   await p.locator('#ayar-ara').fill('zzzzz');
   await p.getByText('Eşleşme yok', { exact: true }).first().waitFor();
+  await p.setViewportSize({ width: 360, height: 680 });
   await p.locator('.ayar-gezin').getByText('Mobil erişim').click();
   await p.getByRole('heading', { name: 'Mobil erişim' }).waitFor();
+  assert.ok(await p.locator('#govde').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await p.setViewportSize({ width: 1280, height: 800 });
   await p.locator('#proje-ekrani').click();
   await p.getByText('Geçti', { exact: true }).waitFor();
   assert.equal(await p.locator('.metrikler > div').count(), 4);
@@ -247,14 +266,24 @@ test('Telefon eşleştirme, bekleyen onay ve yeni istek', async t => {
     return route.fulfill({ json: yanit[ad] || {} });
   });
   await p.goto('https://mobil.test/');
-  await p.locator('#kod').fill('01234567');
+  await p.locator('header .amblem').waitFor();
+  await p.locator('#kod').evaluate(e => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '0123 4567');
+    e.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+  });
+  assert.equal(await p.locator('#kod').inputValue(), '01234567');
   const bas = name => p.getByRole('button', { name }).click();
   await bas('Bağlan');
   await bas('Telefon testi');
+  await p.locator('.izin-uyari').waitFor();
+  await p.locator('header .amblem').waitFor({ state: 'hidden' });
+  await p.locator('#yolla.dur').waitFor();
   await bas('Onayla');
   await p.getByText('kabul', { exact: true }).waitFor();
   await bas('Durdur');
   await p.getByRole('button', { name: 'Gönder' }).waitFor();
+  assert.equal(await p.locator('#yolla.dur').count(), 0);
   await bas('Liste');
   await bas('Yeni sohbet');
   await p.locator('#mesaj').fill('Durumu özetle');

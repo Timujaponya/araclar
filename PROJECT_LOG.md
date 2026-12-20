@@ -10,7 +10,7 @@
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `ollama.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (genel bakış, görev kuyruğu, sohbet, mobil kontrol, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
+| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (Araçlar simgesi ve tema renkleri, genel bakış, görev kuyruğu, sohbet ve yazma kısayolları, kategorili ayarlar, mobil eşleştirme ve onaylar, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
 | Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
@@ -186,3 +186,15 @@
 - Change: PR 7'deki otomatik onay bu tasarıma taşındı (`yardimci.oto_onay_engeli`, `Merkez._izin`, Ayarlar). Codex silmeyi `Izin.silme` ile bildiriyor. Veri gönderen `curl` komutları da onay bekliyor. Otomatik dağıtım testindeki zamanlama yarışı giderildi. 303 Python testi (31 atlanan) ve 26 JavaScript testi geçti.
 - Logic: Arda tasarımda PR 6'yı, telefon kontrolünde `mobil.py` çözümünü seçti. Bu yüzden PR 7'nin `telefon.py` dosyası ve PR 8 alınmadı.
 - Debt: Gerçek asistanlarla ve gerçek telefonla denenmedi. Bir betiğin içinde ne yaptığı ve tarayıcıdaki tıklamanın sonucu görülemez.
+
+### [2026-12-20] Sohbet, ayarlar ve mobil arayüz revizyonu
+
+- Change: PR 10 üstünde simge şeridi ve tema renkleri uyarlandı. Dosya ve skill kısayolları, işlem durumu, ayarlarda kategori gezinmesi ve telefon eşleştirme düzeni yenilendi.
+- Logic: Beceri seçimi taslağı korur. Onay isteği simge ve başlıkla vurgulanır. Durdur ve Gönder ayrı renk ve etiketlerle gösterilir. 27 JS ve Edge testi ile 32 Python testi geçti. Kurulum dosyaları doğrulandı. Geçici sunucuda dosya menüsü, organizatör ve ayar araması açıldı.
+- Debt: Mobil kontrol 360 piksel genişliğinde Edge ile sınandı. Gerçek telefonda denenmedi. Açık masaüstü oturumu kesilmedi.
+
+### [2026-12-20] Araçlar görsel kimliği
+
+- Change: Araçlar işareti, bakır vurgu renkleri, açık ve koyu yüzeyler, ana ekran çizimi ve simgeli durum sayaçları eklendi.
+- Logic: Durumlar metin ve simgelerle ayrılır. Yüksek karşıtlıkta çizim gizlenir. 27 JavaScript ve Edge testi geçti. Windows kurulumundaki altı web dosyası kaynakla eşleşti. Geçici projede iki tema ve gezinme denendi.
+- Debt: Mobil ekranlar Edge üzerinde sınandı. Fiziksel telefon testi yapılmadı.

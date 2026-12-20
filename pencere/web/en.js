@@ -3,6 +3,11 @@
 // İki noktayla biten anahtar, ardından ne gelirse gelsin metnin başı için de kullanılır.
 // Burada olmayan metin Türkçe kalır. Mesajlar, yanıtlar ve dosya içerikleri çevrilmez.
 const EN = {
+  'Proje klasörü aç': 'Open project folder',
+  'Bir klasör seçerek ilk sohbetini başlat. Sonraki açılışta projelerini ve bekleyen işlerini burada göreceksin.': 'Choose a folder to start your first chat. Your projects and pending tasks will appear here next time.',
+  'Sırada ne var?': "What's next?", 'Ne üzerinde çalışalım?': 'What should we work on?',
+  'Model seçimi': 'Model selection', 'Kota sınırı': 'Quota threshold',
+  'Bu asistan için kullanılabilir skill yok.': 'No skills available for this assistant.',
   'Otomatik onay': 'Auto-approve', 'Otomatik onaylandı': 'Auto-approved', 'Sıradan adımları sormadan geçir': 'Approve ordinary steps without asking', 'otomatik': 'automatic',
   'Açık: proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer. Silme, proje dışı, push ya da yayın, sır dosyaları ve başka işin dosyası yine onayını bekler. Her karar İzin geçmişi’nde “otomatik” diye görünür.': 'On: file changes inside the project and ordinary commands go through without asking. Deletions, anything outside the project, pushes or publishing, secret files and files another job is using still wait for you. Every decision appears as “automatic” in the permission history.',
   'Kapalı: her değişiklik ve komut için onayın beklenir. Açarsan sıradan adımlar sormadan geçer, riskli adımlar yine sana kalır.': 'Off: every change and command waits for your approval. Turn it on to let ordinary steps through. Risky steps still wait for you.',
