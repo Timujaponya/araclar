@@ -8,6 +8,21 @@ from contextlib import closing
 from pathlib import Path
 
 
+SEMA_SURUMU = 3
+
+
+def sema_uyum_kontrol(db):
+    """Kayıt şeması sürümünü kontrol eder; yeni sürümden gelen DB'yi reddeder (Y96 · C94)."""
+    surum = db.execute("PRAGMA user_version").fetchone()[0]
+    if surum > SEMA_SURUMU:
+        raise ValueError(f"Kayıt şeması (v{surum}) bu sürümden (v{SEMA_SURUMU}) daha yeni. Önce Araçlar'ı güncelle.")
+    return surum
+
+
+def sema_damgala(db):
+    db.execute(f"PRAGMA user_version = {SEMA_SURUMU}")
+
+
 def dogrula(db):
     if db.execute("PRAGMA integrity_check").fetchall()[0][0] != "ok":
         raise ValueError("Yedek bütünlük denetiminden geçmedi.")

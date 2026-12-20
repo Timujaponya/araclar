@@ -255,3 +255,44 @@ test('Model kota gruplama ve kaldırılan model uyarısı', () => {
   assert.equal(gruplar.length, 2);
   assert.equal(gruplar[0].grup, 'Opus kotası');
 });
+
+test('Yüksek Batch 2: çeviri, ek dosya sınırı, görsel kırpma, boşluksuz fark ve 10k mesaj dilimi', () => {
+  const { ctx, el, d } = sayfa();
+  d.ayar.dil = 'en';
+  assert.equal(ctx.t('ayarlar'), 'Settings');
+  const ekler = ctx.ekDosyaDogrula([{ name: 'a.txt', size: 512 }, { name: 'dev.zip', size: 12 * 1024 * 1024 }]);
+  assert.equal(ekler[0].asildi, false);
+  assert.equal(ekler[1].asildi, true);
+  assert.deepEqual({ ...ctx.gorselKirpKutu(100, 100, { x: -5, y: 10, genislik: 200, yukseklik: 40 }) }, { x: 0, y: 10, genislik: 100, yukseklik: 40 });
+  const fg = ctx.farkGoster({ fark: [[1, '+', '   '], [2, '+', 'kod']] }, { boslukGizle: true });
+  assert.equal(fg.alt.length, 1);
+
+  // Y92: 10.000 mesajda yalnızca görünür dilim çizilir
+  d.sohbet.turlar = Array.from({ length: 10000 }, (_, i) => ({ ajan: 'a', mesaj: 'm' + i, ogeler: [], durum: 'tamam' }));
+  ctx.govdeCiz();
+  assert.match(yazi(el('icerik')), /Önceki 9920 mesajı göster/);
+});
+
+test('Tema geçişi ve kod bloğu kopyalama düğmesi', () => {
+  const { ctx, el } = sayfa();
+  const attrs = {}, store = {};
+  ctx.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+  ctx.document.documentElement = {
+    setAttribute(k, v) { attrs[k] = v; },
+    removeAttribute(k) { delete attrs[k]; }
+  };
+  let sonEtiket = '';
+  el('tema').setAttribute = (k, v) => { if (k === 'aria-label') sonEtiket = v; };
+  ctx.temaUygula('koyu');
+  assert.equal(attrs['data-tema'], 'koyu');
+  assert.equal(sonEtiket, 'Tema: Koyu');
+  ctx.temaUygula('acik');
+  assert.equal(attrs['data-tema'], 'acik');
+  assert.equal(sonEtiket, 'Tema: Açık');
+  ctx.temaUygula('sistem');
+  assert.equal('data-tema' in attrs, false);
+  assert.equal(sonEtiket, 'Tema: Sistem');
+  const kodBlok = ctx.bicimle('```js\nconsole.log(1);\n```');
+  assert.match(yazi(kodBlok), /Kopyala/);
+  assert.match(yazi(kodBlok), /console\.log\(1\)/);
+});

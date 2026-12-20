@@ -89,11 +89,43 @@ def zincir(turlar):
     return tuple({"head": head, "dosyalar": {y: d for y, d in g.items() if d != ""}} for g in (ilk, son))
 
 
-def geri_al(kok, once, sonra):
-    """Turdan önceki içeriği geri yazar. Dosyalardan biri sonradan değiştiyse hiçbirine dokunmaz."""
+def sonradan_degisen_satirlar(kok, sonra, dosyalar=None):
+    """Geri almadan önce turdan sonra elle düzenlenen satır numaralarını işaretler (Y67)."""
+    import difflib
+    tepe = _tepe(kok)
+    hedefler = list(dosyalar) if dosyalar is not None else list(sonra.get("dosyalar", {}))
+    sonuc = {}
+    for yol in hedefler:
+        blob = sonra.get("dosyalar", {}).get(yol)
+        tam = tepe / yol
+        try:
+            eski = b"" if blob in (None, "?") else _git(tepe, "cat-file", "blob", blob)
+            yeni = tam.read_bytes() if tam.is_file() else b""
+        except (OSError, RuntimeError):
+            continue
+        if eski == yeni:
+            continue
+        a = eski.decode("utf-8", "replace").splitlines()
+        b = yeni.decode("utf-8", "replace").splitlines()
+        satirlar = []
+        for tag, _a1, _a2, b1, b2 in difflib.SequenceMatcher(None, a, b).get_opcodes():
+            if tag != "equal":
+                satirlar.extend(range(b1 + 1, max(b1 + 1, b2) + 1))
+        if satirlar:
+            sonuc[yol] = satirlar[:200]
+    return sonuc
+
+
+def geri_al(kok, once, sonra, secilen=None):
+    """Turdan önceki içeriği geri yazar. secilen verilirse yalnızca seçili dosyaları geri alır (Y68)."""
     yollar, olur = degisenler(kok, once, sonra)
     if not olur:
         raise ValueError("Bu değişiklik buradan geri alınamaz.")
+    if secilen is not None:
+        sec_set = set(secilen)
+        yollar = [y for y in yollar if y in sec_set]
+        if not yollar:
+            raise ValueError("Geri alınacak geçerli dosya seçilmedi.")
     simdi = goruntu(kok)
     if not simdi or simdi["head"] != sonra["head"]:
         raise ValueError("Bu arada commit atılmış ya da dal değişmiş. Dosyalara dokunulmadı.")

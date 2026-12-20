@@ -28,7 +28,7 @@ from asistanlar import ADAPTORLER, MODLAR, BaglantiKoptu, KotaBitti, modlar, otu
 from asistanlar.gecis import Sohbet
 from pano import cekirdek
 
-from . import gerial, isakisi, isler, kayit, yardimci
+from . import gelismis, gerial, isakisi, isler, kayit, yardimci
 from .tarayici import AD as TARAYICI
 from .tarayici import Tarayici
 
@@ -40,7 +40,8 @@ FARK_SATIRI = 400
 ARAC_SURESI = 600  # skill ve MCP listeleri bu kadar süre yeniden sorulmaz
 VARSAYILAN_AYAR = {"mod": "sor", "tarayici": False, "asistan": {}, "mcp": {}, "kota": {},
                    "gorunum": {"yazi": "normal", "satir": "normal", "karsitlik": False},
-                   "bildirim": False, "saklama_gun": 0, "istemler": []}
+                   "bildirim": False, "saklama_gun": 0, "istemler": [], "dil": "tr", "kota_bildirim": False,
+                   "arka_plan_test": False}
 KOTA_ESIK_VARSAYILAN = 20
 KOTA_DAVRANISLARI = ("uyar", "oner", "dur")
 YAZI_BOYLARI = ("kucuk", "normal", "buyuk")
@@ -86,8 +87,9 @@ def veritabani(yol):
     db = sqlite3.connect(yol, check_same_thread=False)
     db.row_factory = sqlite3.Row
     try:
+        mevcut_surum = kayit.sema_uyum_kontrol(db)
         tablolar = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if "sohbet" in tablolar and (not {"taslak", "ayar", "proje"} <= tablolar or any(
+        if "sohbet" in tablolar and (mevcut_surum < kayit.SEMA_SURUMU or not {"taslak", "ayar", "proje", "denetim_kaydi"} <= tablolar or any(
                 not {s.split()[0] for s in sutunlar} <= {r["name"] for r in db.execute(f"PRAGMA table_info({tablo})")}
                 for tablo, sutunlar in EK_SUTUNLAR.items())):
             kayit.yedekle(db, Path(yol))
@@ -104,8 +106,14 @@ def veritabani(yol):
     CREATE TABLE IF NOT EXISTS test_kaydi(id INTEGER PRIMARY KEY, yol TEXT, komut TEXT, durum TEXT,
         sure REAL, cikti TEXT, zaman REAL);
     CREATE TABLE IF NOT EXISTS proje_bilgi(yol TEXT PRIMARY KEY, veri TEXT);
+    CREATE TABLE IF NOT EXISTS denetim_kaydi(id INTEGER PRIMARY KEY, sohbet INTEGER, ajan TEXT,
+        tur TEXT, baslik TEXT, karar TEXT, zaman REAL);
+    CREATE TABLE IF NOT EXISTS kota_gecmisi(id INTEGER PRIMARY KEY, ajan TEXT, ad TEXT,
+        kullanilan INTEGER, yenilenme INTEGER, zaman REAL);
     CREATE INDEX IF NOT EXISTS tur_sohbet ON tur(sohbet,id);
     CREATE INDEX IF NOT EXISTS test_kaydi_yol ON test_kaydi(yol, zaman);
+    CREATE INDEX IF NOT EXISTS denetim_sohbet ON denetim_kaydi(sohbet, zaman);
+    CREATE INDEX IF NOT EXISTS kota_gecmisi_ajan ON kota_gecmisi(ajan, zaman);
     """)
     with db:
         for tablo, sutunlar in EK_SUTUNLAR.items():
@@ -113,6 +121,7 @@ def veritabani(yol):
             for sutun in sutunlar:
                 if sutun.split()[0] not in var:
                     db.execute(f"ALTER TABLE {tablo} ADD COLUMN {sutun}")
+        kayit.sema_damgala(db)
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS tur_istek ON tur(istek)")
     return db
 
@@ -246,7 +255,9 @@ class Merkez:
                 "ayar_yaz", "asistan_durumu", "modeller", "resim", "hepsini_sil", "skill_ac", "mcp_yaz", "taslak_yaz",
                 "gecis_ozeti", "durum_satiri", "test_ozeti", "ara", "istem_yaz", "proje_bilgi_oku", "proje_bilgi_yaz",
                 "acilis_dogrula", "rapor", "karne", "pano_gorunumu", "git_yardimci", "ortak_not_oku", "ortak_not_yaz",
-                "kart_islem", "asistan_oner")
+                "kart_islem", "asistan_oner", "dal_ac", "duzenle_gonder", "geri_al_onizle", "denetim_gecmisi",
+                "gecici_izinleri_iptal", "hata_raporu_paketle", "proje_yeniden_bagla", "dosya_ara", "kota_gecmisi",
+                "coklu_sor", "temizlik_tara", "temizlik_durdur")
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
@@ -265,6 +276,8 @@ class Merkez:
         self.tarayici_sahibi = None  # tarayıcıyı en son kullanan sohbet; ekran görüntüleri ona gider
         self.arac_onbellek = {}
         self.canlilar, self.oturumlar, self.kotalar = {}, {}, {}
+        self.gecici_izinler = {}
+        self.temizlik_iptal = threading.Event()
         self.kurtarilan = {}
         self.aboneler = []
         self.olay_no = 0
@@ -901,6 +914,13 @@ class Merkez:
                 notlar.append("Proje kararları: " + "; ".join(f"{k['baslik']} ({k['gerekce']})" for k in pb["kararlar"][-5:]))
             if pb["terimler"]:
                 notlar.append("Ortak terimler: " + "; ".join(f"{t['terim']}: {t['aciklama']}" for t in pb["terimler"][:10]))
+            for esles in re.findall(r"@([A-Za-z0-9_./\\-]{2,120})", mesaj):
+                aday = (c.kok / esles).resolve()
+                if aday.is_file() and aday.is_relative_to(c.kok.resolve()) and not yardimci.ikili_bilgi(aday) and aday.stat().st_size <= 32768:
+                    try:
+                        notlar.append(f"@{esles} içeriği:\n{aday.read_text('utf-8', errors='replace')[:4000]}")
+                    except OSError:
+                        pass
             if not c.inceleme:
                 if durumu.get("son_ajan") and durumu["son_ajan"] != c.ajan:
                     for alan, ad in (("basarili", "Son başarılı komut"), ("yarim", "Sonucu alınamayan komut"),
@@ -997,8 +1017,45 @@ class Merkez:
             return
         zaman = int(time.time())
         with self.kilit:
+            onceki = self.kotalar.get(ajan, [])
+            yenilendi = any(k.get("kullanilan", 0) >= 80 for k in onceki) and all(k.kullanilan < 50 for k in kotalar)
             self.kotalar[ajan] = [dict(asdict(k), okundu=zaman) for k in kotalar]
-            self.yayinla(tur="kota", ajan=ajan, kotalar=self.kotalar[ajan])
+            with self.db:
+                for k in kotalar:
+                    self.db.execute(
+                        "INSERT INTO kota_gecmisi(ajan, ad, kullanilan, yenilenme, zaman) VALUES (?,?,?,?,?)",
+                        (ajan, k.ad, int(k.kullanilan), int(k.yenilenme or 0), zaman),
+                    )
+            self.yayinla(tur="kota", ajan=ajan, kotalar=self.kotalar[ajan], yenilendi=yenilendi)
+
+    def kota_gecmisi(self, ajan=None, sinir=100):
+        """Kota geçmişi kayıtlarını döndürür (C51 · C52)."""
+        with self.kilit:
+            if ajan:
+                satirlar = self.db.execute(
+                    "SELECT ajan, ad, kullanilan, yenilenme, zaman FROM kota_gecmisi WHERE ajan=? ORDER BY id DESC LIMIT ?",
+                    (ajan, sinir)).fetchall()
+            else:
+                satirlar = self.db.execute(
+                    "SELECT ajan, ad, kullanilan, yenilenme, zaman FROM kota_gecmisi ORDER BY id DESC LIMIT ?",
+                    (sinir,)).fetchall()
+        return {"kayitlar": [dict(r) for r in reversed(satirlar)]}
+
+    def dosya_ara(self, yol, sorgu="", sinir=30):
+        """@dosya bağlamı için proje içindeki izlenen dosyaları arar (C3)."""
+        kok = Path(yol).resolve()
+        q = (sorgu or "").strip().lower()
+        sonuc = []
+        try:
+            cikti = gerial._git(kok, "ls-files").decode("utf-8", "replace").splitlines()
+        except Exception:
+            cikti = [str(p.relative_to(kok)).replace("\\", "/") for p in kok.rglob("*") if p.is_file() and ".git" not in p.parts][:500]
+        for rel in cikti:
+            if not q or q in rel.lower():
+                sonuc.append(rel)
+                if len(sonuc) >= sinir:
+                    break
+        return {"dosyalar": sonuc}
 
     @staticmethod
     def _kart_bitir(c, etiket, durum, istek, dosyalar, test, sonra):
@@ -1078,6 +1135,13 @@ class Merkez:
             oge["karar"] = "kabul" if c.kabul else "durduruldu" if c.iptal else "ret"
             self._oge(no, c, oge, sira)
             self.yayinla(tur="liste")
+            with self.db:
+                self.db.execute(
+                    "INSERT INTO denetim_kaydi(sohbet, ajan, tur, baslik, karar, zaman) VALUES (?,?,?,?,?,?)",
+                    (no, c.ajan, izin.tur, isler.kisalt(izin.baslik, 200), oge["karar"], time.time()),
+                )
+            if c.kabul:
+                self.gecici_izinler.setdefault(no, []).append({"tur": izin.tur, "baslik": izin.baslik, "zaman": time.time()})
         if c.kabul:
             if izin.tur == "arac" and TARAYICI in izin.baslik:
                 self.tarayici_sahibi = no
@@ -1109,8 +1173,20 @@ class Merkez:
             self._durdur(c)
         return {}
 
-    def geri_al(self, no, tur):
-        """Dosyaları verilen yanıttan önceki haline getirir; sonraki yanıtların değişiklikleri de geri alınır."""
+    def geri_al_onizle(self, no, tur):
+        """Geri alma öncesi sonradan elle düzenlenen satırları döndürür (Y67)."""
+        with self.kilit:
+            r = self._satir(no)
+            satirlar = self.db.execute("SELECT id,once,sonra FROM tur WHERE sohbet=? AND id>=? AND sonra IS NOT NULL ORDER BY id",
+                                       (no, tur)).fetchall()
+            if not satirlar or satirlar[0]["id"] != tur:
+                raise Hata("Bu değişiklik geri alınamıyor.")
+            once, sonra = json.loads(satirlar[0]["once"]), json.loads(satirlar[-1]["sonra"])
+        yollar, olur = gerial.degisenler(r["yol"], once, sonra)
+        return {"dosyalar": yollar, "olur": olur, "sonradan_degisen": gerial.sonradan_degisen_satirlar(r["yol"], sonra, yollar)}
+
+    def geri_al(self, no, tur, dosyalar=None):
+        """Dosyaları verilen yanıttan önceki haline getirir; dosyalar verilirse yalnızca seçilenleri geri alır (Y68)."""
         with self.kilit:
             r = self._satir(no)
             turlar = []
@@ -1126,15 +1202,119 @@ class Merkez:
             if not all(o["geri"] for _, _, o in turlar):
                 raise Hata("Aradaki bir değişiklik geri alınamıyor. Dosyalara dokunulmadı.")
             try:
-                yollar = gerial.geri_al(r["yol"], *gerial.zincir([(json.loads(t["once"]), json.loads(t["sonra"])) for t, _, _ in turlar]))
+                yollar = gerial.geri_al(r["yol"], *gerial.zincir([(json.loads(t["once"]), json.loads(t["sonra"])) for t, _, _ in turlar]),
+                                        secilen=dosyalar)
             except (OSError, RuntimeError, ValueError) as hata:
                 raise Hata(str(hata)) from hata
             self._durumu_yaz(no, **{"not": "(Not: Şu dosyalardaki değişiklikleri kullanıcı geri aldı: " + ", ".join(yollar[:20]) + ")"})
-            with self.db:
-                for t, ogeler, oge in turlar:
-                    oge["geri_alindi"] = True
-                    self.db.execute("UPDATE tur SET ogeler=? WHERE id=?", (json.dumps(ogeler, ensure_ascii=False), t["id"]))
+            if dosyalar is None:
+                with self.db:
+                    for t, ogeler, oge in turlar:
+                        oge["geri_alindi"] = True
+                        self.db.execute("UPDATE tur SET ogeler=? WHERE id=?", (json.dumps(ogeler, ensure_ascii=False), t["id"]))
         self.yayinla(tur="sohbet", sohbet=no)
+        return {"dosyalar": yollar}
+
+    def dal_ac(self, no, tur_no):
+        """Geçmişteki bir turdan bağımsız yeni sohbet dalı açar (Y39 · C4)."""
+        with self.kilit:
+            r = self._satir(no)
+            turlar = self.db.execute(
+                "SELECT ajan, model, mesaj, yanit, durum, ogeler, sure FROM tur WHERE sohbet=? AND id<=? ORDER BY id",
+                (no, tur_no),
+            ).fetchall()
+            if not turlar:
+                raise Hata("Seçilen tur bulunamadı.")
+            yeni_baslik = f"{r['baslik'][:48]} (dal)"
+            with self.db:
+                yeni_no = self.db.execute(
+                    "INSERT INTO sohbet(yol, baslik, ajan, mod, durumu, zaman) VALUES (?,?,?,?,?,?)",
+                    (r["yol"], yeni_baslik, r["ajan"], r["mod"],
+                     json.dumps({"etiket": self._etiket(), "kaynak_sohbet": no, "kaynak_tur": tur_no}), time.time()),
+                ).lastrowid
+                for t in turlar:
+                    self.db.execute(
+                        "INSERT INTO tur(sohbet, ajan, model, mesaj, yanit, durum, ogeler, sure) VALUES (?,?,?,?,?,?,?,?)",
+                        (yeni_no, t["ajan"], t["model"], t["mesaj"], t["yanit"], t["durum"], t["ogeler"], t["sure"]),
+                    )
+        self.yayinla(tur="liste")
+        return {"no": yeni_no}
+
+    def duzenle_gonder(self, no, tur_no, yeni_mesaj):
+        """Eski bir mesajı düzenleyip yeni dalda yeniden gönderir (C10)."""
+        with self.kilit:
+            r = self._satir(no)
+            onceki_id = self.db.execute("SELECT MAX(id) FROM tur WHERE sohbet=? AND id<?", (no, tur_no)).fetchone()[0]
+            ajan = ajan_bul(r["ajan"])
+            mod = r["mod"] or "sor"
+        if onceki_id:
+            yeni_no = self.dal_ac(no, onceki_id)["no"]
+            return self.gonder(yeni_mesaj, no=yeni_no, ajan=ajan, mod=mod, yer="yine")
+        return self.gonder(yeni_mesaj, yol=r["yol"], ajan=ajan, mod=mod, yer="yine")
+
+    def denetim_gecmisi(self, no=None, sinir=100):
+        """Onay, ret, komut ve dosya işlemlerini geçmişten döndürür (C43)."""
+        with self.kilit:
+            if no is not None:
+                satirlar = self.db.execute(
+                    "SELECT * FROM denetim_kaydi WHERE sohbet=? ORDER BY id DESC LIMIT ?", (no, sinir)).fetchall()
+            else:
+                satirlar = self.db.execute(
+                    "SELECT * FROM denetim_kaydi ORDER BY id DESC LIMIT ?", (sinir,)).fetchall()
+        return {"kayitlar": [dict(r) for r in satirlar]}
+
+    def gecici_izinleri_iptal(self, no=None):
+        """Verilmiş geçici izinleri tek yerden iptal eder (Y64)."""
+        with self.kilit:
+            if no is not None:
+                iptal = len(self.gecici_izinler.pop(no, []))
+                s = self.oturumlar.pop(no, None)
+                if s:
+                    s.kapat()
+                return {"iptal": iptal}
+            iptal = sum(len(v) for v in self.gecici_izinler.values())
+            self.gecici_izinler.clear()
+            for n in list(self.oturumlar):
+                if n not in self.canlilar:
+                    self.oturumlar.pop(n).kapat()
+            return {"iptal": iptal}
+
+    def hata_raporu_paketle(self):
+        """Sürümler ve son hatalarla maskelenmiş hata raporu paketi üretir (Y70 · C60)."""
+        import platform
+        import sys
+        with self.kilit:
+            hatalar = [dict(r) for r in self.db.execute(
+                "SELECT id, sohbet, ajan, durum FROM tur WHERE durum LIKE 'Hata%' ORDER BY id DESC LIMIT 20").fetchall()]
+            surum = self.db.execute("PRAGMA user_version").fetchone()[0]
+        ham = {
+            "os": platform.platform(),
+            "python": sys.version.split()[0],
+            "sema_surumu": surum,
+            "guvenli": self.guvenli,
+            "asistanlar": self.asistan_durumu()["asistanlar"],
+            "son_hatalar": hatalar,
+        }
+        metin, maskelenen = yardimci.sir_maskele(json.dumps(ham, ensure_ascii=False, indent=2))
+        return {"rapor": json.loads(metin), "maskelenen": maskelenen}
+
+    def proje_yeniden_bagla(self, eski_yol, yeni_yol):
+        """Taşınan proje klasörünü geçmişi koruyarak yeniden bağlar (Y43)."""
+        yeni = Path(yeni_yol).expanduser().resolve()
+        if not yeni.is_dir():
+            raise Hata(f"Yeni klasör bulunamadı: {yeni_yol}")
+        eski_s, yeni_s = str(Path(eski_yol).resolve()), str(yeni)
+        with self.kilit, self.db:
+            etkilenen = self.db.execute("UPDATE sohbet SET yol=? WHERE yol=?", (yeni_s, eski_s)).rowcount
+            self.db.execute("DELETE FROM proje WHERE yol=?", (eski_s,))
+            self.db.execute("INSERT OR IGNORE INTO proje VALUES (?)", (yeni_s,))
+            self.db.execute("UPDATE test_kaydi SET yol=? WHERE yol=?", (yeni_s, eski_s))
+            r = self.db.execute("SELECT veri FROM proje_bilgi WHERE yol=?", (eski_s,)).fetchone()
+            if r:
+                self.db.execute("INSERT OR REPLACE INTO proje_bilgi(yol, veri) VALUES (?,?)", (yeni_s, r["veri"]))
+                self.db.execute("DELETE FROM proje_bilgi WHERE yol=?", (eski_s,))
+        self.yayinla(tur="liste")
+        return {"eski": eski_s, "yeni": yeni_s, "sohbet_sayisi": etkilenen}
         return {"dosyalar": yollar}
 
     # --- araçlar ---
@@ -1247,7 +1427,43 @@ class Merkez:
         with self.kilit, self.db:
             self.db.execute("INSERT OR REPLACE INTO ayar VALUES (?,?)", (ad, json.dumps(deger, ensure_ascii=False)))
 
-    def ayar_yaz(self, mod=None, tarayici=None, ajan=None, model=None, efor=None, kota_esik=None, kota_davranis=None, gorunum=None, bildirim=None, saklama_gun=None):
+    def coklu_sor(self, mesaj, yol, ajanlar=None):
+        """Aynı soruyu birden fazla asistana paralel sorar ve hakem değerlendirmesi döndürür (C23, C26)."""
+        hedefler = list(ajanlar) if ajanlar else [a for a, s in ADAPTORLER.items() if shutil.which(s.KOMUT)]
+        kok = Path(yol).resolve()
+        def sor_tek(ajan):
+            try:
+                with oturum_ac(ajan, kok, mod="planla", kayit=self.klasor) as oturum:
+                    parcalar = [v for t, v in oturum.tur(mesaj) if t == "metin"]
+                return {"ajan": ajan, "yanit": "".join(parcalar), "hata": ""}
+            except Exception as hata:
+                return {"ajan": ajan, "yanit": "", "hata": str(hata)}
+        with ThreadPoolExecutor(max(1, len(hedefler))) as havuz:
+            yanitlar = list(havuz.map(sor_tek, hedefler))
+        return {"yanitlar": yanitlar, "hakem": gelismis.hakem_degerlendir(yanitlar)}
+
+    def temizlik_tara(self, yol):
+        """Temizlenebilir klasörleri silmeden tarar, durdurma bayrağını destekler (Y71 · Y72 · Y73)."""
+        self.temizlik_iptal.clear()
+        kok = Path(yol).resolve()
+        aday_adlari = {"node_modules", "__pycache__", ".pytest_cache", "dist", "build", "target", ".next"}
+        adaylar, durduruldu = [], False
+        for p in kok.rglob("*"):
+            if self.temizlik_iptal.is_set():
+                durduruldu = True
+                break
+            if p.is_dir() and p.name in aday_adlari and ".git" not in p.parts:
+                boyut = sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
+                oge = {"ad": p.name, "yol": str(p), "boyut": boyut}
+                adaylar.append(oge)
+                self.yayinla(tur="temizlik_aday", aday=oge)
+        return {"adaylar": adaylar, "durduruldu": durduruldu}
+
+    def temizlik_durdur(self):
+        self.temizlik_iptal.set()
+        return {"durduruldu": True}
+
+    def ayar_yaz(self, mod=None, tarayici=None, ajan=None, model=None, efor=None, kota_esik=None, kota_davranis=None, gorunum=None, bildirim=None, saklama_gun=None, dil=None, kota_bildirim=None, arka_plan_test=None):
         if mod is not None:
             if mod not in MODLAR or mod == "otomatik":
                 raise Hata("Bu mod varsayılan olamaz.")
@@ -1256,6 +1472,14 @@ class Merkez:
             self._ayar("tarayici", tarayici is True)
         if bildirim is not None:
             self._ayar("bildirim", bildirim is True)
+        if kota_bildirim is not None:
+            self._ayar("kota_bildirim", kota_bildirim is True)
+        if arka_plan_test is not None:
+            self._ayar("arka_plan_test", arka_plan_test is True)
+        if dil is not None:
+            if dil not in ("tr", "en"):
+                raise Hata("Desteklenen diller: tr, en.")
+            self._ayar("dil", dil)
         if saklama_gun is not None:
             if not isinstance(saklama_gun, int) or isinstance(saklama_gun, bool) or not 0 <= saklama_gun <= 3650:
                 raise Hata("Saklama süresi 0 ile 3650 gün arasında olmalı.")
@@ -1361,7 +1585,7 @@ class Merkez:
             return {"modeller": [], "gruplar": []}
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici, \
                 oturum_ac(ajan, gecici, mod="planla", kayit=gecici) as oturum:
-            liste = [{"ad": m.ad, "baslik": m.baslik or m.ad} for m in oturum.liste("model")]
+            liste = [{"ad": m.ad, "baslik": m.baslik or m.ad, "ekler": yardimci.model_ek_turleri(m.ad)} for m in oturum.liste("model")]
             return {"modeller": liste, "gruplar": yardimci.model_kota_grupla(liste)}
 
     def _bosalt(self):

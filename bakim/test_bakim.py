@@ -410,6 +410,22 @@ class GelistiriciEklentisiTestleri(GeciciAyar):
         self.assertEqual(denenen, ["b"])
         self.assertTrue(all(x["basarili"] for x in guncel))
 
+        # Y75, Y77, Y78
+        aktif_p = self.tmp / "calisan"
+        aktif_p.mkdir()
+        uygun, korunan = m.aktif_klasorleri_koru(
+            [{"yol": str(aktif_p / "dist")}, {"yol": str(self.tmp / "baska" / "dist")}], [aktif_p])
+        self.assertEqual(len(korunan), 1)
+        self.assertEqual(len(uygun), 1)
+        dosya = self.tmp / "temp.txt"
+        dosya.write_text("merhaba", encoding="utf-8")
+        st = dosya.stat()
+        self.assertTrue(m.aday_dogrula(dosya, st.st_mtime, st.st_size)["gecerli"])
+        self.assertFalse(m.aday_dogrula(dosya, st.st_mtime, st.st_size + 5)["gecerli"])
+        cop = m.geri_donusume_tasi(dosya)
+        self.assertFalse(dosya.exists())
+        self.assertTrue(cop.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

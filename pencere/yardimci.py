@@ -177,3 +177,32 @@ def model_kota_grupla(modeller: list[dict]) -> list[dict]:
             grup = "Diğer modeller"
         gruplar[grup].append(m)
     return [{"grup": g, "modeller": liste} for g, liste in gruplar.items()]
+
+
+def kelime_farki(eski: str, yeni: str, bosluk_yoksay: bool = False) -> list[dict]:
+    """İki satır arasında kelime düzeyinde fark parçaları üretir (Y66 · C86)."""
+    import difflib
+    if bosluk_yoksay and " ".join(eski.split()) == " ".join(yeni.split()):
+        return [{"tur": "ayni", "metin": yeni}]
+    a = re.findall(r"\S+|\s+", eski or "")
+    b = re.findall(r"\S+|\s+", yeni or "")
+    parcalar = []
+    for tag, a1, a2, b1, b2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            parcalar.append({"tur": "ayni", "metin": "".join(b[b1:b2])})
+        elif tag == "delete":
+            parcalar.append({"tur": "sil", "metin": "".join(a[a1:a2])})
+        elif tag == "insert":
+            parcalar.append({"tur": "ekle", "metin": "".join(b[b1:b2])})
+        elif tag == "replace":
+            parcalar.append({"tur": "sil", "metin": "".join(a[a1:a2])})
+            parcalar.append({"tur": "ekle", "metin": "".join(b[b1:b2])})
+    return parcalar
+
+
+def model_ek_turleri(model_ad: str) -> list[str]:
+    """Model adına göre desteklenen ek türlerini döndürür (Y29)."""
+    kucuk = (model_ad or "").lower()
+    if any(k in kucuk for k in ("gemini", "claude", "opus", "sonnet", "haiku", "gpt-4o", "gpt-5", "o3", "o4")):
+        return ["metin", "görsel", "PDF"]
+    return ["metin"]

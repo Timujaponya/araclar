@@ -9,8 +9,8 @@
 | Skills | `pano/skill.py` kütüphane ve kurulum, `pano/skill_ekrani.py` seçimler |
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
-| Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `tarayici.py`, `web/` |
+| Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `acp_hazir.py`, `claude.py`, `codex.py`, `antigravity.py`, `iskelet.py` |
+| Sohbet | `pencere/merkez.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `tepsi.py`, `tarayici.py`, `web/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
 
@@ -83,3 +83,9 @@
 - Change: Orta gruptaki kalan 64 işin tamamı uygulandı (`YOL_HARITASI.md` 107 / 172, Orta açık iş: 0). `pencere/yardimci.py`, `pencere/isakisi.py` ve `asistanlar/iskelet.py` eklendi; `pencere/merkez.py`, `pencere/sunucu.py`, `pencere/web/`, `pano/cekirdek.py`, `pano/eylemler.py`, `pano/skill.py` ve `bakim/merkez.py` genişletildi. Windows'ta 15 JS testi ve 229 Python testi (devir 34, pano 100 [23 atlandı], bakım 29 [7 atlandı], kök 66 [1 atlandı]) geçti.
 - Logic: Sohbet, devir, Pano, Skills ve Bakım genelinde günlük üretkenlik, güvenlik, raporlama ve erişilebilirlik eksiklerini topluca kapatmak.
 - Debt: Yeni değişiklikler henüz commit edilmedi ve kurulu uygulamaya (`python kur.py yukle --evet`) aktarılmadı. Sırada Yüksek zorluk grubu (49 iş) var.
+
+### [2026-12-20] Yerel çalışma · Yüksek zorluk grubu tamamlandı (156 / 172)
+
+- Change: Yüksek gruptaki 49 işin tamamı uygulandı (`YOL_HARITASI.md` 156 / 172, Yüksek açık iş: 0). `pencere/gelismis.py`, `pencere/tepsi.py` ve `asistanlar/acp_hazir.py` eklendi; `pencere/merkez.py`, `pencere/gerial.py`, `pencere/kayit.py`, `pencere/yardimci.py`, `pencere/web/pencere.js`, `araclar.py`, `pano/cekirdek.py`, `pano/skill.py` ve `bakim/merkez.py` genişletildi. Windows'ta 16 JS testi ve 232 Python testi (devir 34, pano 100 [23 atlandı], bakım 29 [7 atlandı], kök 69 [1 atlandı]) geçti.
+- Logic: Sohbet dallanması, seçmeli geri alma, denetim günlüğü, şema sürümü koruması, çoklu asistan, güvenlik taramaları ve bakım/skill korumalarını tamamlamak.
+- Debt: Yeni değişiklikler henüz commit edilmedi ve kurulu uygulamaya yüklenmedi. NVDA ile gerçek ekran okuyucu denemesi ve `pystray` kurulu ortamda sistem tepsisi testi yerel kurulum sonrası yapılabilir. Sırada Çok yüksek grubu (16 iş) var.

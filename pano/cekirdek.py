@@ -886,3 +886,18 @@ def lazygit_komutu(kok: str, exe: str | None = None, panel: str | None = None) -
         ortam["LG_CONFIG_FILE"] = ",".join(ayarlar)
     argv = [exe, "-p", kok] if "GIT_DIR" not in ortam else [exe]
     return argv + ([panel] if panel else []), ortam
+
+
+def worktree_grupla(ozetler: list[ProjeOzeti]) -> list[dict]:
+    """Çalışma kopyalarını ana projede gruplar ve kullanılmayanlarda kayıtsız değişiklikleri işaretler (Y48 · Y49)."""
+    gruplar = []
+    for oz in ozetler:
+        aktif_klasorler = {k.get("klasor", "") for k in oz.devir.kartlar.values() if k.get("durum") == "aktif"}
+        kopyalar = []
+        for w in oz.worktreeler:
+            kullanimda = any(ayni_yol(w.yol, ak) for ak in aktif_klasorler if ak)
+            kayitsiz = bool(w.durum and w.durum.dosyalar)
+            kopyalar.append({"yol": w.yol, "dal": w.dal, "kullanimda": kullanimda, "kayitsiz": kayitsiz,
+                             "uyari": (not kullanimda and kayitsiz)})
+        gruplar.append({"proje": oz.proje.ad, "ana_yol": oz.proje.yol, "kopyalar": kopyalar})
+    return gruplar

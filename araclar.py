@@ -106,12 +106,35 @@ def doktor():
     return int(bool(hatalar))
 
 
+def baslat(args=None):
+    """Komut satırından yeni iş başlatır ve devir kartı açar (C99)."""
+    import argparse
+    p = argparse.ArgumentParser(prog="araclar baslat", description="Komut satırından iş başlatır.")
+    p.add_argument("gorev", help="İş açıklaması")
+    p.add_argument("--ajan", default="antigravity", help="Asistan adı")
+    p.add_argument("--proje", default=".", help="Proje klasörü")
+    a = p.parse_args(args)
+    kok = Path(a.proje).resolve()
+    from devir import devir as devir_araci
+    bilgi = devir_araci.git_bilgisi(kok)
+    kart_dizini = devir_araci.kayit_klasoru(kok) / "kartlar"
+    kart_dizini.mkdir(parents=True, exist_ok=True)
+    import json, time
+    kart = {"ajan": a.ajan, "gorev": a.gorev, "durum": "aktif", "alan": [], "sonraki": a.gorev,
+            "klasor": str(kok), "dal": bilgi.get("dal", ""), "zaman": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    (kart_dizini / f"{a.ajan}.json").write_text(json.dumps(kart, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"İş başlatıldı ({a.ajan}): {a.gorev}")
+    return 0
+
+
 def main():
     if sys.stdout is None:  # Başlat menüsü kısayolu pythonw ile açar
         return konsolsuz()
     sys.stdout.reconfigure(encoding="utf-8")
     if sys.argv[1:2] == ["doktor"]:
         return doktor()
+    if sys.argv[1:2] == ["baslat"]:
+        return baslat(sys.argv[2:])
     if sys.argv[1:2] == ["sohbet"]:
         from pencere import sunucu
         return sunucu.main(sys.argv[2:])

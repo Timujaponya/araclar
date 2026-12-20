@@ -607,3 +607,32 @@ def basarisizlari_yeniden_dene(sonuclar: list[dict], calistirici: Callable[[dict
             ok = bool(calistirici(s))
             guncel.append({**s, "basarili": ok, "deneme": s.get("deneme", 1) + 1})
     return guncel
+
+
+def aktif_klasorleri_koru(adaylar: list[dict], aktif_projeler: list[str | Path]) -> tuple[list[dict], list[dict]]:
+    """Çalışan projelerin kullandığı klasörleri temizlik adaylarından ayırır (Y75)."""
+    aktif = [Path(p).resolve() for p in aktif_projeler]
+    uygun, korunan = [], []
+    for a in adaylar:
+        yol = Path(a["yol"]).resolve()
+        if any(yol == k or yol.is_relative_to(k) for k in aktif):
+            korunan.append({**a, "neden": "Çalışan proje klasörü"})
+        else:
+            uygun.append(a)
+    return uygun, korunan
+
+
+def aday_dogrula(yol: Path, onceki_mtime: float, onceki_boyut: int) -> dict:
+    """Silme öncesinde adayın değişip değişmediğini yeniden doğrular (Y77)."""
+    p = Path(yol)
+    if not p.exists():
+        return {"gecerli": False, "neden": "Klasör/dosya artık yok"}
+    st = p.stat()
+    if abs(st.st_mtime - onceki_mtime) > 1e-3 or (p.is_file() and st.st_size != onceki_boyut):
+        return {"gecerli": False, "neden": "Tarama sonrasında değişmiş"}
+    return {"gecerli": True, "neden": ""}
+
+
+def geri_donusume_tasi(yol: Path) -> Path:
+    """Uygun dosyaları kalıcı silmek yerine geri dönüşüm kutusuna (~/.trash) taşır (Y78)."""
+    return cope_tasi(Path(yol), alt="geri-donusum")

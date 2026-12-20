@@ -319,3 +319,55 @@ def paket_etkilenen_projeler(paket_skilleri: list[str], projeler: list[Path]) ->
         if bulunan:
             etkilenen.append({"proje": kok.name, "yol": str(kok), "skiller": sorted(bulunan)})
     return etkilenen
+
+
+def kurulu_skill_tablosu(kok: Path, ajan: str | None = None, kategori: str | None = None) -> list[dict]:
+    """Kurulu Skill'leri asistan ve kategoriyle süzülebilen ortak tabloda listeler (Y51 · Y53)."""
+    kok = Path(kok)
+    satirlar = []
+    for dizin, ajanlar in KOKLER.items():
+        if ajan and ajan not in ajanlar:
+            continue
+        taban = kok / dizin
+        if not taban.is_dir():
+            continue
+        for md in sorted(taban.glob("*/SKILL.md")):
+            metin = md.read_text("utf-8", errors="replace")
+            kat = "genel"
+            for s in metin.splitlines()[:15]:
+                if s.lower().startswith("category:"):
+                    kat = s.split(":", 1)[1].strip().lower() or "genel"
+                    break
+            if kategori and kat != kategori.lower():
+                continue
+            satirlar.append({"ad": md.parent.name, "ajanlar": list(ajanlar), "kategori": kat, "yol": str(md)})
+    return satirlar
+
+
+def kismi_kurulum_yeniden_dene(sonuclar: list[dict], kurucu) -> list[dict]:
+    """Kısmi kurulum hatasında yalnızca başarısız hedefleri yeniden dener (Y59)."""
+    guncel = []
+    for s in sonuclar:
+        if s.get("basarili"):
+            guncel.append(dict(s))
+        else:
+            ok = bool(kurucu(s))
+            guncel.append({**s, "basarili": ok})
+    return guncel
+
+
+def skill_yedekle(skill_dosyasi: Path) -> Path:
+    """Skill güncellemesinden önce önceki sürümün yedeğini alır (Y60)."""
+    yedek = skill_dosyasi.with_suffix(".md.yedek")
+    yedek.write_bytes(skill_dosyasi.read_bytes())
+    return yedek
+
+
+def skill_geri_al(skill_dosyasi: Path) -> bool:
+    """Skill güncellemesini önceki yedeğine döndürür (Y60)."""
+    yedek = skill_dosyasi.with_suffix(".md.yedek")
+    if not yedek.is_file():
+        return False
+    skill_dosyasi.write_bytes(yedek.read_bytes())
+    yedek.unlink(missing_ok=True)
+    return True

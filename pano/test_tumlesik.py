@@ -355,6 +355,24 @@ class OrtaGrupPanoSkillTestleri(unittest.TestCase):
             for _, (ad, aciklama, _) in kok_araclar.SECENEKLER.items():
                 self.assertLessEqual(len(f"  1) {ad} · {aciklama}"), 60)
 
+            # Yüksek Batch 5: Y48·Y49, Y51·Y53, Y59, Y60
+            oz = c.proje_ozeti(c.Proje("ornek", c.saklama_yolu(str(proje))))
+            gruplar = c.worktree_grupla([oz])
+            self.assertEqual(gruplar[0]["proje"], "ornek")
+            tablo = skill.kurulu_skill_tablosu(proje, ajan="claude")
+            self.assertEqual(len(tablo), 1)
+            denenen = []
+            self.assertTrue(all(x["basarili"] for x in skill.kismi_kurulum_yeniden_dene(
+                [{"hedef": "a", "basarili": True}, {"hedef": "b", "basarili": False}],
+                lambda s: (denenen.append(s["hedef"]), True)[1])))
+            self.assertEqual(denenen, ["b"])
+            md = proje / ".claude/skills/deneme-skill/SKILL.md"
+            eski = md.read_text("utf-8")
+            skill.skill_yedekle(md)
+            md.write_text("bozuk\n", encoding="utf-8")
+            self.assertTrue(skill.skill_geri_al(md))
+            self.assertEqual(md.read_text("utf-8"), eski)
+
 
 if __name__ == "__main__":
     unittest.main()
