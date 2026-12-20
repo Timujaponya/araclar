@@ -30,6 +30,7 @@ from asistanlar.gecis import Sohbet
 from pano import cekirdek
 
 from . import gelismis, gerial, ileri, isakisi, isler, kayit, sifrele, temizlik, vscode_kopru, yardimci
+from .dis_gecmis import DisGecmisEk
 from .gorevler import GorevEk
 from .isplani import PlanEk
 from .organizator import OrganizatorEk
@@ -358,7 +359,7 @@ class Raporlar:
                     ajanlar=ajanlar, projeler=projeler, kotalar=kotalar)
 
 
-class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
+class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk):
     ISLEMLER = ("acilis", "liste", "sohbet", "gonder", "durdur", "yanitla", "sec", "sil", "geri_al", "klasor_ekle",
                 "klasor_sec", "araclar", "bekleyenler", "devral_onizle", "devral", "bitir", "incele", "eksikler", "ayar_oku",
                 "ayar_yaz", "asistan_durumu", "modeller", "resim", "hepsini_sil", "skill_ac", "mcp_yaz", "taslak_yaz",
@@ -371,7 +372,8 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
                 "is_parcasi_basla", "is_parcasi_bitti", "is_plani_sil", "kapsam", "sinanabilir", "testi_sina", "sinamayi_durdur",
                 "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum",
                 "gorevler", "gorev_yaz", "gorev_sil", "gorev_tasi", "gorev_basla", "oto_dagit",
-                "organizator_basla", "organizator_ozet", "plan_dagit", "plan_oneri_ekle", "plan_parca_sil")
+                "organizator_basla", "organizator_ozet", "plan_dagit", "plan_oneri_ekle", "plan_parca_sil",
+                "dis_sohbetler", "dis_sohbet_oku", "dis_sohbet_al")
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
@@ -1169,7 +1171,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
             mcp[TARAYICI] = self.tarayici.ac()
             c.tarayici = self.tarayici.goruntuler()
         mod = "otomatik" if c.mod == TAM_OTOMATIK else c.mod
-        ortak = {"mcp": mcp, "secenekler": ayar["asistan"]}
+        ortak = {"mcp": mcp, "secenekler": ayar["asistan"], "ad": self._satir(no)["baslik"]}
         s = self.oturumlar.get(no)
         if s and s.istenen != ortak:  # ayarlar süreç açılırken verilir; kimliklerle yeniden açılır
             self.oturumlar.pop(no).kapat()

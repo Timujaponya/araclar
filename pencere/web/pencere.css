@@ -1212,3 +1212,13 @@ div.plan { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .plan-serit { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 12px 14px; background: var(--zemin-ust); border: 1px solid var(--cizgi); border-radius: var(--yaricap-l); }
 .plan-bilgi { flex: 1 1 240px; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .plan-bilgi ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* Asistan geçmişi */
+#icerik.dis-gecmis { display: grid; gap: 12px; }
+.dis-filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dis-filtre input[type="search"] { flex: 1 1 260px; }
+#dis-liste { display: grid; gap: 12px; }
+.dis-sohbet .kart-ust strong { overflow-wrap: anywhere; }
+.dis-sohbet > .metin { overflow-wrap: anywhere; font-size: 13.5px; }
+.dis-turlar { max-height: 420px; overflow: auto; }
+.dis-turlar p { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,10 +1,57 @@
 """Claude Code adaptörü: satır satır JSON akışı (2.1.335 ile denendi)."""
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 
-from .temel import RET, RISKLI_KOMUTLAR, BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda, yerine_koy, gorsel_oku
+from .temel import (RET, RISKLI_KOMUTLAR, BEKLEME, DisSohbet, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda,
+                    yerine_koy, gorsel_oku)
+
+UC = 256 << 10  # listelerken dosyanın başından ve sonundan okunan bayt
+
+
+def ayar_klasoru():
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def _satirlar(yol, bas=None):
+    """JSON satırları. bas verilirse yalnızca dosyanın başı ve sonu okunur."""
+    with open(yol, "rb") as f:
+        if bas is None:
+            parcalar = [f.read()]
+        else:
+            ilk = f.read(bas)
+            f.seek(0, os.SEEK_END)
+            boy = f.tell()
+            parcalar = [ilk]
+            if boy > bas:
+                f.seek(max(bas, boy - bas))
+                parcalar.append(f.read().partition(b"\n")[2])  # yarım satırı at
+    for parca in parcalar:
+        for satir in parca.splitlines():
+            try:
+                veri = json.loads(satir)
+            except ValueError:
+                continue
+            if isinstance(veri, dict):
+                yield veri
+
+
+def _kullanici_metni(olay):
+    """Kullanıcının yazdığı metin; araç sonucu, iç not ya da komut çıktısıysa None."""
+    if olay.get("isMeta") or olay.get("isSidechain") or olay.get("isCompactSummary"):
+        return None
+    icerik = (olay.get("message") or {}).get("content")
+    if isinstance(icerik, list):
+        if any(isinstance(o, dict) and o.get("type") == "tool_result" for o in icerik):
+            return None
+        icerik = "\n".join(o.get("text", "") for o in icerik if isinstance(o, dict) and o.get("type") == "text")
+    if not isinstance(icerik, str) or not icerik.strip():
+        return None
+    if icerik.lstrip().startswith(("<local-command-", "<system-reminder>", "[Request interrupted")):
+        return None
+    return icerik
 
 
 class ClaudeOturumu(Oturum):
@@ -16,6 +63,48 @@ class ClaudeOturumu(Oturum):
     DENENEN = "2.1.335"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh", "max"))}
     KIPLER = {"planla": "plan", "sor": "manual", "duzenle": "acceptEdits", "otomatik": "auto"}
+
+    @classmethod
+    def gecmis_listesi(cls):
+        sonuc = []
+        for yol in (ayar_klasoru() / "projects").glob("*/*.jsonl"):
+            try:
+                zaman = yol.stat().st_mtime
+                baslik = ilk = klasor = ""
+                for olay in _satirlar(yol, UC):
+                    tur = olay.get("type")
+                    if tur == "custom-title" and olay.get("customTitle"):
+                        baslik = olay["customTitle"]
+                    elif tur in ("ai-title", "summary") and not baslik:
+                        baslik = olay.get("aiTitle") or olay.get("summary") or ""
+                    elif tur == "user":
+                        klasor = klasor or olay.get("cwd") or ""
+                        if not ilk:
+                            ilk = _kullanici_metni(olay) or ""
+            except OSError:
+                continue
+            if ilk:
+                sonuc.append(DisSohbet(yol.stem, " ".join((baslik or ilk).split())[:120], klasor, zaman,
+                                       " ".join(ilk.split())[:300], str(yol)))
+        return sonuc
+
+    @classmethod
+    def gecmis_oku(cls, kimlik):
+        if not re.fullmatch(r"[\w-]{8,80}", kimlik or ""):
+            raise ValueError("Claude oturum kimliği geçersiz.")
+        yol = next((ayar_klasoru() / "projects").glob(f"*/{kimlik}.jsonl"), None)
+        if yol is None:
+            raise ValueError("Claude sohbeti bulunamadı.")
+        turlar = []
+        for olay in _satirlar(yol):
+            if olay.get("type") == "user" and (metin := _kullanici_metni(olay)) is not None:
+                turlar.append([metin, ""])
+            elif olay.get("type") == "assistant" and turlar and not olay.get("isSidechain"):
+                parca = "".join(o.get("text", "") for o in (olay.get("message") or {}).get("content") or []
+                                if isinstance(o, dict) and o.get("type") == "text")
+                if parca:
+                    turlar[-1][1] += ("\n\n" if turlar[-1][1] else "") + parca
+        return [tuple(t) for t in turlar]
 
     def kurallar(self):
         """Sor kuralları kullanıcının kendi izin listesinden önce gelir."""
@@ -39,6 +128,8 @@ class ClaudeOturumu(Oturum):
             arglar += ["--model", self.model]
         if self.kimlik:
             arglar += ["--resume", self.kimlik]
+        elif self.ad:  # Claude Code'un kendi sohbet listesinde (/resume) bu adla görünür
+            arglar += ["--name", self.ad]
         self.onceki_usd = None if self.kimlik else 0
         self.kanal = self.kanal_ac(*arglar)
         self.bilgi = self.denetim("initialize")
@@ -109,8 +200,7 @@ class ClaudeOturumu(Oturum):
                     yield "plan", istek["input"].get("plan", "")
                     continue
                 if self.mod == "planla" and izin.tur == "dosya":  # kendi plan dosyası serbest, proje değil
-                    ayar = os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"
-                    self.izin_gonder(izin, altinda(izin.baslik, Path(ayar) / "plans"))
+                    self.izin_gonder(izin, altinda(izin.baslik, ayar_klasoru() / "plans"))
                     continue
                 yield "izin", izin
             elif tur == "result":

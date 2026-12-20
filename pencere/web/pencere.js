@@ -606,7 +606,7 @@ function listeCiz() {
   kutu.replaceChildren(...grup(cevir('Seni bekleyenler') + ' · ' + bekleyen.length, bekleyen),
     ...grup('Son sohbetler', sohbetler.filter(s => !ACIL.includes(s.hal))));
   if (odak) { const e = kutu.querySelector(`[data-no="${odak}"]`); if (e) e.focus(); }
-  for (const e of ['gorevler', 'proje-ekrani', 'araclar', 'kullanim', 'ayarlar']) if (d.ekran === e) el(e).setAttribute('aria-current', 'true'); else el(e).removeAttribute('aria-current');
+  for (const e of ['gorevler', 'asistan-gecmisi', 'proje-ekrani', 'araclar', 'kullanim', 'ayarlar']) if (d.ekran === e) el(e).setAttribute('aria-current', 'true'); else el(e).removeAttribute('aria-current');
 }
 function yazmaCiz() {
   const a = asistan(d.ajan), c = canli();
@@ -834,7 +834,7 @@ function govdeCiz(kaydir) {
   el('alinti').hidden = true;
   if (d.oynat && d.oynat.no !== d.no) { oynatDur(); d.oynat = null; }
   const s = d.oynat && d.sohbet ? { ...d.sohbet, turlar: oynatKes(d.sohbet.turlar, d.oynat.adim) } : d.sohbet, kutu = el('icerik'), alttaydi = altta(), ust = el('govde').scrollTop, p = proje();
-  kutu.className = { araclar: 'genis', 'proje-ekrani': 'proje-kartlari', kullanim: 'ayar-kartlari rapor', gorevler: 'genis gorevler', ayarlar: 'ayar-kartlari' }[d.ekran] || '';
+  kutu.className = { araclar: 'genis', 'proje-ekrani': 'proje-kartlari', kullanim: 'ayar-kartlari rapor', gorevler: 'genis gorevler', ayarlar: 'ayar-kartlari', 'asistan-gecmisi': 'dis-gecmis' }[d.ekran] || '';
   el('sil').hidden = d.ekran !== 'sohbet' || !d.no;
   el('bul').hidden = el('aktar').hidden = el('sil').hidden;
   el('devret').hidden = el('sil').hidden || !!d.oynat;
@@ -846,6 +846,7 @@ function govdeCiz(kaydir) {
   if (d.ekran === 'araclar') return araclarCiz();
   if (d.ekran === 'kullanim') return kullanimCiz();
   if (d.ekran === 'gorevler') return gorevlerCiz();
+  if (d.ekran === 'asistan-gecmisi') return disGecmisCiz();
   if (d.ekran === 'ayarlar') return ayarlarCiz();
   if (d.ekran === 'devral') return devralCiz();
   if (!d.no) {
@@ -1351,6 +1352,81 @@ function devralCiz() {
       const s = await iste('devral', { yol: v.yol, kart: v.kart, ajan: v.ajan, mod: d.ayar.mod, ek: v.ek, gizle: [...v.gizle], onizleme: v.metin, metin: v.duzenlenen });
       d.projeler = (await iste('acilis')).projeler; d.yol = v.yol; d.bekleyen = null; await sohbetAc(s.no);
     }) }, `${asistan(v.ajan).baslik} devralsın`), h('button', { type: 'button', class: 'dugme', onclick: yeni }, 'Vazgeç')));
+}
+
+// --- asistan geçmişi: Claude Code, Codex, Antigravity'nin kendi kayıtları ---
+let disSira = 0, disZamanlayici = null;
+async function disGecmisAc() {
+  taslakSakla();
+  Object.assign(d, { ekran: 'asistan-gecmisi', dg: { ara: '', ajan: '', proje: !!d.yol, v: null, acik: null, onizleme: {}, yukleniyor: true } });
+  document.body.classList.remove('yan-acik');
+  ciz(); el('govde').scrollTop = 0;
+  await disGecmisYukle();
+}
+async function disGecmisYukle() {
+  const g = d.dg, sira = ++disSira;
+  g.yukleniyor = true; if (d.ekran === 'asistan-gecmisi') disGecmisListe();
+  try {
+    const v = await iste('dis_sohbetler', { ara: g.ara, ajan: g.ajan || null, yol: g.proje && d.yol ? d.yol : null });
+    if (sira === disSira) g.v = v;
+  } finally { if (sira === disSira) { g.yukleniyor = false; if (d.ekran === 'asistan-gecmisi' && d.dg === g) disGecmisListe(); } }
+}
+function disGecmisCiz() {
+  const g = d.dg;
+  el('baslik').textContent = cevir('Asistan geçmişi');
+  el('alt').textContent = cevir('Asistanların bu bilgisayarda sakladığı sohbetler');
+  const ara = h('input', { type: 'search', class: 'girdi', id: 'dis-ara', placeholder: 'Başlıkta ve mesajlarda ara', 'aria-label': 'Sohbetlerde ara' });
+  ara.value = g.ara;
+  ara.oninput = () => { g.ara = ara.value; clearTimeout(disZamanlayici); disZamanlayici = setTimeout(dene(disGecmisYukle), 350); };
+  const asistanlar = g.v?.asistanlar || gorevAjanlari().map(a => ({ ad: a.ad, baslik: a.baslik }));
+  const secim = h('div', { class: 'alan', role: 'group', 'aria-label': 'Asistan' },
+    [{ ad: '', baslik: cevir('Hepsi') }, ...asistanlar].map(a => h('button', { type: 'button', class: 'dugme' + (a.ad === g.ajan ? ' ana' : ''),
+      'aria-pressed': String(a.ad === g.ajan), onclick: dene(async () => { g.ajan = a.ad; disGecmisCiz(); await disGecmisYukle(); }) }, ham(a.baslik))));
+  const proje = d.yol ? h('label', {}, h('input', { type: 'checkbox', checked: g.proje,
+    onchange: dene(async e => { g.proje = e.target.checked; await disGecmisYukle(); }) }), ' ', 'Yalnızca bu proje: ', ham(projeAdi(d.yol))) : null;
+  el('icerik').replaceChildren(
+    h('p', { class: 'soluk' }, 'Bir sohbeti Araçlar\'a aldığında aynı oturumla sürer. Araçlar\'da yazdıkların o asistanın kendi geçmişine de yazılır, böylece asistanın kendi uygulamasında da görünür.'),
+    h('div', { class: 'dis-filtre' }, ara, secim, proje), h('div', { id: 'dis-liste', 'aria-live': 'polite' }));
+  disGecmisListe();
+}
+function disGecmisListe() {
+  const g = d.dg, kutu = el('dis-liste');
+  if (!kutu) return;
+  if (!g.v) return kutu.replaceChildren(h('p', { class: 'soluk' }, 'Asistanların kayıtları taranıyor…'));
+  const dil = d.ayar.dil === 'en' ? 'en' : 'tr', v = g.v;
+  const tarih = sn => sn ? new Date(sn * 1000).toLocaleString(dil, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const hatalar = Object.entries(v.hatalar || {}).map(([a, m]) => h('p', { class: 'sorun' }, ham(asistan(a).baslik), ': ', ham(m)));
+  const satir = s => {
+    const anahtar = s.ajan + ':' + s.kimlik, acik = g.acik === anahtar, on = g.onizleme[anahtar];
+    const al = dene(async () => {
+      const y = await iste('dis_sohbet_al', { ajan: s.ajan, kimlik: s.kimlik });
+      Object.assign(d, await iste('liste')); d.projeler = (await iste('acilis')).projeler;
+      await sohbetAc(y.no);
+    });
+    const onizle = dene(async () => {
+      g.acik = acik ? null : anahtar; disGecmisListe();
+      if (!acik && !g.onizleme[anahtar]) {
+        try { g.onizleme[anahtar] = await iste('dis_sohbet_oku', { ajan: s.ajan, kimlik: s.kimlik }); }
+        catch (e) { g.onizleme[anahtar] = { hata: e.message }; }
+        if (d.dg === g) disGecmisListe();
+      }
+    });
+    const govde = !acik ? null : !on ? h('div', { class: 'metin soluk' }, 'Okunuyor…') : on.hata ? h('div', { class: 'metin sorun' }, ham(on.hata)) :
+      h('div', { class: 'metin dis-turlar' }, on.toplam > on.turlar.length ? h('p', { class: 'soluk' }, cevir(`Son ${on.turlar.length} tur gösteriliyor, toplam ${on.toplam}.`)) : null,
+        on.turlar.map(([m, y]) => [h('p', {}, h('strong', {}, 'Sen: '), ham(m)), y ? h('p', {}, h('strong', {}, ham(asistan(s.ajan).baslik + ': ')), ham(y)) : null]));
+    return h('article', { class: 'kart dis-sohbet' + (acik ? ' acik' : '') },
+      h('div', { class: 'kart-ust' }, h('strong', { title: s.baslik }, ham(s.baslik)),
+        h('span', { class: 'soluk' }, ham([asistan(s.ajan).baslik, tarih(s.zaman)].filter(Boolean).join(' · ')))),
+      s.onizleme && s.onizleme !== s.baslik ? h('div', { class: 'metin soluk' }, ham(s.onizleme)) : null,
+      govde,
+      h('div', { class: 'kart-alt' }, h('span', { class: 'konum', title: s.klasor }, ham(s.klasor || cevir('Klasör bilinmiyor'))),
+        h('button', { type: 'button', class: 'dugme', 'aria-expanded': String(acik), onclick: onizle }, acik ? 'Gizle' : 'Önizle'),
+        h('button', { type: 'button', class: 'dugme ana', onclick: al }, s.sohbet ? 'Araçlar\'da aç' : 'Araçlar\'a al')));
+  };
+  const ust = h('p', { class: 'soluk', role: 'status' }, g.yukleniyor ? cevir('Taranıyor…') :
+    v.toplam > v.sohbetler.length ? cevir(`${v.toplam} sohbetten en yeni ${v.sohbetler.length} tanesi gösteriliyor.`) : cevir(`${v.toplam} sohbet`));
+  kutu.replaceChildren(ust, ...hatalar, ...(v.sohbetler.length ? v.sohbetler.map(satir) :
+    [h('p', { class: 'soluk' }, g.ara ? 'Aramaya uyan sohbet yok.' : 'Bu asistanlarda kayıtlı sohbet bulunamadı.')]));
 }
 
 // --- görev panosu ---
@@ -2305,6 +2381,7 @@ el('panel').onclick = () => {
 };
 el('kullanim').onclick = dene(kullanimAc);
 el('gorevler').onclick = dene(gorevlerAc);
+el('asistan-gecmisi').onclick = dene(disGecmisAc);
 el('ayarlar').onclick = dene(ayarlarAc);
 el('tema').onclick = () => {
   const sira = ['sistem', 'acik', 'koyu'];

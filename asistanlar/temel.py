@@ -53,6 +53,39 @@ class Oge:
     durum: str = ""
 
 
+@dataclass
+class DisSohbet:
+    """Asistanın kendi geçmişindeki bir sohbet (Araçlar dışında ya da Araçlar'da başlamış olabilir)."""
+    kimlik: str
+    baslik: str
+    klasor: str = ""
+    zaman: float = 0  # son değişiklik, epoch saniye
+    onizleme: str = ""
+    kaynak: str = ""  # aramada içeriğine bakılan metin dosyası
+    metin: str = ""   # dosyası olmayanlar için aranacak metin
+
+
+def normal(metin):
+    """Büyük/küçük harf ve Türkçe i/ı farkı gözetmeyen arama biçimi."""
+    return (metin or "").replace("İ", "i").replace("I", "i").lower().replace("ı", "i").replace("i\u0307", "i")
+
+
+def eslesir(oge, ara):
+    """Başlık, klasör, önizleme ya da sohbetin içeriği aranan metni taşıyor mu?"""
+    ara = normal(ara).strip()
+    if not ara:
+        return True
+    if any(ara in normal(m) for m in (oge.baslik, oge.klasor, oge.onizleme, oge.metin)):
+        return True
+    if oge.kaynak:
+        try:
+            with open(oge.kaynak, "rb") as f:
+                return ara in normal(f.read(64 << 20).decode("utf-8", "ignore"))
+        except OSError:
+            return False
+    return False
+
+
 @dataclass(frozen=True)
 class Secenek:
     """Asistana özel ayar. Pencere bunu asistanı tanımadan açılır liste olarak gösterebilir."""
@@ -117,9 +150,10 @@ class Oturum:
     gorseller = ()
     LISTELER = {"skill": "skiller", "mcp": "mcpler", "model": "modeller", "kota": "kota_oku"}
 
-    def __init__(self, kok, mod="sor", kimlik=None, model=None, kayit=None, mcp=None, **secenekler):
+    def __init__(self, kok, mod="sor", kimlik=None, model=None, kayit=None, mcp=None, ad=None, **secenekler):
         self.mod_denetle(mod)
         self.kok, self.mod, self.kimlik, self.model = Path(kok), mod, kimlik, model
+        self.ad = ad  # sohbetin başlığı; asistan destekliyorsa kendi listesinde bu adla görünür
         for ad, deger in secenekler.items():
             if ad not in self.SECENEKLER or deger not in self.SECENEKLER[ad].degerler:
                 raise ValueError(f"{self.BASLIK} bu ayarı desteklemiyor: {ad}={deger}")
@@ -137,6 +171,12 @@ class Oturum:
             raise ValueError(f"Bilinmeyen mod: {mod}")
         if mod not in cls.KIPLER:
             raise ValueError(f"{MODLAR[mod]} modu bu asistanda kapalı: riskli işlerin sorulması sağlanamıyor.")
+
+    @classmethod
+    def gecmis_okunur(cls):
+        """Asistanın kendi sohbet geçmişi listelenebiliyor mu?"""
+        yontem = cls.gecmis_listesi
+        return getattr(yontem, "__func__", yontem) is not Oturum.gecmis_listesi.__func__
 
     @classmethod
     def ozellikler(cls):
@@ -282,3 +322,24 @@ class Oturum:
 
     def kota_oku(self):
         raise NotImplementedError
+
+    # --- isteğe bağlı: asistanın kendi sohbet geçmişi; bağlantı açmadan, sınıftan çağrılır ---
+    @classmethod
+    def gecmis_listesi(cls):
+        """[DisSohbet]: asistanın bu bilgisayarda sakladığı sohbetler."""
+        raise NotImplementedError
+
+    @classmethod
+    def gecmis_oku(cls, kimlik):
+        """[(kullanıcı mesajı, asistan yanıtı)], eskiden yeniye."""
+        raise NotImplementedError
+
+    @classmethod
+    def gecmis_al(cls, kimlik, kayit):
+        """Sohbet Araçlar'da sürdürülürken kullanılacak oturum kimliği."""
+        return kimlik
+
+    @classmethod
+    def dis_kimlik(cls, kimlik):
+        """Araçlar'ın sakladığı oturum kimliğinin asistanın kendi listesindeki karşılığı."""
+        return kimlik

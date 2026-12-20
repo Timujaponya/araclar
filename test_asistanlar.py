@@ -1,15 +1,17 @@
 """asistanlar/ testleri (gerçek asistan açmadan): python -m unittest test_asistanlar.py"""
 import json
 import os
+import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 from collections import deque
 from pathlib import Path
 from unittest.mock import patch
 
 import asistanlar as o
-from asistanlar import temel
+from asistanlar import antigravity, temel
 from asistanlar.gecis import Sohbet
 
 
@@ -42,6 +44,9 @@ class SahteKanal:
     def istek(self, yontem, parametre):
         self.istekler.append((yontem, parametre))
         return self.yanitlar.get(yontem, {})
+
+    def __enter__(self):
+        return self
 
     def __exit__(self, *_):
         self.kapandi = True
@@ -470,6 +475,172 @@ class GecisTestleri(Temel):
         self.assertNotIn("claude yanıtı", donus)
         self.assertEqual(SahteKanal.son.komut[-2:], ["--resume", "s1"])
         self.assertEqual(s.baglam(), "")
+
+
+def agy_ozeti(yol, sohbetler):
+    """Antigravity CLI'nin özet ve arama kaydının sınamada kullanılan kısmı."""
+    db = sqlite3.connect(yol)
+    db.execute("CREATE TABLE conversation_summaries (conversation_id text, title text, preview text, "
+               "workspace_uris text, last_modified_time datetime)")
+    db.execute("CREATE TABLE conversations_fts_content (id INTEGER PRIMARY KEY, " + ", ".join(f"c{i}" for i in range(15)) + ")")
+    for no, baslik, klasor, parcalar in sohbetler:
+        db.execute("INSERT INTO conversation_summaries VALUES (?,?,?,?,?)",
+                   (no, baslik, "önizleme", json.dumps([Path(klasor).as_uri()]), "2026-12-18 22:37:25.0894882+00:00"))
+        db.execute("INSERT INTO conversations_fts_content(c0, c1, c13, c14) VALUES (?,?,?,?)", (no, "-1", "", ""))
+        for i, (u_konum, a_konum, u, a) in enumerate(parcalar):
+            db.execute("INSERT INTO conversations_fts_content(c0, c1, c8, c9, c13, c14) VALUES (?,?,?,?,?,?)",
+                       (no, str(i), json.dumps(u_konum).encode(), json.dumps(a_konum).encode(), u, a))
+    db.commit()
+    db.close()
+
+
+def agy_sohbeti(yol, metin):
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(yol)
+    db.execute("CREATE TABLE IF NOT EXISTS steps (idx integer PRIMARY KEY, payload text)")
+    db.execute("INSERT INTO steps(payload) VALUES (?)", (metin,))
+    db.commit()
+    db.close()
+
+
+def agy_adimlari(yol):
+    db = sqlite3.connect(yol)
+    try:
+        return [r[0] for r in db.execute("SELECT payload FROM steps ORDER BY idx")]
+    finally:
+        db.close()
+
+
+class DisGecmisTestleri(Temel):
+    def setUp(self):
+        super().setUp()
+        self.ev = self.kok / "ev"
+        yama = patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.ev / ".claude")})
+        yama.start()
+        self.addCleanup(yama.stop)
+        yama = patch.object(antigravity, "ana_klasor", lambda: self.ev / ".gemini" / "antigravity-cli")
+        yama.start()
+        self.addCleanup(yama.stop)
+
+    def test_arama_turkce_harf_ve_dosya_icerigi(self):
+        dosya = self.kok / "k.jsonl"
+        dosya.write_text('{"x": "İSTANBUL saat dilimi"}\n', "utf-8")
+        oge = temel.DisSohbet("1", "Başlık", kaynak=str(dosya))
+        for ara in ("istanbul", "ISTANBUL", "Saat", ""):
+            self.assertTrue(temel.eslesir(oge, ara), ara)
+        self.assertFalse(temel.eslesir(oge, "ankara"))
+        self.assertTrue(temel.eslesir(temel.DisSohbet("2", "Işık ayarı"), "IŞIK"))
+
+    def test_claude_gecmisi_ve_adi(self):
+        klasor = self.ev / ".claude" / "projects" / "-proje"
+        klasor.mkdir(parents=True)
+        satirlar = [
+            {"type": "user", "cwd": "/proje", "message": {"content": "Testi düzelt"}},
+            {"type": "assistant", "message": {"content": [{"type": "text", "text": "Düzelttim."}, {"type": "tool_use"}]}},
+            {"type": "user", "cwd": "/proje", "message": {"content": [{"type": "tool_result", "content": "ok"}]}},
+            {"type": "assistant", "message": {"content": [{"type": "text", "text": "Testler geçti."}]}},
+            {"type": "user", "isMeta": True, "message": {"content": "<system-reminder>x</system-reminder>"}},
+            {"type": "assistant", "isSidechain": True, "message": {"content": [{"type": "text", "text": "alt görev"}]}},
+            {"type": "user", "message": {"content": [{"type": "text", "text": "Commit at"}, {"type": "image"}]}},
+            {"type": "assistant", "message": {"content": [{"type": "text", "text": "Attım."}]}},
+            {"type": "custom-title", "customTitle": "Test onarımı"}]
+        (klasor / "abcdef12-0000.jsonl").write_text("\n".join(map(json.dumps, satirlar)) + "\nbozuk satır\n", "utf-8")
+        (klasor / "bos-00000.jsonl").write_text(json.dumps({"type": "summary", "summary": "yalnızca özet"}) + "\n", "utf-8")
+        liste = o.ADAPTORLER["claude"].gecmis_listesi()
+        self.assertEqual([(d.kimlik, d.baslik, d.klasor, d.onizleme) for d in liste],
+                         [("abcdef12-0000", "Test onarımı", "/proje", "Testi düzelt")])
+        self.assertEqual(o.ADAPTORLER["claude"].gecmis_oku("abcdef12-0000"),
+                         [("Testi düzelt", "Düzelttim.\n\nTestler geçti."), ("Commit at", "Attım.")])
+        for kotu in ("../x", "yok-00000"):
+            with self.assertRaises(ValueError):
+                o.ADAPTORLER["claude"].gecmis_oku(kotu)
+        self.ac("claude", [], ad="Sohbetim").baslat()
+        self.assertEqual(SahteKanal.son.komut[-2:], ["--name", "Sohbetim"])
+        self.ac("claude", [], ad="Sohbetim", kimlik="s1").baslat()
+        self.assertNotIn("--name", SahteKanal.son.komut)
+
+    def test_codex_gecmisi_ve_adi(self):
+        SahteKanal.yanitlar = {
+            "thread/list": {"data": [{"id": "t1", "name": None, "preview": "Merhaba  dünya", "cwd": "/p", "updatedAt": 5,
+                                      "path": "/yok.jsonl"}], "nextCursor": None},
+            "thread/turns/list": {"data": [{"items": [
+                {"type": "userMessage", "content": [{"type": "text", "text": "Merhaba"}, {"type": "image"}]},
+                {"type": "commandExecution"}, {"type": "agentMessage", "text": "Selam"}, {"type": "agentMessage", "text": "!"}]},
+                {"items": [{"type": "userMessage", "content": []}]}], "nextCursor": None}}
+        SahteKanal.olaylar = []
+        liste = o.ADAPTORLER["codex"].gecmis_listesi()
+        self.assertEqual([(d.kimlik, d.baslik, d.klasor, d.zaman) for d in liste], [("t1", "Merhaba dünya", "/p", 5)])
+        self.assertEqual(o.ADAPTORLER["codex"].gecmis_oku("t1"), [("Merhaba", "Selam\n\n!")])
+        self.assertTrue(SahteKanal.son.kapandi)
+        s = self.ac("codex", [], {**CodexTestleri.YANIT, "thread/name/set": {}}, ad="Sohbetim")
+        s.baslat()
+        self.assertIn(("thread/name/set", {"threadId": "t1", "name": "Sohbetim"}), SahteKanal.son.istekler)
+
+    def test_antigravity_gecmisi(self):
+        ana = self.ev / ".gemini" / "antigravity-cli"
+        ana.mkdir(parents=True)
+        bir, iki = "ilk sorumu yaz", "ikinci soru"
+        agy_ozeti(ana / "conversation_summaries.db", [("1234abcd-0000", "Dosyaya yaz", str(self.kok), [
+            ([[0, 0], [4, len(bir.encode()) + 1]], [[1, 0]], f"{bir}\n{iki}\n", "Yazdım.\n"),
+            ([], [[5, 0]], "", "İkinciye yanıt\n")])])
+        liste = o.ADAPTORLER["antigravity"].gecmis_listesi()
+        self.assertEqual([(d.kimlik, d.baslik, Path(d.klasor)) for d in liste], [("1234abcd-0000", "Dosyaya yaz", self.kok)])
+        self.assertTrue(temel.eslesir(liste[0], "İKİNCİYE"))
+        self.assertEqual(o.ADAPTORLER["antigravity"].gecmis_oku("1234abcd-0000"),
+                         [(bir, "Yazdım."), (iki, "İkinciye yanıt")])
+        with self.assertRaises(ValueError):
+            o.ADAPTORLER["antigravity"].gecmis_oku("../x")
+
+    def test_antigravity_ana_kayitla_esitlenir(self):
+        ana = self.ev / ".gemini" / "antigravity-cli"
+        agy_sohbeti(ana / "conversations" / "1234abcd-0000.db", "antigravity'de başladı")
+        (ana / "brain" / "1234abcd-0000").mkdir(parents=True)
+        (ana / "brain" / "1234abcd-0000" / "plan.md").write_text("plan", "utf-8")
+        A = o.ADAPTORLER["antigravity"]
+        kimlik = A.gecmis_al("1234abcd-0000", self.kok / "kayit")
+        klasor, _, no = kimlik.partition(":")
+        self.assertEqual((no, A.dis_kimlik(kimlik)), ("1234abcd-0000", "1234abcd-0000"))
+        ozel = self.kok / "kayit" / "antigravity" / klasor / "antigravity-cli"
+        self.assertEqual(agy_adimlari(ozel / "conversations" / f"{no}.db"), ["antigravity'de başladı"])
+        self.assertTrue((ozel / "brain" / no / "plan.md").is_file())
+
+        def yanit_ve_yaz(kanal):  # Antigravity turu kendi ayar klasörüne yazar
+            agy_sohbeti(ozel / "conversations" / f"{no}.db", "araçlarda sürdü")
+            return AntigravityTestleri.bitir(kanal)
+        s = self.ac("antigravity", [yanit_ve_yaz], kimlik=kimlik)
+        self.assertEqual(list(s.gonder("x")), [("bitti", "tamam")])
+        self.assertEqual(agy_adimlari(ana / "conversations" / f"{no}.db"), ["antigravity'de başladı", "araçlarda sürdü"])
+        self.assertFalse(list((ana / "conversations").glob("*.araclar")))
+        # Antigravity'de sürdürülen sohbet, Araçlar yeniden açılınca alınır.
+        agy_sohbeti(ana / "conversations" / f"{no}.db", "antigravity'de sürdü")
+        zaman = time.time() + 10
+        os.utime(ana / "conversations" / f"{no}.db", (zaman, zaman))
+        s.kapat()
+        self.ac("antigravity", [], kimlik=kimlik).baslat()
+        self.assertEqual(agy_adimlari(ozel / "conversations" / f"{no}.db")[-1], "antigravity'de sürdü")
+
+    def test_antigravity_yeni_sohbet_ana_kayda_yazilir_cakismada_ezilmez(self):
+        ana = self.ev / ".gemini" / "antigravity-cli"
+        ana.mkdir(parents=True)
+
+        def yaz(metin):
+            def olay(kanal):
+                s = kanal.oturum
+                agy_sohbeti(s.klasor / "antigravity-cli" / "conversations" / "g1.db", metin)
+                return {"id": [g["id"] for g in kanal.giden if g.get("method") == "session/prompt"][-1], "result": {}}
+            return olay
+        s = self.ac("antigravity", [yaz("bir")], AntigravityTestleri.YANIT)
+        s.baslat()
+        SahteKanal.son.oturum = s
+        list(s.gonder("x"))
+        hedef = ana / "conversations" / "g1.db"
+        self.assertEqual(agy_adimlari(hedef), ["bir"])
+        agy_sohbeti(hedef, "antigravity")  # bu arada Antigravity'de yazıldı
+        zaman = time.time() + 10
+        os.utime(hedef, (zaman, zaman))
+        SahteKanal.son.kuyruk.append(yaz("iki"))
+        list(s.gonder("y"))
+        self.assertEqual(agy_adimlari(hedef), ["bir", "antigravity"])
 
 
 if __name__ == "__main__":

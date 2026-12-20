@@ -19,7 +19,7 @@ KIPLER'e yalnızca onayların gerçekten sorulduğu denenmiş modları yaz. Söz
 import importlib
 import pkgutil
 
-from .temel import MODLAR, BaglantiKoptu, Izin, Kota, KotaBitti, Oge, Oturum, Secenek  # noqa: F401
+from .temel import MODLAR, BaglantiKoptu, DisSohbet, Izin, Kota, KotaBitti, Oge, Oturum, Secenek  # noqa: F401
 
 
 def bul(klasorler=__path__, paket=__name__):

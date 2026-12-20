@@ -2,8 +2,12 @@
 import json
 import re
 import uuid
+from pathlib import Path
 
-from .temel import BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda
+from . import temel
+from .temel import BEKLEME, DisSohbet, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda
+
+ISTEMCI = {"clientInfo": {"name": "araclar", "version": "0.7.0"}, "capabilities": {"experimentalApi": True}}
 
 
 # Codex her komutu kabukla sarar. Yalnızca sistemin kendi kabuğu gizlenir, başka yoldaki program görünür kalır.
@@ -30,8 +34,7 @@ class CodexOturumu(Oturum):
 
     def baslat(self):
         self.kanal = self.kanal_ac("app-server")
-        self.kanal.istek("initialize", {"clientInfo": {"name": "araclar", "version": "0.7.0"},
-                                        "capabilities": {"experimentalApi": True}})
+        self.kanal.istek("initialize", ISTEMCI)
         self.yaz({"method": "initialized", "params": {}})
         onay, alan = self.KIPLER[self.mod]
         ayar = {"cwd": str(self.kok), "approvalPolicy": onay, "approvalsReviewer": "user", "sandbox": alan}
@@ -43,7 +46,60 @@ class CodexOturumu(Oturum):
             sonuc = self.kanal.istek("thread/resume", {"threadId": self.kimlik, "excludeTurns": True, **ayar})
         else:
             sonuc = self.kanal.istek("thread/start", ayar)
+            if self.ad:  # Codex'in kendi sohbet listesinde bu adla görünür
+                try:
+                    self.kanal.istek("thread/name/set", {"threadId": sonuc["thread"]["id"], "name": self.ad[:120]})
+                except RuntimeError:
+                    pass
         self.kimlik, self.gercek_model = sonuc["thread"]["id"], sonuc["model"]
+
+    @classmethod
+    def _gecmis_kanali(cls):
+        kanal = temel.Kanal([temel.calistirici(cls.KOMUT), "app-server"], Path.home())
+        try:
+            kanal.istek("initialize", ISTEMCI)
+            kanal.gonder({"method": "initialized", "params": {}})
+        except Exception:
+            kanal.__exit__()
+            raise
+        return kanal
+
+    @classmethod
+    def gecmis_listesi(cls):
+        sonuc, imlec = [], None
+        with cls._gecmis_kanali() as kanal:
+            for _ in range(30):
+                sayfa = kanal.istek("thread/list", {"limit": 100, "cursor": imlec, "sortKey": "updated_at"})
+                for t in sayfa.get("data") or []:
+                    onizleme = " ".join((t.get("preview") or "").split())
+                    sonuc.append(DisSohbet(t["id"], " ".join((t.get("name") or onizleme or "Adsız").split())[:120],
+                                           t.get("cwd") or "", t.get("updatedAt") or t.get("createdAt") or 0,
+                                           onizleme[:300], t.get("path") or ""))
+                imlec = sayfa.get("nextCursor")
+                if not imlec:
+                    break
+        return sonuc
+
+    @classmethod
+    def gecmis_oku(cls, kimlik):
+        turlar, imlec = [], None
+        with cls._gecmis_kanali() as kanal:
+            for _ in range(200):
+                sayfa = kanal.istek("thread/turns/list", {"threadId": kimlik, "itemsView": "full", "sortDirection": "asc",
+                                                          "limit": 50, "cursor": imlec})
+                for tur in sayfa.get("data") or []:
+                    mesaj, yanit = [], []
+                    for oge in tur.get("items") or []:
+                        if oge.get("type") == "userMessage":
+                            mesaj += [c.get("text", "") for c in oge.get("content") or [] if c.get("type") == "text"]
+                        elif oge.get("type") in ("agentMessage", "plan") and oge.get("text"):
+                            yanit.append(oge["text"])
+                    if any(m.strip() for m in mesaj):
+                        turlar.append(("\n".join(mesaj), "\n\n".join(yanit)))
+                imlec = sayfa.get("nextCursor")
+                if not imlec:
+                    break
+        return turlar
 
     def tur(self, mesaj):
         self.tur_no = None

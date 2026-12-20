@@ -2070,5 +2070,83 @@ class OtomatikOnayTestleri(Temel):
         self.bitir(m)
 
 
+class Gecmisli(Sahte):
+    """Kendi sohbet geçmişi okunabilen asistan."""
+    BASLIK, KOMUT = "Geçmişli", sys.executable
+    kayitlar = {}
+
+    @classmethod
+    def gecmis_listesi(cls):
+        from asistanlar.temel import DisSohbet
+        return [DisSohbet(k, v["baslik"], v["klasor"], v["zaman"], v["turlar"][0][0], metin=str(v["turlar"]))
+                for k, v in cls.kayitlar.items()]
+
+    @classmethod
+    def gecmis_oku(cls, kimlik):
+        return cls.kayitlar[kimlik]["turlar"]
+
+    @classmethod
+    def gecmis_al(cls, kimlik, kayit):
+        return "araclar:" + kimlik
+
+    @classmethod
+    def dis_kimlik(cls, kimlik):
+        return kimlik.partition(":")[2]
+
+
+class DisGecmisTestleri(Temel):
+    def setUp(self):
+        super().setUp()
+        yama = patch.dict("asistanlar.ADAPTORLER", {"gecmisli": Gecmisli})
+        yama.start()
+        self.addCleanup(yama.stop)
+        baska = self.kok.parent / "baska"
+        baska.mkdir()
+        Gecmisli.kayitlar = {
+            "k1": {"baslik": "Saat dilimi", "klasor": str(self.kok / "alt"), "zaman": 20,
+                   "turlar": [("İstanbul saatini düzelt", "Düzelttim."), ("Commit at", "")]},
+            "k2": {"baslik": "Başka iş", "klasor": str(baska), "zaman": 30, "turlar": [("Merhaba", "Selam")]}}
+
+    def test_liste_arama_ve_proje_suzgeci(self):
+        m = self.ac()
+        v = m.dis_sohbetler()
+        self.assertEqual([s["kimlik"] for s in v["sohbetler"]], ["k2", "k1"])
+        self.assertIn({"ad": "gecmisli", "baslik": "Geçmişli"}, v["asistanlar"])
+        self.assertNotIn("sahte", [a["ad"] for a in v["asistanlar"]])  # geçmişi okunamayan asistan listelenmez
+        self.assertEqual([s["kimlik"] for s in m.dis_sohbetler(ara="istanbul")["sohbetler"]], ["k1"])
+        self.assertEqual([s["kimlik"] for s in m.dis_sohbetler(yol=str(self.kok))["sohbetler"]], ["k1"])
+        self.assertEqual(m.dis_sohbetler(ajan="sahte")["sohbetler"], [])
+        self.assertEqual(m.dis_sohbet_oku("gecmisli", "k1")["turlar"], [["İstanbul saatini düzelt", "Düzelttim."], ["Commit at", ""]])
+        with patch.object(Gecmisli, "gecmis_listesi", side_effect=RuntimeError("okunamadı")):
+            v = m.dis_sohbetler()
+        self.assertEqual((v["sohbetler"], v["hatalar"]), ([], {"gecmisli": "okunamadı"}))
+        with self.assertRaises(merkez.Hata):
+            m.dis_sohbet_oku("sahte", "k1")
+
+    def test_alinan_sohbet_ayni_oturumla_surer(self):
+        m = self.ac()
+        (self.kok / "alt").mkdir()
+        y = m.dis_sohbet_al("gecmisli", "k1")
+        self.assertEqual(m.dis_sohbet_al("gecmisli", "k1"), y)  # ikinci kez alınmaz
+        self.assertEqual(m.dis_sohbetler()["sohbetler"][1]["sohbet"], y["no"])
+        s = m.sohbet(y["no"])
+        self.assertEqual((s["baslik"], s["yol"], s["ajan"]), ("Saat dilimi", str((self.kok / "alt").resolve()), "gecmisli"))
+        self.assertEqual([(t["mesaj"], [o.get("metin") for o in t["ogeler"]]) for t in s["turlar"]],
+                         [("İstanbul saatini düzelt", ["Düzelttim."]), ("Commit at", [])])
+        self.assertIn(str((self.kok / "alt").resolve()), [p["yol"] for p in m.projeler()])
+        self.assertEqual(m.kullanim()["toplam"], 0)  # alınan turlar kullanım sayılmaz
+        m.gonder("devam", no=y["no"], ajan="gecmisli", mod="sor")
+        self.bitir(m)
+        self.assertEqual(Sahte.gelen, ["devam"])  # geçmiş yeniden gönderilmez, aynı oturum sürer
+        durumu = json.loads(m.db.execute("SELECT durumu FROM sohbet WHERE id=?", (y["no"],)).fetchone()["durumu"])
+        self.assertEqual(durumu["kimlikler"]["gecmisli"], "araclar:k1")
+
+    def test_oturuma_sohbet_basligi_verilir(self):
+        m = self.ac()
+        no = m.gonder("ilk", yol=str(self.kok), ajan="sahte", mod="sor", baslik="Adlı sohbet")["no"]
+        self.bitir(m)
+        self.assertEqual(m.oturumlar[no].oturum.ad, "Adlı sohbet")
+
+
 if __name__ == "__main__":
     unittest.main()
