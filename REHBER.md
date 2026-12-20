@@ -273,7 +273,7 @@ Sol menüden **Kullanım**’ı aç veya **Ctrl+K** ile ara. Dönem, asistan ve 
 
 En az iki asistan kullandıysan **Asistan başına günlük istekler** grafikleri aynı ölçekte yan yana görünür. **Tüm zamanlar** saklanan sohbetlerin tamamını, altındaki grafik son 30 günü gösterir. Tarihi bilinmeyen eski turlar yalnızca toplamda yer alır. Sohbet silinince ona ait sayılar da düşer. Yeni sohbet dallarına kopyalanan geçmiş ikinci kez sayılmaz.
 
-**Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur. Sağlayıcının son kotası yeni bilgi geldiğinde güncellenir.
+**Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur ve kotayı okuyabilen asistanlardan güncel bilgiyi ister; bu modele mesaj göndermez, kota harcamaz. Claude’un kotası pencere açıkken beş dakikada bir de okunur; Claude Code’un bilgisayardaki oturum anahtarı kullanılır. Anahtarın süresi geçmişse ya da dosyada değilse (macOS anahtar zinciri) son bilgi kalır ve Claude bir kez yanıt verince güncellenir.
 
 **Ayarlar** içinde bir bölüm seçebilir veya tüm bölümlerde arayabilirsin. Örneğin `gorunum` ile Görünüm’e, `saklama` ile Kayıtlar’a ulaşabilirsin.
 
@@ -497,4 +497,4 @@ Her dalın sohbetleri, tercihleri ve proje listesi ayrıdır. Asistan hesapları
 
 Seçicide **test**, ortak `test/base` dalını açar. İşe göre `test/ui` ve `test/proje-kota` gibi dallar bu tabandan ayrılır. Eski arayüz denemelerinin profili `test/ui` adıyla korunur.
 
-Proje menüsünde **Proje seçimini kaldır** genel bakışa döner. Asistanlar bölümünde veya Kullanım ekranında **Yenile** ile Codex ve Antigravity hesaplarını sorgulayabilirsin. Claude son ölçümünü sohbet sırasında bildirir. Başarısız sorgu eski ölçümün saatini değiştirmez.
+Proje menüsünde **Proje seçimini kaldır** genel bakışa döner. Asistanlar bölümünde veya Kullanım ekranında **Yenile** ile Codex, Antigravity ve Claude hesaplarını sorgulayabilirsin. Claude, Claude Code’un oturum anahtarıyla okunur; okunamazsa son ölçümünü sohbet sırasında bildirir. Başarısız sorgu eski ölçümün saatini değiştirmez.

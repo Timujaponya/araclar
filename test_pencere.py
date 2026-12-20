@@ -384,6 +384,21 @@ class MerkezTestleri(Temel):
             self.assertEqual(son, merkez.son_kota_olcumleri(m.db)["sahte"][0])
             self.assertFalse(Sahte.gelen)
 
+    def test_kota_yoklamasi(self):
+        m = self.ac()
+        class Okuyan(Sahte):
+            KOTA_ARALIGI = 300
+            def kota_oku(self):
+                return [Kota("5 saat", 12, 99)]
+        with patch.dict(merkez.ADAPTORLER, {"sahte": Okuyan}), patch("pencere.merkez.shutil.which", return_value="python"):
+            kuyruk = m.abone()
+            m.kota_yoklamasini_baslat()
+            while (olay := kuyruk.get(timeout=5))["tur"] != "kota":
+                pass
+            self.assertEqual(m.kotalar["sahte"][0]["kullanilan"], 12)
+            self.assertIn("sahte", m.kota_okunan)  # aralık dolmadan yeniden sorulmaz
+            self.assertFalse(Sahte.gelen)  # asistana mesaj gönderilmedi
+
     def test_kota_ve_plan(self):
         m = self.ac()
         no = m.gonder("kota", yol=str(self.kok), ajan="sahte")["no"]

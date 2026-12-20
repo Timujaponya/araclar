@@ -241,6 +241,12 @@
 - Logic: Kullanıcının bilgisayarında Serve kapalıydı; `tailscale serve` hata vermeden etkinleştirme linki yazıp beklediği ve çıktı atıldığı için pencere çalışmayan adresi gösteriyordu.
 - Debt: Serve açıldıktan sonra gerçek telefonla uçtan uca denenmedi.
 
+### [2026-12-20] Claude kotası Yenile ile güncelleniyor
+
+- Change: Claude adaptörüne `kota_oku` eklendi (hesap kullanım uç noktası, modele mesaj yok). Pencere açıkken `KOTA_ARALIGI` tanımlı asistanlar (Claude: 5 dk) `kota_yoklamasini_baslat` ile kendiliğinden okunur; çalışan asistan atlanır. **Yenile** düğmesi ve `kota_yenile` işlemi main'deki ortak sürümdür (Codex), Claude artık orada `akis` yerine `ok` döner. main ile birleştirmede PR'ın ayrı `kota_yenile` sürümü ve Kullanım açılışındaki otomatik sorgu bırakıldı, yoklama main'in okuma yoluna taşındı ve `test_kota_yoklamasi` eklendi.
+- Logic: Claude kotayı yalnızca yanıt akışında (`rate_limit_event`) bildiriyordu; Araçlar dışında kullanılan Claude'un kotası saatlerce eski kalabiliyordu. Aynı iş için iki ayrı API tutulmasın diye main'deki arayüz korundu.
+- Debt: Uç nokta belgelenmemiş ve sık sorguda 429 dönebilir; aralık bu yüzden 5 dakika. macOS'ta anahtar zincirindeki oturum okunmaz. Gerçek hesapla Windows'ta denenmedi.
+
 ### [2026-12-20] Sohbet penceresine Skills ekranı
 
 - Change: `pano/skill.py` içine skill klasörleri için `konumlar`, `dosya_oku`, `dosya_yaz`, `olustur`, `kopyala` ve `sil` eklendi. `pencere/merkez.py` bunları `skill_konumlari`, `skill_dosya`, `skill_dosya_yaz`, `skill_olustur`, `skill_kopyala`, `skill_sil` ve `skill_kutuphaneye_al` işlemleriyle açıyor. Pencerede sol alta **Skills** ekranı eklendi: asistan sütunlu tablo, ayrıntıda düzenle, kopyala, kütüphaneye al ve sil; kütüphane ve paket bölümü Araçlar'dan buraya taşındı. Testler: devir, pano (yeni `test_skill_dosyalari_olustur_kopyala_duzenle_sil`), bakım, kök (`test_skills_ekrani_asistanlar_arasinda_kopyalar`), `test_akis.js` (yeni Skills ekranı testi) ve `test_ekran.js` Linux'ta geçti. Ekran gerçek sunucu ve Chromium'la sahte ev klasöründe denendi.
