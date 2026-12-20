@@ -202,6 +202,7 @@ def kayit_yaz(kayit, veri):
 def main(args=None):
     p = argparse.ArgumentParser(prog="araclar sohbet", description="Sohbet penceresini açar.")
     p.add_argument("--adres", action="store_true", help="pencere açma, yalnızca adresi yaz")
+    p.add_argument("--guvenli", action="store_true", help="ek MCP sunucuları ve tarayıcı olmadan güvenli açılış")
     a = p.parse_args(args)
     try:
         klasor = ozel_klasor(Path.home() / ".config" / "araclar")
@@ -230,14 +231,14 @@ def main(args=None):
             if url:
                 print(url) if a.adres else pencere_ac(url, klasor)
                 return 0
-            return calistir(klasor, kayit, a.adres)
+            return calistir(klasor, kayit, a.adres, guvenli=a.guvenli)
     except (RuntimeError, OSError, sqlite3.Error, ValueError) as hata:
         print(f"Sohbet açılamadı. {hata}", file=sys.stderr)
         return 1
 
 
-def calistir(klasor, kayit, adres):
-    merkez = Merkez(klasor)
+def calistir(klasor, kayit, adres, guvenli=False):
+    merkez = Merkez(klasor, guvenli=guvenli)
     sunucu = Sunucu(merkez)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     kayit_yaz(kayit, {"port": sunucu.server_port, "anahtar": sunucu.anahtar})

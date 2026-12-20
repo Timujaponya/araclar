@@ -41,8 +41,17 @@
 <button type="button" id="sil" class="simge" aria-label="Sohbeti sil" title="Sohbeti sil" hidden><svg aria-hidden="true"><use href="#i-sil"/></svg></button>
 </header>
 <p id="uyari" role="alert" hidden></p>
+<div id="sohbet-ara" class="sohbet-ara" role="search" aria-label="Sohbet içinde ara" hidden>
+<input id="sohbet-sorgu" type="search" placeholder="Sohbet içinde ara (Enter: sonraki, Shift+Enter: önceki)" aria-label="Sohbet içinde ara">
+<span id="sohbet-eslesme" class="soluk kucuk" role="status"></span>
+<button type="button" id="eslesme-once" class="dugme kucuk-dugme" aria-label="Önceki eşleşme">↑</button>
+<button type="button" id="eslesme-sonra" class="dugme kucuk-dugme" aria-label="Sonraki eşleşme">↓</button>
+<button type="button" id="sohbet-ara-kapat" class="dugme kucuk-dugme" aria-label="Aramayı kapat">Esc</button>
+</div>
 <div id="govde" tabindex="-1"><div id="icerik"></div></div>
+<button type="button" id="okunmayan-don" class="dugme okunmayan-don" hidden>Son okunmayan satıra dön</button>
 <form id="yazma" autocomplete="off" hidden>
+<section id="hata-ozeti" class="kart" aria-label="Son test veya derleme hatası" hidden></section>
 <section id="soru" class="kart acik" aria-label="Onay gerekiyor" hidden></section>
 <div class="kutu">
 <div id="skill-menu" class="menu" hidden></div>

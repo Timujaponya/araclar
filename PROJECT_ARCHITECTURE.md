@@ -19,8 +19,10 @@ araclar.py
     ├── isler.py       Devir kartları, çalışma kopyaları ve Pano özeti
     ├── gerial.py      Git görüntüleri ve güvenli geri alma
     ├── kayit.py       Veritabanı yedeği, sınama ve kurtarma
+    ├── yardimci.py    Komut etkisi, ikili dosya, sır maskeleme, hata sınıflandırma ve model gruplama
+    ├── isakisi.py     Devir raporları, asistan karnesi, roller, kalite ölçümü ve Git yardımcıları
     └── tarayici.py    Ortak tarayıcı
-asistanlar/            Claude Code, Codex ve Antigravity adaptörleri
+asistanlar/            Claude Code, Codex, Antigravity adaptörleri ve adaptör iskeleti (`iskelet.py`)
 kur.py                 Bilgisayara kurulum ve başlatıcılar
 ```
 

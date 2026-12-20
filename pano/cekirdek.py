@@ -103,13 +103,14 @@ def ayar_dosyasi() -> Path:
 class Proje:
     ad: str
     yol: str  # saklama biçimi
+    arsiv: bool = False
 
     @property
     def yerel(self) -> str | None:
         return yerel_yol(self.yol)
 
 
-def projeleri_oku(dosya: Path | None = None) -> list[Proje]:
+def projeleri_oku(dosya: Path | None = None, arsivli: bool = False) -> list[Proje]:
     dosya = dosya or ayar_dosyasi()
     try:
         veri = json.loads(dosya.read_text("utf-8"))
@@ -120,18 +121,113 @@ def projeleri_oku(dosya: Path | None = None) -> list[Proje]:
     sonuc = []
     for p in veri.get("projeler", []):
         if isinstance(p, dict) and p.get("yol"):
-            sonuc.append(Proje(ad=str(p.get("ad") or Path(saklama_yolu(p["yol"])).name), yol=saklama_yolu(p["yol"])))
+            arsiv = bool(p.get("arsiv", False))
+            if arsiv and not arsivli:
+                continue
+            sonuc.append(Proje(ad=str(p.get("ad") or Path(saklama_yolu(p["yol"])).name),
+                               yol=saklama_yolu(p["yol"]), arsiv=arsiv))
     return sonuc
 
 
 def projeleri_yaz(projeler: list[Proje], dosya: Path | None = None) -> None:
     dosya = dosya or ayar_dosyasi()
-    veri = {"surum": 1, "projeler": [{"ad": p.ad, "yol": saklama_yolu(p.yol)} for p in projeler]}
+    veri = {"surum": 1, "projeler": [
+        {"ad": p.ad, "yol": saklama_yolu(p.yol), **({"arsiv": True} if p.arsiv else {})}
+        for p in projeler
+    ]}
     dosya.parent.mkdir(parents=True, exist_ok=True)
     fd, gecici = tempfile.mkstemp(dir=dosya.parent, prefix=".yaz-")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(veri, ensure_ascii=False, indent=2) + "\n")
     os.replace(gecici, dosya)
+
+
+def proje_arsivle(yol: str | Path, arsiv: bool = True, dosya: Path | None = None) -> Proje:
+    """Projeyi silmeden listeden arşivler veya arşivden geri alır (Y44)."""
+    hedef = saklama_yolu(str(yol))
+    projeler = projeleri_oku(dosya, arsivli=True)
+    bulunan = None
+    for p in projeler:
+        if ayni_yol(p.yol, hedef):
+            p.arsiv = bool(arsiv)
+            bulunan = p
+            break
+    if not bulunan:
+        raise Hata(f"Kayıtlı proje bulunamadı: {yol}")
+    projeleri_yaz(projeler, dosya)
+    return bulunan
+
+
+def calisan_sohbetler(kok: str | Path, sohbet_db: Path | None = None) -> list[dict]:
+    """Dal değiştirmeden önce klasörde çalışan sohbetleri ve aktif kartları bildirir (Y47)."""
+    hedef = str(Path(kok).resolve())
+    bulunan = []
+    try:
+        for ad, k in devir.kartlar(devir.kayit_klasoru(Path(kok))).items():
+            if k.get("durum") == "aktif" and k.get("klasor") and ayni_yol(k["klasor"], hedef):
+                bulunan.append({"kaynak": "devir", "ajan": ad, "gorev": k.get("gorev", "")})
+    except Exception:
+        pass
+    db_yolu = sohbet_db or (Path.home() / ".config" / "araclar" / "sohbetler.sqlite3")
+    if db_yolu.is_file():
+        import sqlite3
+        try:
+            with sqlite3.connect(db_yolu) as db:
+                db.row_factory = sqlite3.Row
+                for r in db.execute(
+                    "SELECT s.id, s.yol, s.baslik, t.ajan FROM sohbet s JOIN tur t ON t.sohbet=s.id WHERE t.durum='çalışıyor'"
+                ):
+                    if ayni_yol(r["yol"], hedef):
+                        bulunan.append({"kaynak": "sohbet", "no": r["id"], "ajan": r["ajan"], "gorev": r["baslik"]})
+        except sqlite3.Error:
+            pass
+    return bulunan
+
+
+def proje_profili(kok: str | Path) -> dict:
+    """Projenin dilini, giriş noktalarını, test ve derleme komutlarını çıkarır (C61 · C62)."""
+    p = Path(kok)
+    diller, giris, testler, derlemeler = [], [], [], []
+    if (p / "package.json").is_file():
+        diller.append("JavaScript/TypeScript")
+        try:
+            pkg = json.loads((p / "package.json").read_text("utf-8"))
+            if pkg.get("main"):
+                giris.append(str(pkg["main"]))
+            scripts = pkg.get("scripts") or {}
+            if "test" in scripts:
+                testler.append("npm test")
+            if "build" in scripts:
+                derlemeler.append("npm run build")
+        except (OSError, json.JSONDecodeError):
+            pass
+    if (p / "pyproject.toml").is_file() or (p / "requirements.txt").is_file() or any(p.glob("*.py")):
+        diller.append("Python")
+        for aday in ("main.py", "app.py", "manage.py", "araclar.py"):
+            if (p / aday).is_file():
+                giris.append(aday)
+        if any(p.glob("test_*.py")) or (p / "tests").is_dir():
+            testler.append("python -m unittest")
+    if (p / "Cargo.toml").is_file():
+        diller.append("Rust")
+        if (p / "src/main.rs").is_file():
+            giris.append("src/main.rs")
+        testler.append("cargo test")
+        derlemeler.append("cargo build")
+    if (p / "go.mod").is_file():
+        diller.append("Go")
+        if (p / "main.go").is_file():
+            giris.append("main.go")
+        testler.append("go test ./...")
+        derlemeler.append("go build ./...")
+    if (p / "Makefile").is_file():
+        derlemeler.append("make")
+    return {
+        "diller": sorted(set(diller)),
+        "giris_noktalari": sorted(set(giris)),
+        "test_komutlari": sorted(set(testler)),
+        "derleme_komutlari": sorted(set(derlemeler)),
+    }
 
 
 class DepoDegil(Hata):

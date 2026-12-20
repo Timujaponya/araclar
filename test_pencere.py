@@ -624,6 +624,219 @@ class SunucuTestleri(Temel):
         self.assertIn({"tur": "metin", "sohbet": no, "sira": 0, "bas": 4, "metin": "iki"},
                       [{k: v for k, v in o.items() if k != "olayNo"} for o in gelen])
 
+    def test_kota_esigi_ve_davranisi(self):
+        self.m.ayar_yaz(ajan="sahte", model="ozel-model")
+        ayar = self.m.ayar_yaz(ajan="sahte", kota_esik=30, kota_davranis="oner")
+        self.assertEqual(ayar["asistan"]["sahte"]["model"], "ozel-model")
+        self.assertEqual(ayar["kota"]["sahte"], {"esik": 30, "davranis": "oner"})
+        with self.assertRaises(merkez.Hata):
+            self.m.ayar_yaz(ajan="sahte", kota_esik=99)
+        with self.assertRaises(merkez.Hata):
+            self.m.ayar_yaz(ajan="sahte", kota_esik=True)
+        with self.assertRaises(merkez.Hata):
+            self.m.ayar_yaz(ajan="sahte", kota_davranis="bilinmeyen")
+
+        self.m.kotalar["sahte"] = [{"ad": "Günlük", "kullanilan": 75, "yenilenme": 0}]
+        sor = self.m.gonder("merhaba", yol=str(self.kok), ajan="sahte")
+        self.assertEqual(sor["sor"]["tur"], "kota")
+        self.assertIn("kalan %25", sor["sor"]["metin"])
+        sec = dict(sor["sor"]["secenekler"])
+        self.assertIn("ajan:ikinci", sec)
+        self.assertIn("devam", sec)
+
+        self.m.ayar_yaz(ajan="sahte", kota_davranis="dur")
+        with self.assertRaises(merkez.Hata) as hata:
+            self.m.gonder("merhaba", yol=str(self.kok), ajan="sahte")
+        self.assertIn("eşik altında", str(hata.exception))
+
+        sonuc = self.m.gonder("merhaba", yol=str(self.kok), ajan="sahte", kota_onay=True)
+        self.assertIn("no", sonuc)
+        self.bekle(lambda: sonuc["no"] not in self.m.canlilar)
+
+        self.m.ayar_yaz(ajan="sahte", kota_esik=0)
+        sonuc2 = self.m.gonder("ikinci", no=sonuc["no"], ajan="sahte")
+        self.assertEqual(sonuc2["no"], sonuc["no"])
+        self.bekle(lambda: sonuc2["no"] not in self.m.canlilar)
+
+    def test_test_ozeti_hata_ve_gorunum_tercihleri(self):
+        cikti = "satir1\nsatir2\nFAIL: test_ornek\nAssertionError: 1 != 2\nsatir5\nsatir6"
+        ozet_metin = merkez.hata_ozeti(cikti)
+        self.assertIn("FAIL: test_ornek", ozet_metin)
+        self.assertIn("satir1", ozet_metin)
+        self.m.test_kaydet(self.kok, "pytest -q", "basarili", 1.25)
+        self.m.test_kaydet(self.kok, "pytest test_x.py", "basarisiz", 0.45, ozet_metin)
+        ozet = self.m.test_ozeti(self.kok)
+        self.assertEqual(ozet["basarili"]["komut"], "pytest -q")
+        self.assertEqual(ozet["basarili"]["sure"], 1.25)
+        self.assertEqual(ozet["basarisiz"]["komut"], "pytest test_x.py")
+        self.assertIn("AssertionError", ozet["basarisiz"]["cikti"])
+
+        sonuc = self.m.gonder("merhaba", yol=str(self.kok), ajan="sahte")
+        self.bekle(lambda: sonuc["no"] not in self.m.canlilar)
+        sohbet = self.m.sohbet(sonuc["no"])
+        self.assertIsNotNone(sohbet["turlar"][-1]["sure"])
+        satir = self.m.durum_satiri(sonuc["no"])
+        self.assertEqual(satir["test_ozeti"]["basarili"]["komut"], "pytest -q")
+        self.assertIn("FAIL: test_ornek", satir["son_hata"]["cikti"])
+
+        ayar = self.m.ayar_yaz(gorunum={"yazi": "buyuk", "satir": "rahat", "karsitlik": True})
+        self.assertEqual(ayar["gorunum"], {"yazi": "buyuk", "satir": "rahat", "karsitlik": True})
+        with self.assertRaises(merkez.Hata):
+            self.m.ayar_yaz(gorunum={"yazi": "dev"})
+
+    def test_tam_metin_arama_istemler_proje_bilgi_ve_guvenlik(self):
+        from pencere import yardimci
+        self.assertEqual(yardimci.komut_etkisi("rm -rf dist")["rozet"], "Yıkıcı")
+        self.assertEqual(yardimci.komut_etkisi("git status")["rozet"], "Salt okunur")
+        self.assertEqual(yardimci.komut_etkisi("curl https://example.com")["rozet"], "Ağ erişimi")
+        maskeli, sayi = yardimci.sir_maskele("token=abc123456789 sk-1234567890abcdef1234")
+        self.assertEqual(sayi, 2)
+        self.assertNotIn("abc123456789", maskeli)
+        self.assertEqual(yardimci.silme_grupla(["a/x.py", "a/y.py", "b.py"])[0]["klasor"], "(kök)")
+        png = self.kok / "logo.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00")
+        self.assertEqual(yardimci.ikili_bilgi(png)["tur"], "image/png")
+        izin = merkez.izin_ogesi("1", Izin("dosya", "logo.png"), self.kok)
+        self.assertTrue(izin["ikili"]["ikili"])
+        komut_izin = merkez.izin_ogesi("2", Izin("komut", "git push origin main"), self.kok)
+        self.assertEqual(komut_izin["etki"]["rozet"], "Ağ erişimi")
+
+        # Kayıtlı istemler (C2)
+        istemler = self.m.istem_yaz("İncele", "Değişiklikleri incele")["istemler"]
+        self.assertEqual(istemler[0]["ad"], "İncele")
+        self.assertEqual(self.m.istem_yaz("İncele", sil=True)["istemler"], [])
+
+        # Proje bilgisi (C64, C65, C67·C68)
+        pb = self.m.proje_bilgi_yaz(self.kok, sabit_dosyalar=["README.md"],
+                                    kararlar=[{"baslik": "SQLite", "gerekce": "Sıfır bağımlılık"}],
+                                    baglantilar=[{"ad": "Repo", "url": "https://example.com"}],
+                                    terimler=[{"terim": "Devir", "aciklama": "Asistan geçişi"}])
+        self.assertEqual(pb["sabit_dosyalar"], ["README.md"])
+        self.assertEqual(self.m.proje_bilgi_oku(self.kok)["terimler"][0]["terim"], "Devir")
+
+        # Otomatik başlık/etiket (C5) ve tam metin arama (C1)
+        sonuc = self.m.gonder("Hata düzeltme: benzersiz_kelime_xyz", yol=str(self.kok), ajan="sahte")
+        self.bekle(lambda: sonuc["no"] not in self.m.canlilar)
+        liste = self.m.liste()["sohbetler"]
+        self.assertEqual(liste[0]["etiket"], "hata")
+        bulunan = self.m.ara("benzersiz_kelime_xyz")["sonuclar"]
+        self.assertEqual(len(bulunan), 1)
+        self.assertEqual(bulunan[0]["no"], sonuc["no"])
+
+        # Geçiş özeti bağlam boyutu ve devredilmeyen izinler (Y65, C63)
+        gecis = self.m.gecis_ozeti(sonuc["no"], hedef_ajan="ikinci")
+        self.assertGreater(gecis["baglam"]["toplam"], 0)
+        self.assertTrue(any("otomatik" in s for s in gecis["devredilmeyen"]))
+
+        # Saklama süresi (C50) ve bildirim (C56)
+        self.m.ayar_yaz(bildirim=True, saklama_gun=30)
+        self.assertTrue(self.m.ayar_oku()["bildirim"])
+        self.m.db.execute("UPDATE sohbet SET zaman=? WHERE id=?", (time.time() - 40 * 86400, sonuc["no"]))
+        self.m.db.commit()
+        self.assertEqual(self.m.eski_sohbetleri_temizle(30), 1)
+
+    def test_hata_siniflandirma_paralel_dogrulama_guvenli_acilis_bellek_ve_iskelet(self):
+        import tracemalloc
+        from pencere import yardimci
+        from asistanlar.iskelet import IskeletOturum
+
+        # Y30: hata sınıflandırma
+        self.assertEqual(yardimci.hata_siniflandir("WinError 2 file not found")["tur"], "kurulum")
+        self.assertEqual(yardimci.hata_siniflandir("401 unauthorized sign in")["tur"], "oturum")
+        self.assertEqual(yardimci.hata_siniflandir("429 quota rate limit exceeded")["tur"], "kota")
+        self.assertEqual(yardimci.hata_siniflandir("connection timed out")["tur"], "ag")
+
+        # Y23: ortak kota model gruplaması
+        gruplar = yardimci.model_kota_grupla([{"ad": "claude-opus-4"}, {"ad": "claude-sonnet-4"}, {"ad": "gpt-5"}])
+        self.assertEqual({g["grup"] for g in gruplar}, {"Opus kotası", "Sonnet kotası", "OpenAI / Codex kotası"})
+
+        # Y94 & C91: paralel açılış doğrulaması
+        dog = self.m.acilis_dogrula()["asistanlar"]
+        self.assertEqual(len(dog), 2)
+        self.assertTrue(all(x["durum"] == "hazir" for x in dog))
+
+        # C95: güvenli açılış
+        guvenli_klasor = self.kayit / "guvenli"
+        guvenli_klasor.mkdir()
+        guvenli_m = merkez.Merkez(guvenli_klasor, guvenli=True)
+        self.addCleanup(lambda: guvenli_m.kapat() if guvenli_m.acik else None)
+        self.assertTrue(guvenli_m.acilis()["guvenli"])
+
+        # C97: adaptör iskeleti
+        with IskeletOturum(self.kok, mod="sor") as isk:
+            olaylar = list(isk.tur("selam"))
+            self.assertEqual(olaylar[0][0], "metin")
+            self.assertIn("selam", olaylar[0][1])
+
+        # Y93: uzun yanıt akarken bellek üst sınırı testi
+        tracemalloc.start()
+        try:
+            c = merkez.Canli(999, self.kok, "sahte", "sor")
+            for _ in range(2000):
+                self.m._metin(999, c, "x" * 200)
+            _, tepe = tracemalloc.get_traced_memory()
+            self.assertLess(tepe, 15 * 1024 * 1024)
+        finally:
+            tracemalloc.stop()
+
+    def test_isakisi_devir_rapor_karne_ve_git_yardimcilari(self):
+        from pencere import isakisi
+        from devir import devir as devir_araci
+
+        # Devir kartı aç ve kalite/eski/commit bağlama/öğrenim/not/kilit test et (C13, C14, C15, C16, C19, C28, C29, C89)
+        dizin = devir_araci.kayit_klasoru(self.kok) / "kartlar"
+        dizin.mkdir(parents=True, exist_ok=True)
+        eski_ts = time.time() - 3 * 86400
+        dal = devir_araci.git_bilgisi(self.kok)["dal"]
+        kart = {"ajan": "codex", "gorev": "Ödeme modülü", "durum": "aktif", "alan": ["odeme/**"],
+                "test": "pytest 10 OK", "sonraki": "PR aç", "not": "Temiz",
+                "klasor": str(self.kok), "dal": dal, "zaman": "2026-12-10T00:00:00+00:00",
+                "guncellendi_ts": eski_ts}
+        (dizin / "codex.json").write_text(json.dumps(kart, ensure_ascii=False), encoding="utf-8")
+
+        self.assertEqual(isakisi.devir_kalitesi(kart)["puan"], 100)
+        self.assertEqual(len(isakisi.eski_kartlar(self.kok, gun=2)), 1)
+        self.assertEqual(len(isakisi.kilit_rozetleri(self.kok)), 1)
+        self.assertIn("odeme", isakisi.karttan_dal_adi("Ödeme modülü düzeltmesi"))
+
+        isakisi.commit_kart_bagla(self.kok, "codex", "abc1234")
+        gecmis = isakisi.kart_gecmisi(self.kok, "codex", tur_sayisi=4)
+        self.assertEqual(gecmis["bagli_commitler"], ["abc1234"])
+        self.assertEqual(gecmis["tur_sayisi"], 4)
+
+        self.m.ortak_not_yaz(self.kok, "Ortak mimari notu")
+        self.assertEqual(self.m.ortak_not_oku(self.kok)["metin"], "Ortak mimari notu")
+
+        # C11: devral düzenlenmiş metin
+        sonuc = self.m.devral(str(self.kok), "codex", "sahte", metin="Özel düzenlenmiş devir paketi")
+        self.bekle(lambda: sonuc["no"] not in self.m.canlilar)
+        self.assertIn("Özel düzenlenmiş devir paketi", self.m.sohbet(sonuc["no"])["turlar"][0]["mesaj"])
+
+        # C16 & C19: kart kapatma ve öğrenim
+        kapanan = self.m.kart_islem(str(self.kok), "codex", "kapat")
+        self.assertEqual(kapanan["durum"], "bitti")
+        self.assertIn("Ödeme modülü", kapanan["ogrenim"])
+
+        # C21, C24, C27·C55, C12·C59, C89
+        self.assertIn("planlayici", self.m.karne()["roller"])
+        self.assertTrue(self.m.asistan_oner("test yaz")["ajan"] in ("sahte", "ikinci"))
+        self.assertIn("projeler", self.m.rapor())
+        self.assertIn("bitti", isakisi.pano_gorunumu([self.kok]))
+
+        # C31, C32, C35, C38, C39, C73, C74
+        (self.kok / "test_sil.py").write_text("def test_a():\n    pass  ", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.kok), "add", "test_sil.py"], check=True)
+        subprocess.run(["git", "-C", str(self.kok), "commit", "-qm", "test: ornek"], check=True)
+        (self.kok / "test_sil.py").write_text("def diger():\n    pass  ", encoding="utf-8")
+        kontrol = self.m.git_yardimci(str(self.kok), "commit_oncesi")
+        self.assertFalse(kontrol["temiz"])
+        self.assertTrue(any("Test kaldırılmış" in u for u in kontrol["uyarilar"]))
+        self.assertTrue(len(kontrol["bicim"]) >= 1)
+        self.assertTrue(self.m.git_yardimci(str(self.kok), "commit_mesaji", gorev="düzeltme")["metin"])
+        self.assertIn("## Özet", self.m.git_yardimci(str(self.kok), "pr_taslagi")["metin"])
+        self.assertIn("commitler", self.m.git_yardimci(str(self.kok), "bugun"))
+        self.assertIn("Sürüm Notları", self.m.git_yardimci(str(self.kok), "surum_notlari")["metin"])
+
 
 if __name__ == "__main__":
     unittest.main()

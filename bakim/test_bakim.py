@@ -390,6 +390,26 @@ class GelistiriciEklentisiTestleri(GeciciAyar):
         self.assertEqual(1, len(adlar))
         self.assertIn("eski", adlar[0])
 
+    def test_maliyet_haric_alan_ve_yeniden_deneme(self):
+        # Y74
+        sirali = m.maliyet_sirala([{"ad": "node_modules", "boyut": 100}, {"ad": "cache", "boyut": 10}, {"ad": "dist", "boyut": 50}])
+        self.assertEqual([x["ad"] for x in sirali], ["cache", "dist", "node_modules"])
+        # Y76
+        nedenler = m.haric_nedenleri(self.tmp, [".git", "src", "ozel"])
+        self.assertIn("Git", nedenler[0]["neden"])
+        self.assertIn("Kaynak", nedenler[1]["neden"])
+        # Y79
+        k = m.alan_karsilastir(1000, 800)
+        self.assertEqual((k["fark"], k["oran"]), (-200, 80.0))
+        # Y80
+        denenen = []
+        guncel = m.basarisizlari_yeniden_dene(
+            [{"ad": "a", "basarili": True}, {"ad": "b", "basarili": False}],
+            lambda x: (denenen.append(x["ad"]), True)[1],
+        )
+        self.assertEqual(denenen, ["b"])
+        self.assertTrue(all(x["basarili"] for x in guncel))
+
 
 if __name__ == "__main__":
     unittest.main()

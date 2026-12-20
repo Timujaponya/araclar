@@ -549,3 +549,61 @@ def cope_tasi(yol: Path, alt: str = "") -> Path:
 def kardes_yolu(ad: str) -> Path:
     """<kök>/pano, <kök>/devir gibi kardeş araç klasörü."""
     return KOK / ad
+
+
+_MALIYET_DERECE = {"dusuk": 1, "orta": 2, "yuksek": 3}
+
+
+def yeniden_olusturma_maliyeti(ad: str) -> str:
+    kucuk = (ad or "").lower()
+    if any(k in kucuk for k in ("node_modules", "venv", ".venv", "docker", "wsl", "vhdx")):
+        return "yuksek"
+    if any(k in kucuk for k in ("build", "dist", "target", ".next", ".nuxt", "out")):
+        return "orta"
+    return "dusuk"
+
+
+def maliyet_sirala(adaylar: list[dict]) -> list[dict]:
+    """Temizlik adaylarını yeniden oluşturma maliyetine göre sıralar (Y74)."""
+    return sorted(
+        ({**a, "maliyet": a.get("maliyet") or yeniden_olusturma_maliyeti(a.get("ad") or a.get("yol", ""))} for a in adaylar),
+        key=lambda x: (_MALIYET_DERECE.get(x["maliyet"], 2), -(x.get("boyut") or 0)),
+    )
+
+
+def haric_nedenleri(kok: Path, klasorler: list[str]) -> list[dict]:
+    """Hariç tutulan klasörlerin neden korunduğunu açıklar (Y76)."""
+    sonuc = []
+    for ad in klasorler:
+        p = Path(kok) / ad
+        if ad == ".git":
+            neden = "Git depo geçmişi korunur"
+        elif p.is_symlink():
+            neden = "Sembolik bağlantı silinmez"
+        elif ad.startswith("."):
+            neden = "Gizli yapılandırma klasörü"
+        elif ad.lower() in ("src", "app", "lib", "docs"):
+            neden = "Kaynak kod klasörü"
+        else:
+            neden = "Kullanıcı tarafından hariç tutuldu"
+        sonuc.append({"klasor": ad, "neden": neden})
+    return sonuc
+
+
+def alan_karsilastir(tahmini: int, gercek: int) -> dict:
+    """Tahmini ve gerçekten açılan disk alanını karşılaştırır (Y79)."""
+    fark = gercek - tahmini
+    oran = round((gercek / tahmini) * 100, 1) if tahmini > 0 else (100.0 if gercek == 0 else 0.0)
+    return {"tahmini": tahmini, "gercek": gercek, "fark": fark, "oran": oran}
+
+
+def basarisizlari_yeniden_dene(sonuclar: list[dict], calistirici: Callable[[dict], bool]) -> list[dict]:
+    """Yalnızca başarısız temizlik adımlarını ayrı yeniden dener (Y80)."""
+    guncel = []
+    for s in sonuclar:
+        if s.get("basarili"):
+            guncel.append(dict(s))
+        else:
+            ok = bool(calistirici(s))
+            guncel.append({**s, "basarili": ok, "deneme": s.get("deneme", 1) + 1})
+    return guncel

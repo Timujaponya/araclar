@@ -1,6 +1,6 @@
 # Araçlar · Ortak yol haritası
 
-**42 / 172 tamamlandı.** 130 açık iş var. İlk iki listedeki 200 öneri, aynı çıktıyı veya aynı iş akışını paylaşanlar birleştirilerek düzenlendi.
+**107 / 172 tamamlandı.** 65 açık iş var. İlk iki listedeki 200 öneri, aynı çıktıyı veya aynı iş akışını paylaşanlar birleştirilerek düzenlendi.
 
 Y numaraları ilk yerel listeyi, C numaraları [Claude’un PDF dizinini](CLAUDE_FIKIRLERI.md) gösterir. İşleri bu sabit numaralarla takip et. Tamamlanınca satırı kaynak numaralarıyla birlikte en alta taşı ve sayıları güncelle. Bir işin yalnızca bir bölümü hazırsa kalan kısmı açık bırak.
 
@@ -9,7 +9,7 @@ Y numaraları ilk yerel listeyi, C numaraları [Claude’un PDF dizinini](CLAUDE
 | Zorluk | Açık iş | Kapsam |
 |---|---:|---|
 | Düşük | 0 | Tek ekran, küçük komut veya sınırlı bir test |
-| Orta | 65 | Birden fazla işlem, ayar veya bileşen |
+| Orta | 0 | Birden fazla işlem, ayar veya bileşen |
 | Yüksek | 49 | Asistanlar arası uyum, kalıcı kayıt veya geri alma riski |
 | Çok yüksek | 16 | Mimari, işletim sistemi veya çoklu süreç değişikliği |
 
@@ -21,71 +21,7 @@ Bu grupta açık iş kalmadı.
 
 ## Orta
 
-- [ ] **Y25 · C54** Her asistan için düşük kota eşiği ve eşik sonrası davranış seçtir.
-- [ ] **Y40 · C66** Son test veya derleme hatasını çevresindeki satırlarla göster ve tek tıkla mesaja ekle.
-- [ ] **Y46 · C76** Proje başına son başarılı ve başarısız testlerle çalışma sürelerini göster.
-- [ ] **Y55 · Y58** Skill kurulumunda proje ve kullanıcı hedeflerini, çakışan dosyalarla birlikte göster.
-- [ ] **C61 · C62** Projenin dilini, giriş noktalarını, test ve derleme komutlarını proje dosyalarından çıkar.
-- [ ] **C12 · C59** Proje ve asistan bazında günlük devir özeti ve haftalık çalışma raporu hazırla.
-- [ ] **C27 · C55** Asistan karnesinde biten işleri, kesintileri ve hata türlerini göster.
-- [ ] **C45 · C46** Komutun neyi okuyup değiştireceğini onay öncesi kısa açıklama ve rozetle göster.
-- [ ] **C13** Sohbet geçişlerine ek olarak kartın tur ve commit geçmişini göster.
-- [ ] **C11** Dosya yolu çıkarmanın ötesinde, devir paketindeki metin bölümlerini gönderimden önce düzenle.
-- [ ] **C91** Örnek isteklere ek olarak kurulu asistanları ve bağlantılarını ilk açılışta doğrula.
-- [ ] **C14** Commit ile devir kartı arasında karşılıklı bağlantı kur.
-- [ ] **Y23** Ortak kotayı kullanan modelleri aynı başlıkta grupla.
-- [ ] **Y27** Kaldırılan model yerine geçiş yapmadan kullanıcıya seçim sun.
-- [ ] **Y30** Bağlantı hatasında kurulum, oturum ve kota sorunlarını ayır.
-- [ ] **Y36** Uzun yanıtta son okunmayan satıra dön.
-- [ ] **Y37** Sohbet içinde eşleşmeler arasında klavyeyle gezin.
-- [ ] **Y44** Projeyi silmeden listeden arşivle.
-- [ ] **Y47** Dal değiştirmeden önce çalışan sohbetleri bildir.
-- [ ] **Y50** Pano taramasında yavaş klasörleri atlama seçeneği ver.
-- [ ] **Y52** Aynı adlı farklı talimatları yan yana karşılaştır.
-- [ ] **Y54** Yapıştırılan talimattan düzenlenebilir Skill taslağı oluştur.
-- [ ] **Y56** Hazır kurulum paketini kopyalayıp özelleştirmeyi sağla.
-- [ ] **Y57** Paket değiştiğinde etkilenen projeleri listele.
-- [ ] **Y62** Birden fazla silme işlemini klasöre göre grupla.
-- [ ] **Y65** Asistan değişiminde devredilmeyen izinleri özetle.
-- [ ] **Y69** İkili dosyalarda fark yerine boyut ve tür göster.
-- [ ] **Y74** Temizlik adaylarını yeniden oluşturma maliyetine göre sırala.
-- [ ] **Y80** Başarısız temizlik adımlarını ayrı yeniden dene.
-- [ ] **Y89** Terminalde 60 sütunda ana işlemlerin taşmadığını otomatik denetle.
-- [ ] **Y93** Uzun yanıt akarken bellek kullanımına üst sınır testi ekle.
-- [ ] **Y94** Asistan bağlantı denetimlerini birbirini beklemeden yürüt.
-- [ ] **C1** Tüm projelerde tam metin arama
-- [ ] **C2** Kayıtlı istemler
-- [ ] **C5** Otomatik başlık ve etiket
-- [ ] **C15** Devir kalitesini ölçme
-- [ ] **C19** Kapanan karttan öğrenim
-- [ ] **C21** Asistan önerisi
-- [ ] **C24** Asistandan bağımsız roller
-- [ ] **C28** Ortak proje notları
-- [ ] **C29** Kilit rozetleri
-- [ ] **C31** Commit mesajı önerisi
-- [ ] **C32** PR taslağı
-- [ ] **C35** Commit öncesi kontroller
-- [ ] **C39** Sürüm notları
-- [ ] **C42** Yapıştırılan sırları maskeleme
-- [ ] **C50** Saklama süresi
-- [ ] **C56** Masaüstü bildirimi
-- [ ] **C64** Sabitlenen dosyalar
-- [ ] **C65** Karar kaydı
-- [ ] **C73** Biçim düzeltme önerisi
-- [ ] **C74** Test silme uyarısı
-- [ ] **C89** Pano görünümü
-- [ ] **C95** Güvenli açılış
-- [ ] **C97** Adaptör iskeleti
-- [ ] **C67 · C68** Proje bağlantıları ve ortak terimler için düzenlenebilir başvuru alanı oluştur.
-- [ ] **Y76** Hariç tutulan klasörün nedenini göster.
-- [ ] **Y79** Tahmini ve gerçekten açılan alanı karşılaştır.
-- [ ] **C16** İki günden uzun süredir açık kalan kartlar için kapatma, devretme ve erteleme seçenekleri sun.
-- [ ] **C34** Karttan dal adı üretme
-- [ ] **C38** Bugünkü değişiklikler
-- [ ] **C53** Yanıtın altında süreyi ve tur bilgilerini göster.
-- [ ] **C63** Geçişte aktarılacak bağlam boyutunu ve kırpılan bölümü göster.
-- [ ] **C84** Yazı boyu, satır aralığı ve yüksek karşıtlık tercihlerini ekle.
-- [ ] **C87** Uzun sohbetlerde onay, hata ve farklara atlama bağlantıları sun.
+Bu grupta açık iş kalmadı.
 
 ## Yüksek
 
@@ -206,6 +142,71 @@ Bu grupta açık iş kalmadı.
 - [x] **C79** İkinci görüş isterken inceleme ölçütlerini seçtir.
 - [x] **C90** Durum çubuğunda etkin dalı, değişen dosya sayısını, son testi ve kotayı göster.
 
-### Orta zorlukta tamamlanan işler
+### Orta zorlukta tamamlanan işler (66 iş)
 
 - [x] **Y82 · C81** Ctrl+K ile eylem, sohbet ve proje araması aç.
+- [x] **Y25 · C54** Her asistan için düşük kota eşiği ve eşik sonrası davranış seçtir.
+- [x] **Y40 · C66** Son test veya derleme hatasını çevresindeki satırlarla göster ve tek tıkla mesaja ekle.
+- [x] **Y46 · C76** Proje başına son başarılı ve başarısız testlerle çalışma sürelerini göster.
+- [x] **Y55 · Y58** Skill kurulumunda proje ve kullanıcı hedeflerini, çakışan dosyalarla birlikte göster.
+- [x] **C61 · C62** Projenin dilini, giriş noktalarını, test ve derleme komutlarını proje dosyalarından çıkar.
+- [x] **C12 · C59** Proje ve asistan bazında günlük devir özeti ve haftalık çalışma raporu hazırla.
+- [x] **C27 · C55** Asistan karnesinde biten işleri, kesintileri ve hata türlerini göster.
+- [x] **C45 · C46** Komutun neyi okuyup değiştireceğini onay öncesi kısa açıklama ve rozetle göster.
+- [x] **C13** Sohbet geçişlerine ek olarak kartın tur ve commit geçmişini göster.
+- [x] **C11** Dosya yolu çıkarmanın ötesinde, devir paketindeki metin bölümlerini gönderimden önce düzenle.
+- [x] **C91** Örnek isteklere ek olarak kurulu asistanları ve bağlantılarını ilk açılışta doğrula.
+- [x] **C14** Commit ile devir kartı arasında karşılıklı bağlantı kur.
+- [x] **Y23** Ortak kotayı kullanan modelleri aynı başlıkta grupla.
+- [x] **Y27** Kaldırılan model yerine geçiş yapmadan kullanıcıya seçim sun.
+- [x] **Y30** Bağlantı hatasında kurulum, oturum ve kota sorunlarını ayır.
+- [x] **Y36** Uzun yanıtta son okunmayan satıra dön.
+- [x] **Y37** Sohbet içinde eşleşmeler arasında klavyeyle gezin.
+- [x] **Y44** Projeyi silmeden listeden arşivle.
+- [x] **Y47** Dal değiştirmeden önce çalışan sohbetleri bildir.
+- [x] **Y50** Pano taramasında yavaş klasörleri atlama seçeneği ver.
+- [x] **Y52** Aynı adlı farklı talimatları yan yana karşılaştır.
+- [x] **Y54** Yapıştırılan talimattan düzenlenebilir Skill taslağı oluştur.
+- [x] **Y56** Hazır kurulum paketini kopyalayıp özelleştirmeyi sağla.
+- [x] **Y57** Paket değiştiğinde etkilenen projeleri listele.
+- [x] **Y62** Birden fazla silme işlemini klasöre göre grupla.
+- [x] **Y65** Asistan değişiminde devredilmeyen izinleri özetle.
+- [x] **Y69** İkili dosyalarda fark yerine boyut ve tür göster.
+- [x] **Y74** Temizlik adaylarını yeniden oluşturma maliyetine göre sırala.
+- [x] **Y80** Başarısız temizlik adımlarını ayrı yeniden dene.
+- [x] **Y89** Terminalde 60 sütunda ana işlemlerin taşmadığını otomatik denetle.
+- [x] **Y93** Uzun yanıt akarken bellek kullanımına üst sınır testi ekle.
+- [x] **Y94** Asistan bağlantı denetimlerini birbirini beklemeden yürüt.
+- [x] **C1** Tüm projelerde tam metin arama
+- [x] **C2** Kayıtlı istemler
+- [x] **C5** Otomatik başlık ve etiket
+- [x] **C15** Devir kalitesini ölçme
+- [x] **C19** Kapanan karttan öğrenim
+- [x] **C21** Asistan önerisi
+- [x] **C24** Asistandan bağımsız roller
+- [x] **C28** Ortak proje notları
+- [x] **C29** Kilit rozetleri
+- [x] **C31** Commit mesajı önerisi
+- [x] **C32** PR taslağı
+- [x] **C35** Commit öncesi kontroller
+- [x] **C39** Sürüm notları
+- [x] **C42** Yapıştırılan sırları maskeleme
+- [x] **C50** Saklama süresi
+- [x] **C56** Masaüstü bildirimi
+- [x] **C64** Sabitlenen dosyalar
+- [x] **C65** Karar kaydı
+- [x] **C73** Biçim düzeltme önerisi
+- [x] **C74** Test silme uyarısı
+- [x] **C89** Pano görünümü
+- [x] **C95** Güvenli açılış
+- [x] **C97** Adaptör iskeleti
+- [x] **C67 · C68** Proje bağlantıları ve ortak terimler için düzenlenebilir başvuru alanı oluştur.
+- [x] **Y76** Hariç tutulan klasörün nedenini göster.
+- [x] **Y79** Tahmini ve gerçekten açılan alanı karşılaştır.
+- [x] **C16** İki günden uzun süredir açık kalan kartlar için kapatma, devretme ve erteleme seçenekleri sun.
+- [x] **C34** Karttan dal adı üretme
+- [x] **C38** Bugünkü değişiklikler
+- [x] **C53** Yanıtın altında süreyi ve tur bilgilerini göster.
+- [x] **C63** Geçişte aktarılacak bağlam boyutunu ve kırpılan bölümü göster.
+- [x] **C84** Yazı boyu, satır aralığı ve yüksek karşıtlık tercihlerini ekle.
+- [x] **C87** Uzun sohbetlerde onay, hata ve farklara atlama bağlantıları sun.

@@ -183,3 +183,75 @@ test('Model listesini yenilerken sohbet değişmez', async () => {
   assert.match(yazi(el('icerik')), /Seçenek 2/);
   assert.equal(d.no, 1);
 });
+
+test('Düşük kota eşiği ve eşik sonrası davranış', async () => {
+  const { ctx, el, d } = sayfa();
+  d.ayar.kota = { b: { esik: 30, davranis: 'oner' } };
+  d.kotalar.b = [{ ad: 'Günlük', kullanilan: 75 }];
+  ctx.yazmaCiz();
+  assert.match(el('bilgi').textContent, /Düşük kota \(eşik %30 · Göndermeden önce sorulur\)/);
+  d.ayar.kota.b.esik = 0;
+  ctx.yazmaCiz();
+  assert.doesNotMatch(el('bilgi').textContent, /Düşük kota/);
+
+  const gidenler = [];
+  ctx.iste = async (is, v) => {
+    if (is === 'gonder') {
+      gidenler.push(v);
+      if (!v.kota_onay) return { sor: { tur: 'kota', metin: 'Kota düşük', secenekler: [['devam', 'Yine de gönder']] } };
+      return { no: 1 };
+    }
+    return is === 'sohbet' ? { ...d.sohbet, no: 1, ajan: 'b', mod: 'sor', yol: 'proje', olayNo: 1, kota: [] } : { sohbetler: [] };
+  };
+  el('soru').querySelector = () => ({ focus() {} });
+  await ctx.gonder('devam et');
+  assert.equal(el('soru').hidden, false);
+  const dugme = el('soru').alt[1].alt[0];
+  await dugme.click();
+  assert.equal(gidenler.length, 2);
+  assert.equal(gidenler[1].kota_onay, true);
+});
+
+test('Tur bilgisi, atlama çubuğu, son hata ekleme ve görünüm tercihleri', () => {
+  const { ctx, el, d } = sayfa();
+  const attrs = {};
+  ctx.document.documentElement = { setAttribute(k, v) { attrs[k] = v; } };
+  d.ayar.gorunum = { yazi: 'buyuk', satir: 'rahat', karsitlik: true };
+  ctx.gorunumUygula();
+  assert.deepEqual(attrs, { 'data-yazi': 'buyuk', 'data-satir': 'rahat', 'data-karsitlik': '1' });
+
+  d.sohbet.turlar = [
+    { ajan: 'a', mesaj: 'ilk', model: 'm1', sure: 2.4, durum: 'Hata · derleme hatası', ogeler: [{ tur: 'izin', izin: 'komut', karar: 'evet', baslik: 'test' }, { tur: 'degisen', sayi: 1, dosyalar: ['a.py'] }] }
+  ];
+  d.satir = { no: 1, test_ozeti: { basarili: { komut: 'pytest', sure: 1.2 }, basarisiz: { komut: 'pytest x', sure: 0.5, cikti: 'FAIL: x', zaman: 9 } }, son_hata: { komut: 'pytest x', sure: 0.5, cikti: 'FAIL: x', zaman: 9 } };
+  ctx.govdeCiz();
+  const metin = yazi(el('icerik'));
+  assert.match(metin, /Onaylar \(1\)/);
+  assert.match(metin, /Hatalar \(1\)/);
+  assert.match(metin, /Farklar \(1\)/);
+  assert.match(metin, /Tur #1 · m1 · 2\.4 sn/);
+  assert.match(el('alt').textContent, /✓ pytest \(1\.2 sn\)/);
+  assert.equal(el('hata-ozeti').hidden, false);
+  el('hata-ozeti').alt[2].alt[0].click();
+  assert.match(el('mesaj').value, /FAIL: x/);
+});
+
+test('Sır maskeleme, komut rozeti, ikili dosya ve silme grupları', () => {
+  const { ctx } = sayfa();
+  const m = ctx.sirMaskele('Authorization: Bearer secret_token_value_123456');
+  assert.equal(m.sayi, 1);
+  assert.match(m.metin, /\[GİZLİ-TOKEN\]/);
+  const komutKart = ctx.izinKarti({ izin: 'komut', karar: 'bekliyor', baslik: 'rm -rf x', etki: { rozet: 'Yıkıcı', aciklama: 'Siler', risk: 'yuksek' } });
+  assert.match(yazi(komutKart), /\[Yıkıcı\] Siler/);
+  const ikiliKart = ctx.izinKarti({ izin: 'dosya', karar: 'bekliyor', baslik: 'a.png', ikili: { ikili: true, boyut_metin: '2.0 KB', tur: 'image/png' } });
+  assert.match(yazi(ikiliKart), /İkili dosya · 2\.0 KB · image\/png/);
+  const deg = ctx.degisenKarti({ sayi: 2, dosyalar: ['src/a.js', 'src/b.js'], silinen_gruplar: [{ klasor: 'src', sayi: 2, dosyalar: ['a.js', 'b.js'] }] }, { no: 1, ajan: 'a' }, false);
+  assert.match(yazi(deg), /Silinenler: src\/ \(2\): a\.js, b\.js/);
+});
+
+test('Model kota gruplama ve kaldırılan model uyarısı', () => {
+  const { ctx } = sayfa();
+  const gruplar = ctx.modelKotaGrupla([{ ad: 'claude-opus-4', baslik: 'Opus' }, { ad: 'gemini-2.5', baslik: 'Gemini' }]);
+  assert.equal(gruplar.length, 2);
+  assert.equal(gruplar[0].grup, 'Opus kotası');
+});

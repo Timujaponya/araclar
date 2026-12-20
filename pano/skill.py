@@ -247,3 +247,75 @@ def kaldir(yol, ad, ajan):
             c.devir.yaz_atomik(kayit, json.dumps(izler, indent=2))
     except (OSError, ValueError, c.devir.Hata) as hata:
         raise c.Hata(f"Skill kapatılamadı: {hata}") from hata
+
+
+def talimat_karsilastir(metin_a: str, metin_b: str) -> list[dict]:
+    """Aynı adlı iki talimat dosyasını yan yana satır bazında karşılaştırır (Y52)."""
+    a = (metin_a or "").splitlines()
+    b = (metin_b or "").splitlines()
+    satirlar = []
+    for i in range(max(len(a), len(b))):
+        sa = a[i] if i < len(a) else ""
+        sb = b[i] if i < len(b) else ""
+        satirlar.append({"no": i + 1, "a": sa, "b": sb, "farkli": sa != sb})
+    return satirlar
+
+
+def taslak_olustur(ad: str, metin: str, aciklama: str = "") -> str:
+    """Yapıştırılan talimattan düzenlenebilir SKILL.md taslağı üretir (Y54)."""
+    ad_dogrula(ad)
+    govde = (metin or "").strip()
+    ozet = (aciklama or (govde.splitlines()[0] if govde else f"{ad} becerisi"))[:140]
+    return f"---\nname: {ad}\ndescription: {ozet}\n---\n\n# {ad}\n\n{govde}\n"
+
+
+def kurulum_plani(ad: str, proje_yolu: Path | None = None, kullanici_yolu: Path | None = None,
+                  ajanlar: tuple[str, ...] = ("claude", "codex")) -> list[dict]:
+    """Skill kurulumunda proje ve kullanıcı hedeflerini çakışan dosyalarla birlikte listeler (Y55 · Y58)."""
+    ad_dogrula(ad)
+    plan = []
+    hedefler = []
+    if proje_yolu is not None:
+        hedefler.append(("proje", Path(proje_yolu)))
+    if kullanici_yolu is not None:
+        hedefler.append(("kullanici", Path(kullanici_yolu)))
+    for kapsam, kok in hedefler:
+        for dizin, desteklenen in KOKLER.items():
+            if not any(a in desteklenen for a in ajanlar):
+                continue
+            dosya = kok / dizin / ad / "SKILL.md"
+            plan.append({
+                "kapsam": kapsam,
+                "dizin": dizin,
+                "hedef": str(dosya),
+                "cakisma": dosya.exists(),
+            })
+    return plan
+
+
+def paket_kopyala(paketler: dict, kaynak: str, yeni_ad: str, ekle: tuple[str, ...] = (), cikar: tuple[str, ...] = ()) -> dict:
+    """Hazır kurulum paketini kopyalayıp özelleştirir (Y56)."""
+    if kaynak not in paketler:
+        raise c.Hata(f"Paket bulunamadı: {kaynak}")
+    mevcut = list(paketler[kaynak])
+    yeni = [s for s in mevcut if s not in set(cikar)]
+    for s in ekle:
+        if s not in yeni:
+            yeni.append(s)
+    return {**paketler, yeni_ad: yeni}
+
+
+def paket_etkilenen_projeler(paket_skilleri: list[str], projeler: list[Path]) -> list[dict]:
+    """Paket değiştiğinde içindeki skill'leri kullanan projeleri listeler (Y57)."""
+    hedef_set = set(paket_skilleri)
+    etkilenen = []
+    for p in projeler:
+        kok = Path(p)
+        bulunan = []
+        for dizin in KOKLER:
+            for ad in hedef_set:
+                if (kok / dizin / ad / "SKILL.md").is_file() and ad not in bulunan:
+                    bulunan.append(ad)
+        if bulunan:
+            etkilenen.append({"proje": kok.name, "yol": str(kok), "skiller": sorted(bulunan)})
+    return etkilenen

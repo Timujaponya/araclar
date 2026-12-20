@@ -210,12 +210,13 @@ def temizle(kok: str, aday: Aday) -> str:
 ATLA = {"node_modules", "__pycache__", "venv", ".venv", "AppData", "Library", "build", "dist", "target", ".godot"}
 
 
-def depolari_tara(kok: str, derinlik: int = 3) -> list[str]:
-    """kok altında (derinlik kadar) ana git depolarını bulur; depo içine inmez."""
+def depolari_tara(kok: str, derinlik: int = 3, atla: set[str] | list[str] | tuple[str, ...] | None = None) -> list[str]:
+    """kok altında (derinlik kadar) ana git depolarını bulur; depo içine inmez. Ek atlanacak klasörler verilebilir (Y50)."""
     sonuc = []
     bas = Path(kok)
     if not bas.is_dir():
         raise c.Hata(f"klasör yok: {kok}")
+    atlanacak = ATLA | {str(a).strip() for a in (atla or ()) if str(a).strip()}
     for klasor, altlar, _ in os.walk(bas):
         k = Path(klasor)
         seviye = len(k.relative_to(bas).parts)
@@ -226,5 +227,5 @@ def depolari_tara(kok: str, derinlik: int = 3) -> list[str]:
         if seviye >= derinlik:
             altlar[:] = []
             continue
-        altlar[:] = sorted(a for a in altlar if a not in ATLA and not a.startswith("."))
+        altlar[:] = sorted(a for a in altlar if a not in atlanacak and not a.startswith("."))
     return sonuc

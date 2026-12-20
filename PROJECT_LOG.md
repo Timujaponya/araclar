@@ -9,8 +9,8 @@
 | Skills | `pano/skill.py` kütüphane ve kurulum, `pano/skill_ekrani.py` seçimler |
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
-| Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py` |
-| Sohbet | `pencere/merkez.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `tarayici.py`, `web/` |
+| Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `iskelet.py` |
+| Sohbet | `pencere/merkez.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `tarayici.py`, `web/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
 
@@ -71,3 +71,15 @@
 - Change: `PROJECT_LOG.md` ve `PROJECT_ARCHITECTURE.md` Git geçmişinden geriye dönük yazıldı. Güncelleme kuralı `AGENTS.md` ve dağıtılan `devir/yonerge.md` içine eklendi. `devir kur` ve `pano ekle` eksik belgeleri projenin klasörlerine ve teknolojilerine göre oluşturuyor, mevcut belgelere dokunmuyor. Yerel kurulum, depoda izlenmeyen belgeleri `.git/info/exclude` ile dışarıda bırakıyor. Windows'ta devir 34, pano 99 (23 atlandı), bakım 28 (7 atlandı), kök 61 (1 atlandı) test geçti.
 - Logic: Her projede asistanların aynı harita ve geçmişten başlaması. Yerel kurulumda push'lanacak yeni dosya kalmaması.
 - Debt: Kurulumun oluşturduğu belgeler iskelettir. Bileşen görevleri ve test komutları ilk incelemede doğrulanmalı.
+
+### [2026-12-20] Yerel çalışma · Y25 ve C54 düşük kota eşiği ve davranışı
+
+- Change: Her asistan için düşük kota eşiği (`0`–`95`, varsayılan `%20`) ve eşik sonrası davranış (`uyar`, `oner`, `dur`) ayarı eklendi. Ayarlar ekranından seçilebiliyor, sohbet bilgi satırı ve gönderim öncesi kontrol (`pencere/merkez.py`) bu kuralı uyguluyor. `test_pencere.py` (31 test) ve `test_akis.js` (12 test) geçti.
+- Logic: Kota dolmadan önce kullanıcıyı kendi belirlediği sınırda uyarmak, alternatif asistana geçmek veya gönderimi durdurmak.
+- Debt: Yeni değişiklikler henüz commit edilmedi ve kurulu uygulamaya yeniden kurulmadı.
+
+### [2026-12-20] Yerel çalışma · Orta zorluk grubu tamamlandı (107 / 172)
+
+- Change: Orta gruptaki kalan 64 işin tamamı uygulandı (`YOL_HARITASI.md` 107 / 172, Orta açık iş: 0). `pencere/yardimci.py`, `pencere/isakisi.py` ve `asistanlar/iskelet.py` eklendi; `pencere/merkez.py`, `pencere/sunucu.py`, `pencere/web/`, `pano/cekirdek.py`, `pano/eylemler.py`, `pano/skill.py` ve `bakim/merkez.py` genişletildi. Windows'ta 15 JS testi ve 229 Python testi (devir 34, pano 100 [23 atlandı], bakım 29 [7 atlandı], kök 66 [1 atlandı]) geçti.
+- Logic: Sohbet, devir, Pano, Skills ve Bakım genelinde günlük üretkenlik, güvenlik, raporlama ve erişilebilirlik eksiklerini topluca kapatmak.
+- Debt: Yeni değişiklikler henüz commit edilmedi ve kurulu uygulamaya (`python kur.py yukle --evet`) aktarılmadı. Sırada Yüksek zorluk grubu (49 iş) var.
