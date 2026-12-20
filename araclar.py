@@ -82,7 +82,8 @@ def doktor():
 
     print(f"Python {sys.version.split()[0]} · {sys.executable}")
     hatalar = []
-    komutlar = [("Git", "git")] + [(s.BASLIK, s.KOMUT) for s in ADAPTORLER.values()]
+    komutlar = [("Git", "git")] + [(s.BASLIK, s.KOMUT) for s in ADAPTORLER.values()
+                                     if not s.DENEYSEL or shutil.which(s.KOMUT)]
     if os.name == "nt":
         komutlar.append(("WSL", "wsl.exe"))
     elif os.environ.get("WSL_DISTRO_NAME"):

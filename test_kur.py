@@ -14,8 +14,9 @@ class DoktorTesti(unittest.TestCase):
     def test_eksik_kurulum_ve_surum(self):
         import araclar
         from unittest.mock import patch
-        with patch("builtins.print"), patch("shutil.which", return_value=None):
+        with patch("builtins.print") as yaz, patch("shutil.which", return_value=None):
             self.assertEqual(araclar.doktor(), 1)
+            self.assertNotIn("OpenCode", str(yaz.call_args_list))
         with patch("builtins.print"), patch("shutil.which", return_value="ornek"), patch(
                 "subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"1.0")):
             self.assertEqual(araclar.doktor(), 0)

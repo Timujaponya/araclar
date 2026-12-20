@@ -108,3 +108,9 @@
 - Change: Kullanıcı bağlı olmayan 82 işin 77'sine evet, 5'ine hayır dedi; `YOL_HARITASI.md` 167 / 172 oldu. Pencereye Proje ekranı, roller, skill ve temizlik bölümleri, ekler ve kırpma, hepsine sorma ve hakem, oynatma, yan yana ve görsel fark, yanıt sonrası test, kapsam, test sınama, iş planı, panel eklentileri, kota ve izin geçmişi, parola koruması, taşınabilir yedek, tepsi simgesi ve İngilizce arayüz eklendi. Gemini CLI ve OpenCode adaptörleri ayrı dosyalara alındı (`acp_hazir.py` yerine). Ayrı çalışma kopyası ana klasörün test komutunu ve notlarını kullanıyor. Windows'ta Python testleri (kök 103, devir 34, pano 101 [1 atlandı], bakım 31), 24 JS testi ve Edge ekran testi geçti. Yeni ekranlar Edge'de sahte asistanla, tepsi simgesi Windows'ta gerçek çalıştırmayla denendi.
 - Logic: Yazılmış kod silinmedi, kullanıcının seçtikleri ekrana ulaştı. Sık kullanılmayanlar sohbeti kalabalıklaştırmasın diye Proje, Araçlar ve Ayarlar ekranlarında duruyor. Şifreleme ve tepsi ek paket istemesin diye standart kütüphaneyle yazıldı.
 - Debt: WSL bu sırada açılmadığı için testler orada çalıştırılmadı. Yeni özellikler gerçek Claude, Codex ve Antigravity ile, Gemini CLI ve OpenCode ise hiç denenmedi. Çekirdekten gelen bazı ayrıntılı iletiler İngilizce arayüzde Türkçe kalıyor.
+
+### [2026-12-20] Doktor deneysel asistanları eksik saymıyor
+
+- Change: `araclar doktor` kurulu olmayan Gemini CLI ve OpenCode için hata vermiyor. `test_kur.py` geçti.
+- Logic: İsteğe bağlı deneysel asistan yüzünden sağlam kurulum hep 1 koduyla bitiyordu.
+- Debt: Yok.
