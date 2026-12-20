@@ -1624,11 +1624,12 @@ function projeCiz() {
   const b = v.bilgi, yaz = async veri => { v.bilgi = await iste('proje_bilgi_yaz', { yol: v.yol, ...veri }); };
   const bilgi = bolum('Asistanlar için notlar', h('p', { class: 'soluk kucuk' }, 'Bu projede yazdığın her mesaja eklenir. Parola ve anahtar yazma.'),
     v.git ? ortakNotAlani(v) : null,
-    h('details', { open: !!(b.sabit_dosyalar.length || b.kararlar.length || b.baglantilar.length || b.terimler.length) }, h('summary', {}, 'Dosyalar, kararlar, bağlantılar ve terimler'),
+    h('details', { open: !!(b.sabit_dosyalar.length || b.kararlar.length || b.baglantilar.length || b.terimler.length || b.referanslar?.length) }, h('summary', {}, 'Dosyalar, kararlar, bağlantılar ve terimler'),
       alan('Sabit dosyalar', 'Her satıra bir dosya yolu.', b.sabit_dosyalar.join('\n'), m => yaz({ sabit_dosyalar: m.split('\n') })),
       alan('Kararlar', 'Karar: gerekçe', satirYaz(b.kararlar, 'baslik', 'gerekce'), m => yaz({ kararlar: satirlaraBol(m, 'baslik', 'gerekce').map(k => ({ ...k, tarih: v.bilgi.kararlar.find(e => e.baslik === k.baslik)?.tarih })) })),
       alan('Bağlantılar', 'Ad: adres', satirYaz(b.baglantilar, 'ad', 'url'), m => yaz({ baglantilar: satirlaraBol(m, 'ad', 'url') })),
-      alan('Terimler', 'Terim: açıklama', satirYaz(b.terimler, 'terim', 'aciklama'), m => yaz({ terimler: satirlaraBol(m, 'terim', 'aciklama') }))));
+      alan('Terimler', 'Terim: açıklama', satirYaz(b.terimler, 'terim', 'aciklama'), m => yaz({ terimler: satirlaraBol(m, 'terim', 'aciklama') })),
+      alan('Referanslar', 'ad: klasör yolu. Mesajda @ad klasörü, @ad/dosya o dosyayı ekler.', satirYaz(b.referanslar || [], 'ad', 'yol'), m => yaz({ referanslar: satirlaraBol(m, 'ad', 'yol') }))));
   const kartYap = async (kart, eylem, ek = {}) => { await iste('kart_islem', { yol: v.yol, ajan: kart, eylem, ...ek }); await projeYukle(); };
   const eski = new Map(v.eski.map(e => [e.ajan, e]));
   const HALLER = { aktif: 'sürüyor', beklemede: 'bekliyor', bitti: 'bitti' };

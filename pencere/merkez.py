@@ -673,16 +673,29 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
     def proje_bilgi_oku(self, yol):
         """Sabitlenen dosyalar, karar kaydı, bağlantılar ve ortak terimler (C64, C65, C67·C68)."""
         hedef = str(Path(yol).resolve())
-        varsayilan = {"sabit_dosyalar": [], "kararlar": [], "baglantilar": [], "terimler": [], "test_komutu": ""}
+        varsayilan = {"sabit_dosyalar": [], "kararlar": [], "baglantilar": [], "terimler": [], "test_komutu": "", "referanslar": []}
         with self.kilit:
             r = self.db.execute("SELECT veri FROM proje_bilgi WHERE yol=?", (hedef,)).fetchone()
             if not r and (ana := ana_klasor(hedef)):  # ayrı çalışma kopyası, kendi bilgisi yazılana kadar ana klasörünkini kullanır
                 r = self.db.execute("SELECT veri FROM proje_bilgi WHERE yol=?", (ana,)).fetchone()
         return {**varsayilan, **(json.loads(r["veri"]) if r else {})}
 
-    def proje_bilgi_yaz(self, yol, sabit_dosyalar=None, kararlar=None, baglantilar=None, terimler=None, test_komutu=None):
+    def proje_bilgi_yaz(self, yol, sabit_dosyalar=None, kararlar=None, baglantilar=None, terimler=None, test_komutu=None,
+                        referanslar=None):
         hedef = str(Path(yol).resolve())
         veri = self.proje_bilgi_oku(hedef)
+        if referanslar is not None:  # @ad ile mesaja eklenen dış klasörler (OpenCode'un referanslarından)
+            temiz = {}
+            for r in referanslar:
+                ad, klasor = str(r.get("ad", "")).strip().lstrip("@"), str(r.get("yol", "")).strip()
+                if not ad or not klasor:
+                    continue
+                if not re.fullmatch(r"[\w-]{2,40}", ad):
+                    raise Hata(f"Referans adı yalnızca harf, rakam, - ve _ içerebilir: {ad}")
+                if not Path(klasor).expanduser().is_dir():
+                    raise Hata(f"Referans klasörü bulunamadı: {klasor}")
+                temiz[ad] = {"ad": ad, "yol": str(Path(klasor).expanduser().resolve()), "aciklama": str(r.get("aciklama", "")).strip()[:200]}
+            veri["referanslar"] = list(temiz.values())[:20]
         if sabit_dosyalar is not None:
             veri["sabit_dosyalar"] = [str(x).strip() for x in sabit_dosyalar if str(x).strip()][:50]
         if kararlar is not None:
@@ -1269,9 +1282,24 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
         return yardimci.hassas_dosya(goreli) or gelismis.araclarignore_eslesir(kok, goreli)
 
     def _dosya_notlari(self, kok, mesaj):
-        """Mesajdaki @dosya adlarının içeriği. Sır taşıyan ve .araclarignore'daki dosyalar eklenmez."""
+        """Mesajdaki @dosya adlarının içeriği. Sır taşıyan ve .araclarignore'daki dosyalar eklenmez.
+        @referans proje ekranında adlandırılan dış klasörü, @referans/yol o klasördeki dosyayı ekler."""
         notlar, kok = [], Path(kok).resolve()
+        referanslar = {r["ad"]: r for r in self.proje_bilgi_oku(kok).get("referanslar", [])}
         for ad in dict.fromkeys(m.rstrip(".") for m in re.findall(r"(?<!\S)@([\w./\\-]{2,200})", mesaj)):
+            bas, _, kalan = ad.replace("\\", "/").partition("/")
+            if bas in referanslar and not (kok / ad).exists():
+                ref = referanslar[bas]
+                if not kalan:
+                    try:
+                        icerik = sorted(p.name + ("/" if p.is_dir() else "") for p in Path(ref["yol"]).iterdir() if not p.name.startswith("."))
+                    except OSError:
+                        icerik = []
+                    notlar.append(f"@{bas} referansı proje dışındaki {ref['yol']} klasörüdür" + (f" ({ref['aciklama']})" if ref["aciklama"] else "")
+                                  + ". Gerekirse oradan oku; değiştirme. İçindekiler: " + ", ".join(icerik[:40]))
+                    continue
+                notlar += self._dosya_notlari(ref["yol"], "@" + kalan)
+                continue
             try:
                 aday = (kok / ad).resolve()
                 if not aday.is_file() or not aday.is_relative_to(kok):
