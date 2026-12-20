@@ -10,7 +10,7 @@
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `ollama.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py` hesap kotası yenileme, `pencere/web/pencere.js` proje seçimini kaldırma, asistan logoları ve seçim kontrolleri,, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (Araçlar simgesi ve tema renkleri, genel bakış, görev kuyruğu, sohbet ve yazma kısayolları, kategorili ayarlar, mobil eşleştirme ve onaylar, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
+| Sohbet | `pencere/merkez.py` hesap kotası yenileme, `pencere/web/pencere.js` proje seçimini kaldırma, şeffaf asistan logoları ve seçim kontrolleri,, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (Araçlar simgesi ve tema renkleri, genel bakış, görev kuyruğu, sohbet ve yazma kısayolları, kategorili ayarlar, mobil eşleştirme ve onaylar, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
 | Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
@@ -213,6 +213,6 @@
 
 ### [2026-12-20] Test kontrolleri ve konsolsuz Git sorguları
 
-- Change — Ayarlara anahtarlar, tema uyumlu menüler ve yerleşik LobeHub logoları eklendi.
+- Change — Ayarlara anahtarlar, tema uyumlu menüler ve yerleşik LobeHub logoları eklendi. Codex SVG simgesinin beyaz zemini kaldırıldı ve iki temada doğrulandı.
 - Logic — Windows arka plan Git komutlarını CREATE_NO_WINDOW ile başlat. Eski dallarda yalnız geçici test kopyasına uygula.
 - Debt — base-select desteklemeyen tarayıcılar yerleşik listeyi kullanır. Geçici uyumluluk kuralı bilinen eski Git çağrılarına özgüdür.
