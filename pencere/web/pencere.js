@@ -1712,13 +1712,31 @@ function kullanimCiz() {
   const dagilim = (ad, veri, etiket) => kart(ad, Object.entries(veri).filter(([, n]) => n)
     .sort((a, b) => b[1] - a[1]).map(([k, n]) => h('div', { class: 'pay', title: k },
       ham(etiket(k)), h('strong', {}, say(n)), h('progress', { value: n, max: v.toplam, 'aria-label': etiket(k) }))));
-  const kotalar = Object.entries({ ...v.kotalar, ...d.kotalar }).flatMap(([a, liste]) => liste.map(k => {
-    const ad = asistan(a).baslik + ' · ' + k.ad, eski = !guncelKota(k);
-    const kalan = Math.max(0, 100 - k.kullanilan);
-    return h('div', { class: 'pay' }, ham(ad), h('strong', {}, eski ? 'Yeni veri bekleniyor' : cevir('Kalan') + ' ' + (kalan / 100).toLocaleString(dil, { style: 'percent' })),
-      eski ? null : h('progress', { value: kalan, max: 100, 'aria-label': ad }),
-      not('Son ölçüm', ' · ', tarih(k.okundu), k.yenilenme ? ['  /  ', 'Yenilenme', ' · ', tarih(k.yenilenme)] : null));
-  }));
+  const kotalar = Object.entries({ ...v.kotalar, ...d.kotalar }).filter(([, liste]) => liste?.length).map(([a, liste]) => {
+    const baslik = asistan(a).baslik, aileler = new Map();
+    const ortak = liste.every(k => k.okundu === liste[0].okundu) && liste[0].okundu;
+    for (const k of liste) {
+      const [, aile = '', donem] = k.ad.match(/^(.+) · (5 saat|Haftalık)$/) || [null, '', k.ad];
+      if (!aileler.has(aile)) aileler.set(aile, []);
+      aileler.get(aile).push({ k, donem });
+    }
+    const sira = ad => ad === '5 saat' ? 0 : ad === 'Haftalık' ? 1 : 2;
+    const olcum = ({ k, donem }) => {
+      const kalan = Math.max(0, 100 - k.kullanilan), eski = !guncelKota(k);
+      const oran = (kalan / 100).toLocaleString(dil, { style: 'percent' });
+      return h('div', { class: 'pay' }, h('span', {}, donem),
+        h('strong', {}, eski ? 'Yeni veri bekleniyor' : cevir('Kalan') + ' ' + oran),
+        eski ? null : h('progress', { value: kalan, max: 100, 'aria-label': baslik + ' · ' + k.ad }),
+        !ortak && k.okundu ? not('Son ölçüm', ' · ', tarih(k.okundu)) : null,
+        k.yenilenme ? not('Yenilenme', ' · ', tarih(k.yenilenme)) : null);
+    };
+    return h('section', { class: 'kota-hesap' },
+      h('div', { class: 'kota-baslik' }, h('h3', {}, rozet(a), ham(baslik)),
+        ortak ? not('Son ölçüm', ' · ', tarih(ortak)) : null),
+      [...aileler].map(([aile, satirlar]) => h('div', { class: 'kota-aile' },
+        aile ? h('h4', {}, ham(aile)) : null,
+        h('div', { class: 'kota-donemler' }, satirlar.sort((x, y) => sira(x.donem) - sira(y.donem)).map(olcum)))));
+  });
   const olcumler = v.olcumler || [];
   const toplam = ad => olcumler.reduce((n, r) => n + r[ad], 0);
   const para = usd => usd.toLocaleString(dil, { style: 'currency', currency: 'USD', maximumFractionDigits: 5 });

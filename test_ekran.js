@@ -33,7 +33,11 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
     kota_yenile: { a: 'ok', yerel: 'akis' },
     kullanim: { olcumler: [{ ajan: 'a', model: 'Test Model', adet: 3, girdi: 42, cikti: 5, usd: 0.3, fiyatli: 1, tokenli: 2 }], toplam: 3, sohbet: 2, olculen: 2, sure: 8, durumlar: { tamam: 2, aktif: 1, durdu: 0, eksik: 0 },
       ajanlar: { a: 2, yerel: 1 }, gunler_ajan: { a: { '2026-12-19': 1, '2026-12-20': 1 }, yerel: { '2026-12-19': 0, '2026-12-20': 1 } }, projeler: { '/deneme': 3 }, gunler: { '2026-12-19': 1, '2026-12-20': 2 },
-      kotalar: { a: [{ ad: 'Hafta', kullanilan: 25, okundu: 1797790000 }] } },
+      kotalar: { a: [{ ad: 'Haftalık', kullanilan: 25, okundu: 1797790000 }],
+        antigravity: [{ ad: 'Gemini Models · Haftalık', kullanilan: 17, okundu: 1797790000 },
+          { ad: 'Claude and GPT models · Haftalık', kullanilan: 48, okundu: 1797790000 },
+          { ad: 'Gemini Models · 5 saat', kullanilan: 3, okundu: 1797790000 },
+          { ad: 'Claude and GPT models · 5 saat', kullanilan: 0, okundu: 1797790000 }] } },
     gorevler: { oto: false, planlar: [{ no: '1', hedef: 'Büyük iş', yol: '/deneme', ajan: 'a', sohbet: 1, asama: 'taslak', calisiyor: false, dagit: false,
       engel: '', toplam: 2, biten: 1, bekleyen: 1, oneriler: ['Test yaz'] }], gorevler: [
       { kimlik: 'g1', yol: '/deneme', baslik: 'Hatayı bul', aciklama: 'Önce test', ajan: '', calisan: '', sohbet: null, hal: '', sutun: 'yapilacak', engel: '', plan: null, bekledigi: [] },
@@ -126,6 +130,10 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.locator('#kullanim').click();
   await p.getByText('Kalan %75').waitFor();
+  assert.equal(await p.locator('.kota-hesap h3').count(), 2);
+  assert.deepEqual(await p.locator('.kota-aile h4').allTextContents(), ['Gemini Models', 'Claude and GPT models']);
+  assert.deepEqual(await p.locator('.kota-hesap').last().locator('.pay > span').allTextContents(), ['5 saat', 'Haftalık', '5 saat', 'Haftalık']);
+  assert.equal(await p.locator('.kota-hesap').last().getByText(/Son ölçüm/).count(), 1);
   const kotaIstegi = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().islem === 'kota_yenile');
   await p.locator('#rapor-yenile').click();
   await kotaIstegi;

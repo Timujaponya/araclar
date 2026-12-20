@@ -3,6 +3,7 @@
 // İki noktayla biten anahtar, ardından ne gelirse gelsin metnin başı için de kullanılır.
 // Burada olmayan metin Türkçe kalır. Mesajlar, yanıtlar ve dosya içerikleri çevrilmez.
 const EN = {
+  '5 saat': '5 hours', 'Haftalık': 'Weekly',
   'Kullanımı ve kotaları yenile': 'Refresh usage and limits', 'Sorgulanabilecek hesap yok.': 'No accounts available.',
   'Proje seçimini kaldır': 'Clear project selection', 'Genel bakışa dön': 'Back to overview',
   'Yenileniyor…': 'Refreshing…', 'Hesap kotaları sorgulanıyor…': 'Checking account limits…',
