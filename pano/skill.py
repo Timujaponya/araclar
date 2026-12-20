@@ -1,6 +1,7 @@
 """Yerel skill kütüphanesi, keşif ve proje kurulumu. Yalnızca standart kütüphane."""
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import os
@@ -63,7 +64,38 @@ def yaz(veri, ayar=None):
     dosya = (ayar or c.ayar_dosyasi()).with_name("skills.json")
     if dosya == (ayar or c.ayar_dosyasi()):
         raise c.Hata("Proje listesi ile kütüphane aynı dosya olamaz.")
+    try:
+        eski = oku(ayar)["skiller"]
+    except c.Hata:
+        eski = {}  # bozuk kütüphane yeni içerikle onarılıyor
+    degisen = {ad: b for ad, b in eski.items() if (y := veri["skiller"].get(ad))
+               and (y["metin"], y["aciklama"], y["kategori"]) != (b["metin"], b["aciklama"], b["kategori"])}
+    if degisen:
+        c.devir.yaz_atomik(_onceki_dosyasi(ayar), json.dumps({**onceki_surumler(ayar), **degisen}, ensure_ascii=False, indent=2) + "\n")
     c.devir.yaz_atomik(dosya, json.dumps(veri, ensure_ascii=False, indent=2) + "\n")
+
+
+def _onceki_dosyasi(ayar=None):
+    return (ayar or c.ayar_dosyasi()).with_name("skills-onceki.json")
+
+
+def onceki_surumler(ayar=None):
+    """{ad: son güncellemeden önceki bilgi}. Yalnızca geçerli kayıtlar."""
+    try:
+        veri = json.loads(_onceki_dosyasi(ayar).read_text("utf-8"))
+        return {ad: kayit(ad, **b) for ad, b in veri.items()}
+    except (OSError, ValueError, TypeError, AttributeError, c.Hata):
+        return {}
+
+
+def onceki_surume_don(ad, ayar=None):
+    """Kütüphanedeki talimatı son güncellemeden önceki haline getirir (Y60). Yeniden çağırınca ileri döner."""
+    eski = onceki_surumler(ayar).get(ad)
+    veri = oku(ayar)
+    if not eski or ad not in veri["skiller"]:
+        raise c.Hata("Bu skill'in önceki sürümü yok.")
+    veri["skiller"][ad] = {**eski, "ajanlar": veri["skiller"][ad]["ajanlar"]}
+    yaz(veri, ayar)
 
 
 def belge(ad, bilgi):
@@ -254,10 +286,11 @@ def talimat_karsilastir(metin_a: str, metin_b: str) -> list[dict]:
     a = (metin_a or "").splitlines()
     b = (metin_b or "").splitlines()
     satirlar = []
-    for i in range(max(len(a), len(b))):
-        sa = a[i] if i < len(a) else ""
-        sb = b[i] if i < len(b) else ""
-        satirlar.append({"no": i + 1, "a": sa, "b": sb, "farkli": sa != sb})
+    for _, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        for k in range(max(i2 - i1, j2 - j1)):  # araya giren satır sonrakileri farklı göstermesin
+            sa = a[i1 + k] if i1 + k < i2 else ""
+            sb = b[j1 + k] if j1 + k < j2 else ""
+            satirlar.append({"no": len(satirlar) + 1, "a": sa, "b": sb, "farkli": sa != sb or i2 - i1 != j2 - j1 and (i1 + k >= i2 or j1 + k >= j2)})
     return satirlar
 
 

@@ -4,13 +4,14 @@ import os
 import uuid
 from pathlib import Path
 
-from .temel import RET, RISKLI_KOMUTLAR, BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda, yerine_koy
+from .temel import RET, RISKLI_KOMUTLAR, BEKLEME, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda, yerine_koy, gorsel_oku
 
 
 class ClaudeOturumu(Oturum):
     BASLIK = "Claude Code"
     KISA, RENK, SIRA = "Claude", "#b4532f", 10
     KOMUT = "claude"
+    GORSEL = True
     YAZMAYI_DENETLE = True
     DENENEN = "2.1.335"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh", "max"))}
@@ -61,7 +62,12 @@ class ClaudeOturumu(Oturum):
         return [Oge(m["name"], durum=m.get("status", "")) for m in self.denetim("mcp_status").get("mcpServers", [])]
 
     def tur(self, mesaj):
-        self.yaz({"type": "user", "message": {"role": "user", "content": mesaj}})
+        icerik = mesaj
+        if self.gorseller:
+            icerik = [{"type": "text", "text": mesaj}] + [
+                {"type": "image", "source": {"type": "base64", "media_type": tur, "data": veri}}
+                for tur, veri in map(gorsel_oku, self.gorseller)]
+        self.yaz({"type": "user", "message": {"role": "user", "content": icerik}})
         akti = doldu = False
         while True:
             olay = self.kanal.satir_oku(BEKLEME)

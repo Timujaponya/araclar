@@ -9,8 +9,9 @@
 | Skills | `pano/skill.py` kütüphane ve kurulum, `pano/skill_ekrani.py` seçimler |
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
-| Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `acp_hazir.py`, `claude.py`, `codex.py`, `antigravity.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `tepsi.py`, `tarayici.py`, `web/` |
+| Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
+| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `web/` (`en.js` İngilizce metinler) |
+| Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
 
@@ -89,3 +90,21 @@
 - Change: Yüksek gruptaki 49 işin tamamı uygulandı (`YOL_HARITASI.md` 156 / 172, Yüksek açık iş: 0). `pencere/gelismis.py`, `pencere/tepsi.py` ve `asistanlar/acp_hazir.py` eklendi; `pencere/merkez.py`, `pencere/gerial.py`, `pencere/kayit.py`, `pencere/yardimci.py`, `pencere/web/pencere.js`, `araclar.py`, `pano/cekirdek.py`, `pano/skill.py` ve `bakim/merkez.py` genişletildi. Windows'ta 16 JS testi ve 232 Python testi (devir 34, pano 100 [23 atlandı], bakım 29 [7 atlandı], kök 69 [1 atlandı]) geçti.
 - Logic: Sohbet dallanması, seçmeli geri alma, denetim günlüğü, şema sürümü koruması, çoklu asistan, güvenlik taramaları ve bakım/skill korumalarını tamamlamak.
 - Debt: Yeni değişiklikler henüz commit edilmedi ve kurulu uygulamaya yüklenmedi. NVDA ile gerçek ekran okuyucu denemesi ve `pystray` kurulu ortamda sistem tepsisi testi yerel kurulum sonrası yapılabilir. Sırada Çok yüksek grubu (16 iş) var.
+
+### [2026-12-20] Yerel çalışma · Çok yüksek zorluk grubu tamamlandı (172 / 172)
+
+- Change: Çok yüksek gruptaki son 16 işin tamamı uygulandı (`YOL_HARITASI.md` 172 / 172, açık iş: 0). `pencere/sifrele.py`, `pencere/kumhavuzu.py`, `pencere/ileri.py`, `pencere/vscode_kopru.py` ve `deneyler/` (`olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/`) eklendi; `pencere/kayit.py`, `pencere/gerial.py`, `pencere/merkez.py`, `pencere/web/` ve `kur.py` genişletildi. Ölçümde (`deneyler/olcum.py`) çekirdek açılış 77.75 ms, 2000 satır fark 48.39 ms (en yavaş CPU işlemi), kaynak paket 827 KB ölçüldü. Windows'ta 18 JS testi ve 234 Python testi (devir 34, pano 100 [23 atlandı], bakım 29 [7 atlandı], kök 71 [1 atlandı]) geçti.
+- Logic: Taşınabilir yedek, kesinti Git ref koruması, şifreleme, kum havuzu, başarısız güncelleme geri alması, mutasyon sınama, oturum oynatma, yan yana sohbet, sesli dikte, VS Code köprüsü ve Rust/Tauri denemeleriyle ortak yol haritasını tamamlamak.
+- Debt: Bu bilgisayarda `rustc`/`cargo` kurulu olmadığından Tauri v2 ve `araclar-fark` Rust ikilileri derlenmedi; Rust kurulu ortamda derlenip aynı `olcum.py` ile karşılaştırılabilir. Yeni değişiklikler henüz commit edilmedi ve kurulu uygulamaya yüklenmedi.
+
+### [2026-12-20] Yerel çalışma · Yol haritası denetimi, hata düzeltmeleri ve Windows testleri
+
+- Change: 172 işin her biri için çağrı yeri arandı; 82'sinin yardımcı kodu var ama ürün onu kullanmıyor, `YOL_HARITASI.md` 90 / 172 olarak düzeltildi. Pencereye bağlananlar: mesajı düzenleyip yeni sohbette gönderme, yanıttan dal açma, dosya seçerek geri alma, `@dosya` önerisi. Düzeltilen hatalar: `araclar baslat` asistanın süren kartını eziyordu; `@dosya` `.env` ve `.araclarignore` içeriğini gönderebiliyordu; saklama süresi sormadan siliyor, devir kartını açık bırakıyor ve açılışta çalışmıyordu; kesinti yedekleri birikiyor ve kartta görünmüyordu; sır maskeleme yapıştırılan kodu bozuyordu; bildirim yanıt başlarken de çıkıyordu; taşınabilir yedek kayıt klasörü dışına yazabiliyordu. Pano Windows'un kısa klasör adlarını (`RUNNER~1`) uzun adla eşliyor. Windows'ta 242 Python testi (devir 34, pano 101 [1 atlandı], bakım 29, kök 78), 21 JS testi ve Edge ekran testi geçti; yeni özellikler sahte asistanla Edge'de denendi. WSL diski başka bir işlemde açık olduğu için WSL testleri çalıştırılamadı.
+- Logic: Yardımcı işlevin testinin geçmesi işin kullanıcıya ulaştığını göstermiyor. Tamamlanma ölçütü yol haritasına yazıldı.
+- Debt: Bağlı olmayan işlerin hangilerinin bağlanacağı, hangilerinin kaldırılacağı kullanıcı kararını bekliyor. Şifreleme ve kum havuzu gibi modüller bu yüzden kurulumda duruyor ama çalışmıyor. Değişiklikler gerçek asistanla denenmedi, commit edilmedi ve kurulu uygulamaya yüklenmedi.
+
+### [2026-12-20] Yerel çalışma · Seçilen 77 iş ürüne bağlandı
+
+- Change: Kullanıcı bağlı olmayan 82 işin 77'sine evet, 5'ine hayır dedi; `YOL_HARITASI.md` 167 / 172 oldu. Pencereye Proje ekranı, roller, skill ve temizlik bölümleri, ekler ve kırpma, hepsine sorma ve hakem, oynatma, yan yana ve görsel fark, yanıt sonrası test, kapsam, test sınama, iş planı, panel eklentileri, kota ve izin geçmişi, parola koruması, taşınabilir yedek, tepsi simgesi ve İngilizce arayüz eklendi. Gemini CLI ve OpenCode adaptörleri ayrı dosyalara alındı (`acp_hazir.py` yerine). Ayrı çalışma kopyası ana klasörün test komutunu ve notlarını kullanıyor. Windows'ta Python testleri (kök 103, devir 34, pano 101 [1 atlandı], bakım 31), 24 JS testi ve Edge ekran testi geçti. Yeni ekranlar Edge'de sahte asistanla, tepsi simgesi Windows'ta gerçek çalıştırmayla denendi.
+- Logic: Yazılmış kod silinmedi, kullanıcının seçtikleri ekrana ulaştı. Sık kullanılmayanlar sohbeti kalabalıklaştırmasın diye Proje, Araçlar ve Ayarlar ekranlarında duruyor. Şifreleme ve tepsi ek paket istemesin diye standart kütüphaneyle yazıldı.
+- Debt: WSL bu sırada açılmadığı için testler orada çalıştırılmadı. Yeni özellikler gerçek Claude, Codex ve Antigravity ile, Gemini CLI ve OpenCode ise hiç denenmedi. Çekirdekten gelen bazı ayrıntılı iletiler İngilizce arayüzde Türkçe kalıyor.

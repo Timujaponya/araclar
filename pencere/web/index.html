@@ -7,6 +7,7 @@
 <title>Araçlar</title>
 <link rel="stylesheet" href="pencere.css">
 <link rel="icon" href="data:,">
+<script src="en.js" defer></script>
 <script src="pencere.js" defer></script>
 </head>
 <body>
@@ -30,7 +31,8 @@
 <div class="konumlu"><button type="button" id="proje" class="proje" aria-haspopup="true" aria-expanded="false"></button><div id="proje-menu" class="menu asagi" hidden></div></div>
 <button type="button" id="yeni" class="dugme sola"><svg aria-hidden="true"><use href="#i-arti"/></svg>Yeni sohbet</button>
 <div id="sohbetler"></div>
-<div class="yan-alt"><button type="button" id="araclar" class="satir"><svg aria-hidden="true"><use href="#i-kutu"/></svg>Araçlar</button>
+<div class="yan-alt"><button type="button" id="proje-ekrani" class="satir"><svg aria-hidden="true"><use href="#i-liste"/></svg>Proje</button>
+<button type="button" id="araclar" class="satir"><svg aria-hidden="true"><use href="#i-kutu"/></svg>Araçlar</button>
 <button type="button" id="ayarlar" class="satir"><svg aria-hidden="true"><use href="#i-ayar"/></svg>Ayarlar</button></div>
 </nav>
 <main>
@@ -41,6 +43,7 @@
 <button type="button" id="ara" class="simge" aria-label="Ara ve çalıştır" aria-haspopup="dialog" aria-keyshortcuts="Control+k" title="Ara ve çalıştır (Ctrl+K)"><svg aria-hidden="true"><use href="#i-ara"/></svg></button>
 <button type="button" id="tema" class="simge" aria-label="Tema: Sistem" title="Tema değiştir (Sistem / Açık / Koyu)"><svg aria-hidden="true"><use href="#i-sistem"/></svg></button>
 <button type="button" id="odak" class="dugme ust-dugme" aria-pressed="false" title="Sohbet listelerini gizle">Odak</button>
+<button type="button" id="yan-yana" class="dugme ust-dugme" aria-pressed="false" title="İkinci sohbeti yan yana aç">Yan yana</button>
 <button type="button" id="mobil-proje" class="dugme ust-dugme" aria-haspopup="true">Proje</button>
 <button type="button" id="bitir" class="dugme ust-dugme" hidden>Bitti</button>
 <button type="button" id="aktar" class="dugme ust-dugme" title="Markdown dosyası olarak indir" hidden>İndir</button>
@@ -55,7 +58,10 @@
 <button type="button" id="eslesme-sonra" class="dugme kucuk-dugme" aria-label="Sonraki eşleşme">↓</button>
 <button type="button" id="sohbet-ara-kapat" class="dugme kucuk-dugme" aria-label="Aramayı kapat">Esc</button>
 </div>
+<div id="sohbet-alani" class="sohbet-alani">
 <div id="govde" tabindex="-1"><div id="icerik"></div></div>
+<aside id="ikinci-sohbet" class="ikinci-sohbet" aria-label="İkinci sohbet" hidden></aside>
+</div>
 <button type="button" id="okunmayan-don" class="dugme okunmayan-don" hidden>Son okunmayan satıra dön</button>
 <form id="yazma" autocomplete="off" hidden>
 <section id="hata-ozeti" class="kart" aria-label="Son test veya derleme hatası" hidden></section>
@@ -64,17 +70,23 @@
 <div id="skill-menu" class="menu" hidden></div>
 <div id="ajan-menu" class="menu" hidden></div><div id="mod-menu" class="menu" hidden></div>
 <p id="bilgi" role="status" hidden></p>
+<div id="ekler" class="ekler" role="group" aria-label="Ekler" hidden></div>
 <button type="button" id="alinti" class="dugme" hidden>Seçimi alıntıla</button>
 <label for="mesaj" class="gizli">Mesaj</label>
 <textarea id="mesaj" rows="1"></textarea>
 <div class="alt">
 <button type="button" id="ajan" class="secici" aria-haspopup="true" aria-expanded="false"></button>
 <button type="button" id="mod" class="secici" aria-haspopup="true" aria-expanded="false"></button>
+<button type="button" id="ekle" class="dugme kucuk-dugme" title="Dosya ya da görsel ekle. Sürükleyip bırakabilir veya yapıştırabilirsin.">Dosya ekle</button>
+<input type="file" id="ek-sec" multiple hidden>
+<button type="button" id="dikte" class="dugme kucuk-dugme" aria-pressed="false" title="Sesli dikteyi taslak olarak ekle">Dikte</button>
 <button type="submit" id="gonder" aria-label="Gönder"></button>
 </div>
 </div>
+<p id="taslak-bilgi" class="soluk kucuk taslak-bilgi" hidden></p>
 </form>
 </main>
+<dialog id="kirp" class="kirp" aria-label="Görseli kırp"></dialog>
 <dialog id="komutlar" aria-label="Ara ve çalıştır">
 <div class="arama-satiri">
 <svg aria-hidden="true"><use href="#i-ara"/></svg>

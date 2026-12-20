@@ -29,7 +29,7 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
     }
     if (yol === '/olaylar') return route.fulfill({ body: '\n' });
     const ad = yol === '/' ? 'index.html' : yol.slice(1);
-    if (!['index.html', 'pencere.css', 'pencere.js'].includes(ad)) return route.abort();
+    if (!['index.html', 'pencere.css', 'pencere.js', 'en.js'].includes(ad)) return route.abort();
     return route.fulfill({ path: path.join(__dirname, 'pencere/web', ad) });
   });
   await p.addInitScript(() => localStorage.setItem('proje', '/deneme'));

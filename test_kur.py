@@ -222,6 +222,15 @@ class KurulumTestleri(unittest.TestCase):
         self.assertIn("başka bir araca ait", cikti)
         self.assertIn("baska", (bin_ / "pano").read_text("utf-8"))
 
+    def test_basarisiz_guncellemede_onceki_surumu_geri_getirir(self):
+        import kur
+        self.klasor.mkdir(parents=True, exist_ok=True)
+        (self.klasor / "araclar.py").write_text("# eski-calisan-surum\n", encoding="utf-8")
+        self.assertIsNotNone(kur.onceki_surumu_yedekle(self.klasor))
+        (self.klasor / "araclar.py").write_text("# bozuk-surum\n", encoding="utf-8")
+        self.assertTrue(kur.onceki_surume_don(self.klasor))
+        self.assertIn("eski-calisan-surum", (self.klasor / "araclar.py").read_text("utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

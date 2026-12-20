@@ -263,6 +263,12 @@ def komut_durum(kok: Path, ajan: str | None, kisa: bool, isaretle: bool = True) 
         print("(henüz kart yok)")
     for ad, k in tum.items():
         print("\n".join(kart_metni(ad, k, kisa)))
+    try:
+        ortak = (kayit / "notlar.md").read_text("utf-8").strip()  # sohbet penceresindeki ortak proje notu
+    except (OSError, UnicodeDecodeError):
+        ortak = ""
+    if ortak:
+        print(f"## Ortak proje notları (kullanıcı yazdı)\n{ortak}")
     for ad, k in tum.items():
         for uyari in cakismalar(ad, k, tum):
             if ajan is None or ad == ajan:

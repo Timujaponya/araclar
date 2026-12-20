@@ -13,7 +13,7 @@ from . import yardimci
 
 
 def _git(kok: Path, *args: str) -> str:
-    r = subprocess.run(["git", "-C", str(kok), *args], capture_output=True, text=True, encoding="utf-8",
+    r = subprocess.run(["git", "-C", str(kok), "-c", "core.quotepath=false", *args], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return r.stdout if r.returncode == 0 else ""
 
@@ -28,7 +28,7 @@ def araclarignore_oku(kok: Path) -> list[str]:
 
 
 def araclarignore_eslesir(kok: Path, goreli_yol: str) -> bool:
-    yol = str(goreli_yol).replace("\\", "/").lstrip("./")
+    yol = str(goreli_yol).replace("\\", "/").removeprefix("./")
     for desen in araclarignore_oku(kok):
         d = desen.rstrip("/")
         if fnmatch.fnmatch(yol, d) or fnmatch.fnmatch(yol, f"{d}/*") or fnmatch.fnmatch(Path(yol).name, d):
@@ -63,21 +63,26 @@ def alt_gorev_sirala(gorevler: list[dict]) -> list[dict]:
 
 
 # --- C25: Talimatları eşitleme ---
-def talimat_esitle(kok: Path) -> dict:
+def talimat_esitle(kok: Path, uygula: bool = True) -> dict:
     """AGENTS.md ve CLAUDE.md arasındaki ortak yönerge eşitlemesini doğrular/düzeltir (C25)."""
     kok = Path(kok)
     agents = kok / "AGENTS.md"
     claude = kok / "CLAUDE.md"
     guncellenen = []
     if agents.is_file() and claude.is_file():
-        metin = claude.read_text("utf-8", errors="replace")
-        if "@AGENTS.md" not in metin:
-            claude.write_text("@AGENTS.md\n\n" + metin, encoding="utf-8", newline="\n")
+        ham = claude.read_bytes()
+        if b"@AGENTS.md" not in ham and claude.resolve() != agents.resolve():  # CLAUDE.md bağlantıysa zaten aynı dosya
+            if uygula:
+                son = b"\r\n" if b"\r\n" in ham else b"\n"  # satır sonları ve içerik olduğu gibi kalır
+                bom = b"\xef\xbb\xbf" if ham.startswith(b"\xef\xbb\xbf") else b""
+                claude.write_bytes(bom + b"@AGENTS.md" + son * 2 + ham[len(bom):])
             guncellenen.append("CLAUDE.md")
     elif agents.is_file() and not claude.is_file():
-        claude.write_text("# CLAUDE.md\n\n@AGENTS.md\n", encoding="utf-8", newline="\n")
+        if uygula:
+            claude.write_text("# CLAUDE.md\n\n@AGENTS.md\n", encoding="utf-8", newline="\n")
         guncellenen.append("CLAUDE.md")
-    return {"guncellenen": guncellenen, "esit": (agents.is_file() and claude.is_file() and "@AGENTS.md" in claude.read_text("utf-8", errors="replace"))}
+    return {"guncellenen": guncellenen, "esit": agents.is_file() and claude.is_file() and (
+        not guncellenen or uygula)}
 
 
 # --- C26: Hakem asistan ---
@@ -141,7 +146,8 @@ def cakisma_cozum_yardimi(kok: Path) -> list[dict]:
     """Çalışma klasöründeki <<<<<<< / ======= / >>>>>>> çakışma bloklarını çıkarır (C36)."""
     kok = Path(kok)
     sonuclar = []
-    dosyalar = [s[3:].strip().split(" -> ")[-1] for s in _git(kok, "status", "--short").splitlines() if len(s) > 3]
+    dosyalar = [s for s in _git(kok, "diff", "--name-only", "--diff-filter=U", "-z").split("\0") if s] or [
+        s for s in _git(kok, "ls-files", "-m", "-o", "--exclude-standard", "-z").split("\0") if s]
     desen = re.compile(r"<<<<<<<[^\n]*\n(.*?)=======\n(.*?)>>>>>>>[^\n]*", re.S)
     for rel in dosyalar:
         p = kok / rel
@@ -236,20 +242,26 @@ def bagimlilik_guncelleme_karti(kok: Path) -> dict:
 
 
 # --- C72: Değişen satırlarda test kapsamı ---
+def degisen_satirlar(kok: Path) -> dict[str, set[int]]:
+    """Son commit'ten beri eklenen ya da değişen satırların numaraları. Henüz izlenmeyen dosyada bütün satırlar."""
+    dosya, degisen = None, defaultdict(set)
+    for s in _git(Path(kok), "diff", "HEAD", "--unified=0", "--relative", "--no-ext-diff").splitlines():
+        if s.startswith("+++ "):
+            dosya = s[6:] if s.startswith("+++ b/") else None
+        elif s.startswith("@@ ") and dosya:
+            if m := re.search(r"\+(\d+)(?:,(\d+))?", s):
+                bas, adet = int(m[1]), int(m[2]) if m[2] is not None else 1
+                degisen[dosya].update(range(bas, bas + adet))
+    for ad in _git(Path(kok), "ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+        yol = Path(kok) / ad
+        if ad and yol.is_file() and yol.stat().st_size < 1_000_000:
+            degisen[ad].update(range(1, len(yol.read_bytes().splitlines()) + 1))
+    return dict(degisen)
+
+
 def degisen_satir_kapsami(kok: Path, kapsanan_satirlar: dict[str, set[int] | list[int]]) -> dict:
     """Git farkındaki eklenen/değişen satırların test kapsamı oranını hesaplar (C72)."""
-    fark = _git(Path(kok), "diff", "--unified=0")
-    dosya, degisen = None, defaultdict(set)
-    for s in fark.splitlines():
-        if s.startswith("+++ b/"):
-            dosya = s[6:]
-        elif s.startswith("@@ ") and dosya:
-            m = re.search(r"\+(\d+)(?:,(\d+))?", s)
-            if m:
-                bas = int(m.group(1))
-                adet = int(m.group(2)) if m.group(2) is not None else 1
-                for no in range(bas, bas + adet):
-                    degisen[dosya].add(no)
+    degisen = degisen_satirlar(kok)
     toplam = kapsanan = 0
     ayrinti = {}
     for d, satirlar in degisen.items():

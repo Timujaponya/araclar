@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,6 +64,21 @@ def windows_yolu(yol: str) -> str | None:
     return f"{m.group(1).upper()}:/" + (m.group(2) or "")
 
 
+def uzun_yol(yol: str) -> str:
+    """Windows'un kısa adlarını (RUNNER~1) açar; git hep uzun adı yazar. Olmayan klasörde var olan üst kısmı açar."""
+    if POSIX or not re.search(r"~\d", yol):
+        return yol
+    import ctypes
+    p, kalan = Path(yol), []
+    while p != p.parent:
+        tampon = ctypes.create_unicode_buffer(32768)
+        if ctypes.windll.kernel32.GetLongPathNameW(str(p), tampon, len(tampon)):
+            return str(Path(tampon.value, *reversed(kalan)))
+        kalan.append(p.name)
+        p = p.parent
+    return yol
+
+
 def saklama_yolu(yol: str) -> str:
     """Ayar dosyasındaki ortak biçim: Windows sürücüleri 'C:/a/b', Linux yolları olduğu gibi."""
     yol = yol.strip()
@@ -70,6 +86,8 @@ def saklama_yolu(yol: str) -> str:
         yol = w
     m = re.match(r"^([A-Za-z]):[\\/]*(.*)$", yol)
     if m:
+        if (uzun := uzun_yol(yol)) != yol:
+            return saklama_yolu(uzun) if not re.search(r"~\d", uzun) else uzun.replace("\\", "/")
         govde = m.group(2).replace("\\", "/").rstrip("/")
         return f"{m.group(1).upper()}:/{govde}"
     return yol.rstrip("/") or "/"
@@ -148,7 +166,7 @@ def proje_arsivle(yol: str | Path, arsiv: bool = True, dosya: Path | None = None
     projeler = projeleri_oku(dosya, arsivli=True)
     bulunan = None
     for p in projeler:
-        if ayni_yol(p.yol, hedef):
+        if p.ad == str(yol) or ayni_yol(p.yol, hedef):
             p.arsiv = bool(arsiv)
             bulunan = p
             break
@@ -164,7 +182,7 @@ def calisan_sohbetler(kok: str | Path, sohbet_db: Path | None = None) -> list[di
     bulunan = []
     try:
         for ad, k in devir.kartlar(devir.kayit_klasoru(Path(kok))).items():
-            if k.get("durum") == "aktif" and k.get("klasor") and ayni_yol(k["klasor"], hedef):
+            if k.get("durum") == "aktif" and k.get("klasor") and ayni_yol(devir.yerel_klasor(k["klasor"]), hedef):
                 bulunan.append({"kaynak": "devir", "ajan": ad, "gorev": k.get("gorev", "")})
     except Exception:
         pass
@@ -172,8 +190,9 @@ def calisan_sohbetler(kok: str | Path, sohbet_db: Path | None = None) -> list[di
     if db_yolu.is_file():
         import sqlite3
         try:
-            with sqlite3.connect(db_yolu) as db:
+            with closing(sqlite3.connect(db_yolu, timeout=1)) as db:
                 db.row_factory = sqlite3.Row
+                # Yarıda kapanan pencerenin satırı da 'çalışıyor' kalır; pencere açılınca düzeltir.
                 for r in db.execute(
                     "SELECT s.id, s.yol, s.baslik, t.ajan FROM sohbet s JOIN tur t ON t.sohbet=s.id WHERE t.durum='çalışıyor'"
                 ):
@@ -275,9 +294,11 @@ def ana_klasor(yol: str) -> str:
 def proje_ekle(yol: str, ad: str | None = None, dosya: Path | None = None) -> Proje:
     yerel = yerel_yol(yol) or yol
     kok = saklama_yolu(ana_klasor(yerel))
-    projeler = projeleri_oku(dosya)
+    projeler = projeleri_oku(dosya, arsivli=True)
     for p in projeler:
         if ayni_yol(p.yol, kok):
+            if p.arsiv:  # arşivdeki projeyi yeniden eklemek onu geri getirir
+                return proje_arsivle(p.yol, arsiv=False, dosya=dosya)
             raise Hata(f"zaten kayıtlı: {p.ad} ({p.yol})")
     ad = ad or Path(kok).name
     if any(p.ad == ad for p in projeler):
@@ -288,7 +309,7 @@ def proje_ekle(yol: str, ad: str | None = None, dosya: Path | None = None) -> Pr
 
 
 def proje_cikar(ad_veya_yol: str, dosya: Path | None = None) -> Proje:
-    projeler = projeleri_oku(dosya)
+    projeler = projeleri_oku(dosya, arsivli=True)
     for p in projeler:
         if p.ad == ad_veya_yol or ayni_yol(p.yol, ad_veya_yol):
             projeleri_yaz([q for q in projeler if q is not p], dosya)

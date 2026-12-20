@@ -78,6 +78,14 @@ def ikili_bilgi(yol: str | Path) -> dict | None:
     return {"ikili": True, "boyut": boyut, "boyut_metin": boyut_metni(boyut), "tur": tur}
 
 
+_HASSAS_DOSYA = re.compile(r"(?i)(^|/)(\.env(?!\.(example|sample|ornek)$)[^/]*|[^/]*\.(pem|key|pfx|p12|jks|keystore)|id_(rsa|dsa|ecdsa|ed25519)|\.netrc|\.npmrc|\.pypirc|credentials(\.json)?)$")
+
+
+def hassas_dosya(goreli: str) -> bool:
+    """Adına göre sır taşıyan dosya. Asistana kendiliğinden gönderilmez."""
+    return bool(_HASSAS_DOSYA.search(str(goreli).replace("\\", "/")))
+
+
 def silme_grupla(yollar: list[str]) -> list[dict]:
     """Birden fazla silme işlemini klasöre göre gruplar (Y62)."""
     gruplar = defaultdict(list)

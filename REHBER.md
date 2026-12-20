@@ -198,6 +198,30 @@ Açılış ekranında iki liste vardır. **Yarım kalan işler** onay bekleyen, 
 
 Dosya yazma aracı proje dışına ya da `.git` ve asistan ayarı klasörlerine yazacaksa her modda sorulur. Otomatik modda çalışan bir komut ya da betik kendi içinde başka yere yazabilir, bunu pencere göremez. Planla modunda komutlar yine sorulur.
 
+### Mesaj yazarken
+
+- **Dosya ve görsel:** **Dosya ekle** ile seç, pencereye sürükle ya da yapıştır. Bir mesaja en çok 10 dosya, her biri en çok 10 MB eklenebilir. Görseli göndermeden önce **Kırp** ile daraltabilirsin. Görsel okuyamayan asistan dosyanın yalnızca yerini görür.
+- **Uyarı:** Mesajında ya da eklediğin metin dosyasında asistana talimat gibi yazılmış bir bölüm varsa gönderilmeden önce sorulur.
+- **Benzer iş:** Yazarken kutunun altında benzer eski sohbetler ve uzun konuşmalarda isteğin yaklaşık boyutu görünür. Boyut tahmindir.
+- **Hepsine sor:** Yeni sohbette sorunu yaz, asistan menüsünden **Hepsine sor** bölümünü kullan. Kurulu bütün asistanlar Planla modunda yanıtlar. İstersen bir hakem, kimin yazdığını bilmeden yanıtları karşılaştırır. Her yanıt ayrı kota harcar.
+- **Rol:** Mod menüsünden planlayıcı, uygulayıcı, inceleyici ya da testçi seçebilirsin.
+
+### Değişiklikleri inceleme
+
+Onay kartında **Yan yana** eski ve yeni satırları karşılıklı gösterir, **Yalnızca boşluk değişenleri gizle** girinti farklarını ayıklar. Değişen bir görselin kartında **Görselin önceki halini gör** eskisini, yenisini ve farkını açar. Ctrl+K ile **Sohbeti baştan oynat** konuşmayı adım adım gösterir, kaydı değiştirmez.
+
+### Proje ekranı
+
+Sol alttaki **Proje** seçili projenin özetini, notlarını ve işlerini gösterir.
+
+- **Git yardımı** commit mesajı, PR metni, dal adı ve sürüm notu hazırlar, sır ve biçim denetimi yapar. Dosya değiştirmez, commit atmaz.
+- **Test:** Komut yazarsan dosya değiştiren her yanıttan sonra kendiliğinden çalışır. Sonuç sohbet başlığının altında görünür. Ayrı çalışma kopyaları ana projenin komutunu kullanır.
+- **Değişen satırların kapsamı** hazır `coverage.json`, `coverage.xml`, `lcov.info` ya da `coverage-final.json` raporunu okur. Raporu kendisi üretmez.
+- **Testler hatayı yakalıyor mu?** geçici bir kopyada seçtiğin dosyaya en çok 5 küçük hata koyar ve testleri her biri için çalıştırır. Kopyada `.git`, sanal ortam ve `node_modules` bulunmaz, testlerin bunlara ihtiyacı varsa sınama yapılamaz.
+- **Asistanların bilmesi gerekenler** bu projede yazdığın her mesaja eklenir. Parola yazma.
+- **İş planı** büyük işi parçalara ayırır. Her parça kendi dalında, klasöründe ve sohbetinde ilerler, farklı projelerde olabilir. Bir parça öbürünü bekliyorsa öncekini **Bitti** yapmadan başlamaz. Parçalar kendiliğinden birleşmez.
+- **İşler** devir kartlarını, **Temizlik** yeniden üretilebilen klasörleri gösterir. Temizlikte seçtiklerin çöpe taşınır, yer `bakim sistem cop` ile açılır.
+
 ### İşi başka asistana geçirme
 
 - **Aynı sohbette:** Yazma alanının altındaki asistan adına bas ve başkasını seç. Sonraki mesajı o yanıtlar, sohbetin görmediği kısmını ve commit edilmemiş dosyaları bilir. Yeni asistanın görmediği proje skill'i ya da MCP sunucusu varsa yazma alanında yazar.
@@ -211,22 +235,38 @@ Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. K
 
 ### Geri alma
 
-**Geri al** son yanıtın dosya değişikliklerini geri çevirir. Daha eski bir yanıtta **Bu yanıttan öncesine dön** sonraki değişiklikleri de geri alır, konuşma kalır. Git deposu ister. Dosyalardan biri sonradan elle değiştiyse ya da commit atıldıysa hiçbirine dokunmaz. `.env`, anahtar dosyaları ve 5 MB'tan büyük dosyalar geri alma için saklanmaz. Git'in yok saydığı dosyalar ve komutların proje dışındaki etkileri geri alınmaz.
+**Geri al** son yanıtın dosya değişikliklerini geri çevirir. Daha eski bir yanıtta **Bu yanıttan öncesine dön** sonraki değişiklikleri de geri alır, konuşma kalır. Git deposu ister. Dosyalardan biri sonradan elle değiştiyse ya da commit atıldıysa hiçbirine dokunmaz ve elle değişen satırları gösterir. Son yanıtta **Dosya seçerek geri al** ile yalnızca seçtiklerini geri alabilirsin. `.env`, anahtar dosyaları ve 5 MB'tan büyük dosyalar geri alma için saklanmaz. Git'in yok saydığı dosyalar ve komutların proje dışındaki etkileri geri alınmaz.
 
 ### Skill, MCP ve tarayıcı
 
+- Mesaja `@` ve dosya adının bir bölümünü yazınca projedeki dosyalar açılır. Seçtiğin dosyanın ilk 4000 karakteri mesajla birlikte gider. `.env`, anahtar dosyaları ve `.araclarignore` içindeki dosyalar önerilmez ve gönderilmez.
+- Yanıtın altındaki **Düzenle** mesajını değiştirip yeni bir sohbette yeniden gönderir, **Buradan dal aç** o yanıta kadarki konuşmayla yeni sohbet açar. Eski sohbet kalır. İkisi de dosyaları geri almaz.
 - Mesaja `/` yazınca asistanın gördüğü skill'ler açılır. Birini seç, istersen not ekle ve gönder.
 - **Araçlar** ekranında skill kütüphanendeki skill'leri bu projede asistan asistan açıp kapatırsın. Kapatmak kütüphaneden silmez. Elle değiştirilmiş ya da projeye ait dosyaya dokunulmaz. Codex ve Antigravity aynı klasörü okuyabildiği için birinde açılan skill öbüründe de açılabilir.
 - **Bütün asistanlarda MCP** bölümüne eklenen adres yalnız bu pencereden açılan sohbetlere bağlanır. Asistanların kendi ayarları değişmez. Anahtar ya da giriş isteyen sunucuyu asistanın kendi ayarından ekle.
 - **Tarayıcı** mod menüsünden açılır. Asistan siteyi kişisel oturumlarının olmadığı ayrı bir profilde açar, ekran görüntüleri sohbete düşer. Node.js gerekir, ilk kullanımda Playwright indirilir. Adımlar her modda sorulur. Codex ekran görüntüsü gibi yalnız okuyan adımları sormadan yapabilir.
 
+- **Panel eklentileri:** `~/.config/araclar/eklentiler/<ad>/` içine `eklenti.json` (`id`, `baslik`, `aciklama`, `izinler`) ve `panel.js` koy, sonra Araçlar ekranından aç. İzinler `okuma`, `sohbet_ozeti` ve `proje_bilgi` olabilir. Veri eklentiye `message` olayıyla `{tur: "veri", veri}` biçiminde gelir. Eklenti internete bağlanamaz ve mesajlarını okuyamaz.
+
 ### Ayarlar ve kayıtlar
 
 **Ayarlar** ekranında asistanların sürümü, modeli, düşünme düzeyi ve yeni sohbetin modu var. "İzinler … sürümünde denendi" yazısı, kurulu sürümün onay davranışının henüz denenmediğini söyler.
 
-Sohbetler ve ekran görüntüleri `~/.config/araclar` içinde şifrelenmeden saklanır. Çöp kutusu düğmesi bir sohbeti, Ayarlar'daki düğme hepsini kalıcı olarak siler. Pencereyi kapatırsan süren yanıt bitene kadar Araçlar arka planda açık kalır, en çok bir saat bekler. Onay bekleyen iş için pencereyi yeniden aç.
+**Dil.** Görünüm bölümünden arayüzü İngilizce yapabilirsin. Mesajlar, yanıtlar, dosyalar ve bazı ayrıntılı hata iletileri çevrilmez.
 
-**Hızlı arama.** Ctrl+K veya büyüteçle işlem, proje yolu ya da tüm projelerdeki sohbet başlıklarını ara. Örneğin `proje ikinci` veya `kayit islem` yaz. Ok tuşlarıyla seç, Enter ile aç, Esc ile taslağına dön. Arama mesaj içeriğini taramaz.
+**Parola koruması.** **Sohbetleri parolayla koru** mesajları, yanıtları, başlıkları ve taslakları şifreler. Araçlar her açılışta parola sorar. Parolayı unutursan sohbetler geri getirilemez. Ekler, ekran görüntüleri, projedeki devir kartları, proje notları, daha önce alınmış yedekler ve asistanların kendi kayıtları şifrelenmez.
+
+**Başka bilgisayara taşıma.** **Yedek al** sohbetleri, ayarları, proje listesini ve devir kartlarını İndirilenler klasörüne tek zip olarak yazar. Öbür bilgisayarda **Yedeği yükle** ile seç, Araçlar'ı kapatıp açınca yüklenir. Yükleme oradaki sohbetlerin yerine geçer, önce yedekleri alınır.
+
+**Simge olarak çalışma (Windows).** Açarsan pencereyi kapatınca Araçlar saatin yanındaki simgede kalır. Sola tıklama pencereyi, sağa tıklama menüyü açar.
+
+**Kota ve izin geçmişi.** Denetim bölümündedir. Kota yenilenince bildirim isteyebilir, verdiğin izinleri tek düğmeyle iptal edebilirsin.
+
+**Gemini CLI ve OpenCode.** Bilgisayarda kuruluysa listede çıkar. İkisi de deneyseldir, gerçek sürümleriyle denenmedi.
+
+Parola koruması kapalıyken sohbetler, her durumda ekler ve ekran görüntüleri `~/.config/araclar` içinde şifrelenmeden saklanır. Çöp kutusu düğmesi bir sohbeti, Ayarlar'daki düğme hepsini kalıcı olarak siler. Pencereyi kapatırsan süren yanıt bitene kadar Araçlar arka planda açık kalır, en çok bir saat bekler. Onay bekleyen iş için pencereyi yeniden aç.
+
+**Hızlı arama.** Ctrl+K veya büyüteçle işlem, proje yolu ya da tüm projelerdeki sohbet başlıklarını ara. Örneğin `proje ikinci` veya `kayit islem` yaz. Ok tuşlarıyla seç, Enter ile aç, Esc ile taslağına dön. Mesaj içeriğinde de arar.
 
 **Günlük kullanım.** Proje menüsünde son sohbetin başlığı görünür. Aynı adlı projeleri klasör yolundan ayırt edebilirsin. Dar pencerede **Proje** düğmesi listeyi doğrudan açar. Geniş ekranda **Odak** yan listeyi gizler. Pano özetinde **Devral** kartın önizlemesini açar.
 
@@ -236,6 +276,10 @@ Sohbetler ve ekran görüntüleri `~/.config/araclar` içinde şifrelenmeden sak
 - **Ayarlar** içinde **Modelleri göster** ile listeyi al. Model adının bir bölümünü yazabilir ve **Modelleri yenile** ile listeyi tekrar sorgulayabilirsin.
 - Asistan menüsü oturumdaki son kota ölçümünü, yerel yenilenme saatini ve kalan süreyi gösterir. Güncel veri alınamazsa son bilgi tarihine bak. Sohbet başlığının altında varsa dal, değişen dosya sayısı, son test ve kalan kota görünür. Uzun satırın tamamını görmek için imleci üzerine getir.
 - Komut kartında asistan çalışma klasörünü bildirmediyse proje klasörü gösterilir. Dosya değişikliklerinde ikinci görüş isterken hata riski, test kapsamı, performans veya erişilebilirlik seçebilirsin.
+
+**Saklama süresi.** Ayarlar'da süre seçersen o süreden uzun zamandır yazılmayan sohbetler hemen ve her açılışta kalıcı olarak silinir. Önce kaç sohbetin silineceği sorulur.
+
+**Terminalden iş bırakma.** `araclar baslat "giriş hatasını düzelt" --ajan codex --proje .` projede bekleyen bir iş kartı açar. Asistanı çalıştırmaz, işi sohbet penceresinin ilk ekranından devralırsın.
 
 **Kurulum denetimi.** Terminalde `araclar doktor` Python, Git ve asistanların komut yollarını ve sürümlerini kontrol eder. Windows’ta ayrıca WSL durumunu sorgular. Asistanlara mesaj göndermez. Eksik bileşen varsa sonuç kodu 1 olur.
 

@@ -39,10 +39,11 @@ def calistirici(ajan):
 
 class Kanal:
     """Satır bazlı JSON iletişimi. Okuma sırasında iptal ve zaman aşımı desteklenir."""
-    def __init__(self, komut, kok, iptal=None):
+    def __init__(self, komut, kok, iptal=None, ortam=None):
         self.iptal = iptal
         self.surec = subprocess.Popen(komut, cwd=kok, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+                                      env={**os.environ, **ortam} if ortam else None,
                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.kuyruk = queue.Queue()
         self.sira = 0

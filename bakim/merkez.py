@@ -571,13 +571,15 @@ def maliyet_sirala(adaylar: list[dict]) -> list[dict]:
     )
 
 
-def haric_nedenleri(kok: Path, klasorler: list[str]) -> list[dict]:
+def haric_nedenleri(kok: Path, klasorler: list[str], haric: list[str] | tuple = ()) -> list[dict]:
     """Hariç tutulan klasörlerin neden korunduğunu açıklar (Y76)."""
     sonuc = []
     for ad in klasorler:
         p = Path(kok) / ad
         if ad == ".git":
             neden = "Git depo geçmişi korunur"
+        elif ad in haric:
+            neden = "Ayarda hariç tutuldu"
         elif p.is_symlink():
             neden = "Sembolik bağlantı silinmez"
         elif ad.startswith("."):
@@ -585,7 +587,7 @@ def haric_nedenleri(kok: Path, klasorler: list[str]) -> list[dict]:
         elif ad.lower() in ("src", "app", "lib", "docs"):
             neden = "Kaynak kod klasörü"
         else:
-            neden = "Kullanıcı tarafından hariç tutuldu"
+            neden = "Yeniden üretilen bir çıktı olarak tanınmıyor"
         sonuc.append({"klasor": ad, "neden": neden})
     return sonuc
 

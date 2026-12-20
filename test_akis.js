@@ -39,10 +39,10 @@ function sayfa() {
     add: ad => siniflar.add(ad), remove: ad => siniflar.delete(ad),
     toggle(ad) { if (siniflar.delete(ad)) return false; siniflar.add(ad); return true; }
   };
-  const document = { body: { classList }, createElement: oge, createElementNS: oge, getElementById: el, addEventListener(ad, f) { this[ad] = f; } };
+  const document = { body: { classList }, createElement: oge, createElementNS: oge, createTextNode: metin => ({ alt: [metin] }), getElementById: el, addEventListener(ad, f) { this[ad] = f; } };
   const ctx = vm.createContext({ document, location: { hash: '#test' }, history: { replaceState() {} },
     sessionStorage: { setItem() {} }, crypto: require('node:crypto').webcrypto });
-  vm.runInContext(kaynak.slice(0, kaynak.lastIndexOf('(async () => {\n  try {')), ctx);
+  vm.runInContext(kaynak.slice(0, kaynak.lastIndexOf('// sayfa başlangıcı')), ctx);
   const d = vm.runInContext('d', ctx);
   d.asistanlar = ['a', 'b', 'c'].map(ad => ({ ad, baslik: ad, kurulu: true }));
   Object.assign(d, { ajan: 'b', modlar: [], yol: 'proje', no: 1, ayar: { asistan: {} },
@@ -76,7 +76,7 @@ test('Toplu silme yalnızca boşta olan sohbetleri sayar', async () => {
   let soru;
   ctx.confirm = s => { soru = s; return false; };
   ctx.ayarlarCiz();
-  await el('icerik').alt.at(-1).alt.at(-1).alt[0].click();
+  await el('icerik').alt.at(-1).alt.find(e => /Bütün sohbetleri sil/.test(yazi(e))).alt[0].click();
   assert.match(soru, /1 projeden 2 sohbet/);
 });
 
@@ -258,19 +258,37 @@ test('Model kota gruplama ve kaldırılan model uyarısı', () => {
 
 test('Yüksek Batch 2: çeviri, ek dosya sınırı, görsel kırpma, boşluksuz fark ve 10k mesaj dilimi', () => {
   const { ctx, el, d } = sayfa();
-  d.ayar.dil = 'en';
-  assert.equal(ctx.t('ayarlar'), 'Settings');
   const ekler = ctx.ekDosyaDogrula([{ name: 'a.txt', size: 512 }, { name: 'dev.zip', size: 12 * 1024 * 1024 }]);
   assert.equal(ekler[0].asildi, false);
   assert.equal(ekler[1].asildi, true);
   assert.deepEqual({ ...ctx.gorselKirpKutu(100, 100, { x: -5, y: 10, genislik: 200, yukseklik: 40 }) }, { x: 0, y: 10, genislik: 100, yukseklik: 40 });
   const fg = ctx.farkGoster({ fark: [[1, '+', '   '], [2, '+', 'kod']] }, { boslukGizle: true });
   assert.equal(fg.alt.length, 1);
+  // yalnızca girintisi değişen satır değişmemiş görünür, gerçek değişiklik kalır
+  const girinti = ctx.farkGoster({ fark: [[1, '-', 'a = 1'], [1, '+', '    a = 1'], [2, '-', 'b = 1'], [2, '+', 'b = 2']] }, { boslukGizle: true });
+  assert.equal(girinti.alt.length, 3);
 
   // Y92: 10.000 mesajda yalnızca görünür dilim çizilir
   d.sohbet.turlar = Array.from({ length: 10000 }, (_, i) => ({ ajan: 'a', mesaj: 'm' + i, ogeler: [], durum: 'tamam' }));
   ctx.govdeCiz();
   assert.match(yazi(el('icerik')), /Önceki 9920 mesajı göster/);
+});
+
+test('Çok yüksek: sesli dikte taslağı ve yan yana sohbetler', async () => {
+  const { ctx, el, d } = sayfa();
+  ctx.iste = async (is) => is === 'sohbet'
+    ? { no: 2, baslik: 'İkinci Sohbet', turlar: [{ ajan: 'a', mesaj: 'selam iki', ogeler: [], durum: 'tamam' }] }
+    : {};
+  el('mesaj').value = 'Başlangıç';
+  ctx.dikteMetniEkle('sesli not eklendi');
+  assert.equal(el('mesaj').value, 'Başlangıç sesli not eklendi');
+
+  d.sohbetler = [{ no: 1, baslik: 'Bir' }, { no: 2, baslik: 'İkinci Sohbet' }];
+  await ctx.ikinciSohbetAc(2);
+  assert.equal(el('ikinci-sohbet').hidden, false);
+  assert.match(yazi(el('ikinci-sohbet')), /selam iki/);
+  await ctx.ikinciSohbetAc(null);
+  assert.equal(el('ikinci-sohbet').hidden, true);
 });
 
 test('Tema geçişi ve kod bloğu kopyalama düğmesi', () => {
@@ -295,4 +313,92 @@ test('Tema geçişi ve kod bloğu kopyalama düğmesi', () => {
   const kodBlok = ctx.bicimle('```js\nconsole.log(1);\n```');
   assert.match(yazi(kodBlok), /Kopyala/);
   assert.match(yazi(kodBlok), /console\.log\(1\)/);
+});
+
+test('Mesaj düzenleme yeni sohbet açar, Esc taslağı geri getirir', async () => {
+  const { ctx, el, d } = sayfa();
+  d.sohbet.turlar[0].no = 5;
+  el('mesaj').value = 'yarım taslak';
+  ctx.duzenleAc(d.sohbet.turlar[0]);
+  assert.equal(el('mesaj').value, 'ilk');
+  ctx.duzenleKapat();
+  assert.equal(el('mesaj').value, 'yarım taslak');
+  assert.equal(d.duzenle, null);
+  ctx.duzenleAc(d.sohbet.turlar[0]);
+  const istekler = [];
+  let acilan;
+  ctx.iste = async (is, veri) => { istekler.push([is, veri]); return is === 'duzenle_gonder' ? { no: 9 } : {}; };
+  ctx.sohbetAc = async no => { acilan = no; };
+  await ctx.duzenleGonder('yeni hali');
+  const [, veri] = istekler.find(([is]) => is === 'duzenle_gonder');
+  assert.equal(veri.tur_no, 5); assert.equal(veri.yeni_mesaj, 'yeni hali');
+  assert.equal(acilan, 9);
+});
+
+test('Elle değişen dosya varken geri alma durur, seçim yalnızca seçileni yollar', async () => {
+  const { ctx, d } = sayfa();
+  d.sohbet.turlar[0].no = 5;
+  const istekler = [];
+  ctx.iste = async (is, veri) => { istekler.push([is, veri]); return is === 'geri_al_onizle' ? { sonradan_degisen: { 'a.txt': [3, 4] } } : {}; };
+  await assert.rejects(ctx.geriAl(5, true), /a\.txt \(satır 3, 4\)/);
+  await ctx.geriAl(5, true, ['b.txt']);
+  const gonderilen = istekler.filter(([is]) => is === 'geri_al');
+  assert.equal(gonderilen.length, 1);
+  assert.equal(gonderilen[0][1].dosyalar.join(), 'b.txt');
+});
+
+test('Sır maskeleme yapıştırılan kodu bozmaz', () => {
+  const { ctx } = sayfa();
+  for (const kod of ["password = request.form['password']", 'token = getTokenFromRequest(req)', 'const secret = process.env.SECRET_2'])
+    assert.equal(ctx.sirMaskele(kod).metin, kod);
+  assert.equal(ctx.sirMaskele('API_KEY=abc12345def').metin, 'API_KEY=[GİZLİ]');
+  assert.equal(ctx.sirMaskele("password: 'cokgizliparola'").metin, "password: '[GİZLİ]'");
+});
+
+test('İngilizce arayüz: sabit metin, kalıp ve birleşik metin çevrilir, kullanıcı metni çevrilmez', () => {
+  const { ctx, el, d } = sayfa();
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'pencere/web/en.js'), 'utf8'), ctx);
+  assert.equal(ctx.cevir('Ayarlar'), 'Ayarlar');
+  d.ayar.dil = 'en';
+  assert.equal(ctx.cevir('Ayarlar'), 'Settings');
+  assert.equal(ctx.cevir('Önceki 12 mesajı göster'), 'Show 12 earlier messages');
+  assert.equal(ctx.cevir(' · 3 değişen dosya'), ' · 3 changed files');
+  assert.equal(ctx.cevir('Dil: Python'), 'Language: Python');
+  assert.equal(ctx.cevir('Bilinmeyen bir cümle'), 'Bilinmeyen bir cümle');
+  Object.assign(d.sohbet, { baslik: 'x' });
+  d.sohbet.turlar = [{ ajan: 'a', mesaj: 'Ayarlar', ogeler: [{ tur: 'metin', metin: 'Kaydet' }], durum: 'tamam' }];
+  ctx.govdeCiz();
+  assert.match(yazi(el('icerik')), /Ayarlar/);
+  assert.match(yazi(el('icerik')), /Kaydet/);
+  // her kalıbın İngilizcesi yalnızca Türkçesinde olan boşlukları kullanır
+  for (const [tr, en] of vm.runInContext('Object.entries(EN)', ctx)) {
+    for (const y of en.match(/\{\d\}/g) || []) assert.ok(tr.includes(y), tr);
+  }
+});
+
+test('Oynatma adımları sohbeti baştan gösterir, kayıt değişmez', () => {
+  const { ctx, d } = sayfa();
+  const turlar = [{ mesaj: 'bir', ogeler: [{ tur: 'metin' }, { tur: 'arac' }], durum: 'tamam' }, { mesaj: 'iki', ogeler: [{ tur: 'metin' }], durum: 'Hata' }];
+  assert.equal(ctx.oynatAdimlari(turlar).length, 5);
+  assert.equal(ctx.oynatKes(turlar, 0)[0].ogeler.length, 0);
+  assert.equal(ctx.oynatKes(turlar, 1)[0].ogeler.length, 1);
+  assert.equal(ctx.oynatKes(turlar, 3).length, 2);
+  assert.equal(ctx.oynatKes(turlar, 3)[1].durum, 'tamam');
+  assert.equal(ctx.oynatKes(turlar, 4)[1].durum, 'Hata');
+  assert.equal(turlar[0].ogeler.length, 2);
+});
+
+test('Ekler gönderilir, sızma uyarısı onaylanınca aynı eklerle yeniden gider', async () => {
+  const { ctx, el, d } = sayfa();
+  const giden = [];
+  ctx.URL = { revokeObjectURL() {} };
+  ctx.iste = async (is, v) => { if (is !== 'gonder') return d; giden.push(v); if (giden.length === 1) return { sor: { tur: 'sizma', metin: 'talimat var', secenekler: [['devam', 'Yine de gönder']] } }; throw Error('yeter'); };
+  vm.runInContext('ekler()', ctx).push({ id: 'e1', ad: 'a.txt' });
+  el('mesaj').value = 'bak';
+  let secim; ctx.sor = (_, f) => { secim = f; };
+  await ctx.gonder('bak');
+  await secim('devam').catch(() => {});
+  assert.deepEqual([...giden[0].ekler], ['e1']);
+  assert.equal(giden[1]?.sizma_onay, true);
+  assert.deepEqual([...giden[1].ekler], ['e1']);
 });

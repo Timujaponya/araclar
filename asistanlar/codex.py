@@ -19,6 +19,7 @@ class CodexOturumu(Oturum):
     BASLIK = "Codex"
     HARF, RENK, SIRA = "CX", "#1d1f23", 20
     KOMUT = "codex"
+    GORSEL = True
     DENENEN = "0.179.0"
     SKILL_ONEKI = "$"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh"))}
@@ -49,7 +50,8 @@ class CodexOturumu(Oturum):
         kip = {"mode": "plan" if self.mod == "planla" else "default",
                "settings": {"model": self.gercek_model, "reasoning_effort": self.secenekler.get("efor"), "developer_instructions": None}}
         sonuc = self.kanal.istek("turn/start", {"threadId": self.kimlik, "collaborationMode": kip,
-                                                "input": [{"type": "text", "text": mesaj}]})
+                                                "input": [{"type": "text", "text": mesaj}]
+                                                + [{"type": "localImage", "path": y} for y in self.gorseller]})
         with self.kilit:
             self.tur_no = sonuc["turn"]["id"]
             if self.durduruldu:

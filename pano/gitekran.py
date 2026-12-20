@@ -546,14 +546,24 @@ class GitEkrani(Screen[None]):
         if dal in self.g.wt_dallari:
             self.bildir(f"{dal} başka bir worktree'de açık ({self.g.wt_dallari[dal]}); orada çalış", hata=True)
             return
-        self.calistir(f"{dal} dalına geç", gi.dal_degistir, dal)
+        self._calisan_varsa_sor(lambda: self.calistir(f"{dal} dalına geç", gi.dal_degistir, dal))
+
+    def _calisan_varsa_sor(self, yap) -> None:
+        """Klasörde asistan çalışırken dal değişirse dosyalar altından değişir; önce sorar."""
+        calisan = c.calisan_sohbetler(self.kok)
+        if not calisan:
+            yap()
+            return
+        liste = "\n".join(f"  • {x['ajan']}: {x['gorev'] or 'görev yazılmamış'}" for x in calisan[:5])
+        self.onayla(f"Bu klasörde çalışan görünüyor:\n{liste}\n\nDal değişirse dosyalar da değişir. Yine de geçilsin mi?",
+                    "Dal değiştir (e)", yap)
 
     def action_yeni_dal(self) -> None:
         nereden = self.g.durum.dal if self.g and self.g.durum and self.g.durum.dal else "HEAD"
 
         def ad_geldi(ad: str | None) -> None:
             if ad:
-                self.calistir(f"dal oluştur {ad}", gi.dal_olustur, ad)
+                self._calisan_varsa_sor(lambda: self.calistir(f"dal oluştur {ad}", gi.dal_olustur, ad))
 
         self.app.push_screen(GirdiEkrani(f"Yeni dalın adı ({nereden} üzerinden oluşturulup geçilir):",
                                          ipucu="ör. ozellik/giris-ekrani"), ad_geldi)

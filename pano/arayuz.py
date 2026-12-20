@@ -79,6 +79,7 @@ class PanoUygulamasi(AracApp):
         Binding("a", "ekle", "Proje ekle"),
         Binding("T", "tara", "Depo tara", show=False),
         Binding("x", "cikar", "Listeden çıkar", show=False),
+        Binding("z", "arsivle", "Arşivle", show=False),
         Binding("b", "is_bekleyenler", "Yalnız iş bekleyenler", show=False),
         Binding("s", "sirala", "Sırala", show=False),
         Binding("f1", "rehber", "Rehber", show=False),
@@ -261,6 +262,7 @@ class PanoUygulamasi(AracApp):
             ("Yenile", "r", "yenile"), ("Rehber", "?", "rehber"),
         ])
         if self.secili:
+            islemler.append(("Projeyi arşivle (a ile geri eklenir)", "z", "arsivle"))
             islemler.append(("Projeyi listeden çıkar", "x", "cikar"))
         def sec(eylem):
             if eylem:
@@ -340,6 +342,8 @@ class PanoUygulamasi(AracApp):
             self.query_one("#devir", Static).update(Text(oz.hata if oz else ""))
             return
         kok = oz.proje.yerel or ""
+        unutulan = {k["yol"] for g in c.worktree_grupla([oz]) for k in g["kopyalar"] if k["uyari"]}
+        sahipsiz = Text("kaydedilmemiş iş var, kimse çalışmıyor", style="yellow")
         for w in oz.worktreeler:
             ana_mi = c.ayni_yol(w.yol, kok)
             oneriler = c.worktree_onerileri(w, oz.ana, ana_mi)
@@ -351,7 +355,7 @@ class PanoUygulamasi(AracApp):
                 ana_ile = Text("?" if w.ana_onde is None else f"↑{w.ana_onde} ↓{w.ana_geride}")
             degisen = Text(str(w.durum.degisen), style="yellow" if w.durum.degisen else "green") if w.durum else "?"
             wt_tablo.add_row(_nokta(oneriler[0].seviye), Text(c.kisa_ad(w.yol, kok), style="bold" if ana_mi else ""),
-                             w.dal or f"(ayrık {w.head[:8]})", _oneri_metni(oneriler, 2), degisen, c.uzak_metni(w.durum),
+                             w.dal or f"(ayrık {w.head[:8]})", sahipsiz if w.yol in unutulan else _oneri_metni(oneriler, 2), degisen, c.uzak_metni(w.durum),
                              ana_ile, c.devir.yas(w.son_zaman) if w.son_zaman else "-", key=w.yol)
         yollar = [w.yol for w in oz.worktreeler]
         if self.secili_wt not in yollar:
@@ -829,6 +833,19 @@ class PanoUygulamasi(AracApp):
             ".git/info/exclude ile git dışı bırakılır (push'lanmaz; .gitignore'a dokunulmaz). Depoda paylaşılan "
             "CLAUDE.md'ye dokunulmaz, blok CLAUDE.local.md'ye yazılır. Commit'lenecek kurulum için: "
             "pano ekle --paylasilan", "Kur (e)"), sonuc)
+
+    def action_arsivle(self) -> None:
+        oz = self.secili_ozet()
+        if not oz:
+            return
+        try:
+            c.proje_arsivle(oz.proje.yol, dosya=self.ayar)
+        except c.Hata as hata:
+            self.notify(str(hata), severity="error")
+            return
+        self.secili = None
+        self.notify(f"arşivlendi: {oz.proje.ad} · geri getirmek için: pano arsivden \"{oz.proje.ad}\"", timeout=10)
+        self.action_yenile()
 
     def action_cikar(self) -> None:
         oz = self.secili_ozet()

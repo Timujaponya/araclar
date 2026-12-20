@@ -10,6 +10,7 @@ Buradan çıkan her şey JSON'a çevrilebilir. Olaylar:
 import base64
 import difflib
 import json
+import os
 import queue
 import re
 import shutil
@@ -28,7 +29,9 @@ from asistanlar import ADAPTORLER, MODLAR, BaglantiKoptu, KotaBitti, modlar, otu
 from asistanlar.gecis import Sohbet
 from pano import cekirdek
 
-from . import gelismis, gerial, isakisi, isler, kayit, yardimci
+from . import gelismis, gerial, ileri, isakisi, isler, kayit, sifrele, temizlik, vscode_kopru, yardimci
+from .isplani import PlanEk
+from .sohbet_ek import EK_SAYISI, Hata, SohbetEk, sureci_bitir
 from .tarayici import AD as TARAYICI
 from .tarayici import Tarayici
 
@@ -40,8 +43,7 @@ FARK_SATIRI = 400
 ARAC_SURESI = 600  # skill ve MCP listeleri bu kadar süre yeniden sorulmaz
 VARSAYILAN_AYAR = {"mod": "sor", "tarayici": False, "asistan": {}, "mcp": {}, "kota": {},
                    "gorunum": {"yazi": "normal", "satir": "normal", "karsitlik": False},
-                   "bildirim": False, "saklama_gun": 0, "istemler": [], "dil": "tr", "kota_bildirim": False,
-                   "arka_plan_test": False}
+                   "bildirim": False, "saklama_gun": 0, "istemler": [], "dil": "tr", "kota_bildirim": False, "tepsi": False}
 KOTA_ESIK_VARSAYILAN = 20
 KOTA_DAVRANISLARI = ("uyar", "oner", "dur")
 YAZI_BOYLARI = ("kucuk", "normal", "buyuk")
@@ -69,12 +71,23 @@ INCELE = ("Bu projedeki commit edilmemiş değişiklikleri ikinci göz olarak in
           "Gerçek hataları ve riskleri dosya ve satırıyla, önem sırasına göre yaz. Sorun yoksa kısaca söyle.")
 
 
-class Hata(Exception):
-    """Kullanıcıya olduğu gibi gösterilecek ileti."""
-
-
 def kisa(ajan):
     return ADAPTORLER[ajan].KISA or ADAPTORLER[ajan].BASLIK
+
+
+def ana_klasor(yol):
+    """Ek çalışma kopyasının (worktree) ait olduğu ana klasör; değilse None. Git çalıştırmaz."""
+    try:
+        metin = (Path(yol) / ".git").read_text("utf-8")  # ana klasörde .git dizindir, okunamaz
+    except (OSError, UnicodeDecodeError):
+        return None
+    git = Path(metin.partition("gitdir:")[2].strip())
+    return str(git.parents[2].resolve()) if git.parent.name == "worktrees" and git.parents[1].name == ".git" else None
+
+
+def gorunenler():
+    """Penceredeki asistanlar, sırayla. Deneysel adaptör yalnızca programı kuruluysa görünür."""
+    return [a for a, s in sorted(ADAPTORLER.items(), key=lambda k: (k[1].SIRA, k[0])) if not s.DENEYSEL or shutil.which(s.KOMUT)]
 
 
 def ajan_bul(ad):
@@ -206,6 +219,7 @@ class Canli:
         self.kabul = False
         self.yazildi = 0
         self.inceleme = False
+        self.once_head, self.ekler = None, []
         self.tarayici = None  # bu turdan önceki ekran görüntüleri
         self.resim_bakildi = 0
         self.kota_geldi = False
@@ -249,7 +263,7 @@ class Canli:
             self.sonuclar["basarili" if durum == "başarılı" else "basarisiz"] = self.komutlar.pop(kimlik)
 
 
-class Merkez:
+class Merkez(SohbetEk, PlanEk):
     ISLEMLER = ("acilis", "liste", "sohbet", "gonder", "durdur", "yanitla", "sec", "sil", "geri_al", "klasor_ekle",
                 "klasor_sec", "araclar", "bekleyenler", "devral_onizle", "devral", "bitir", "incele", "eksikler", "ayar_oku",
                 "ayar_yaz", "asistan_durumu", "modeller", "resim", "hepsini_sil", "skill_ac", "mcp_yaz", "taslak_yaz",
@@ -257,13 +271,18 @@ class Merkez:
                 "acilis_dogrula", "rapor", "karne", "pano_gorunumu", "git_yardimci", "ortak_not_oku", "ortak_not_yaz",
                 "kart_islem", "asistan_oner", "dal_ac", "duzenle_gonder", "geri_al_onizle", "denetim_gecmisi",
                 "gecici_izinleri_iptal", "hata_raporu_paketle", "proje_yeniden_bagla", "dosya_ara", "kota_gecmisi",
-                "coklu_sor", "temizlik_tara", "temizlik_durdur")
+                "proje_ekrani", "kayip_projeler", "rol_sec", "vscode_ac", "coklu_sor", "ek_yukle", "ek_sil", "ek_oku", "taslak_bilgi", "test_calistir",
+                "gorsel_fark", "yedek_al", "yedek_yukle", "yedek_vazgec", "is_planlari", "is_bol", "is_plani_kaydet",
+                "is_parcasi_basla", "is_parcasi_bitti", "is_plani_sil", "kapsam", "sinanabilir", "testi_sina", "sinamayi_durdur",
+                "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum")
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
         self.guvenli = bool(guvenli)
         self.kilit = threading.RLock()
+        kayit.bekleyeni_yukle(self.klasor, cekirdek.ayar_dosyasi())
         self.db = veritabani(self.klasor / "sohbetler.sqlite3")
+        self.kasa = sifrele.Kasa(self.db)
         kesilen = self.db.execute("""SELECT s.yol, s.durumu, t.ajan, t.mesaj FROM tur t JOIN sohbet s ON s.id=t.sohbet
             WHERE t.durum='çalışıyor'""").fetchall()
         with self.db:  # önceki açılıştan yarım kalanlar
@@ -274,14 +293,17 @@ class Merkez:
                                sonraki="Araçlar aniden kapandı, yanıt yarım kaldı. Son istek: " + isler.kisalt(k["mesaj"], 300))
         self.tarayici = Tarayici(self.klasor)
         self.tarayici_sahibi = None  # tarayıcıyı en son kullanan sohbet; ekran görüntüleri ona gider
-        self.arac_onbellek = {}
+        self.arac_onbellek, self.skill_satirlari = {}, []
         self.canlilar, self.oturumlar, self.kotalar = {}, {}, {}
+        self.coklular, self.testler, self.sinamalar = {}, {}, {}  # birkaç asistana sorulan sohbetler; çalışan test süreçleri
         self.gecici_izinler = {}
-        self.temizlik_iptal = threading.Event()
+        self.temizlik_iptal, self.temizlik_adaylari = threading.Event(), {}
         self.kurtarilan = {}
         self.aboneler = []
         self.olay_no = 0
         self.acik = True
+        self._eski_ekleri_sil()
+        self.tepside = self.ayar_oku()["tepsi"]
 
     # --- olaylar ---
     def abone(self):
@@ -303,13 +325,19 @@ class Merkez:
                 kuyruk.put(olay)
 
     def mesgul(self):
-        return bool(self.canlilar)
+        return bool(self.canlilar or self.coklular or self.testler)
 
     def kapat(self):
         for c in list(self.canlilar.values()):
             self._durdur(c)
+        for no in list(self.coklular):
+            self._coklu_durdur(no)
+        for dur in list(self.sinamalar.values()):
+            dur.set()
+        for s in [s for s in self.testler.values() if s]:
+            sureci_bitir(s)
         son = time.monotonic() + 10
-        while self.canlilar and time.monotonic() < son:
+        while (self.canlilar or self.coklular) and time.monotonic() < son:
             time.sleep(0.05)
         for s in self.oturumlar.values():
             s.kapat()
@@ -321,6 +349,8 @@ class Merkez:
     def islem(self, ad, veri):
         if ad not in self.ISLEMLER:
             raise Hata("Bilinmeyen işlem.")
+        if self.kasa.kilitli and ad not in ("acilis", "kilit_ac"):
+            raise Hata("Sohbetler kilitli. Pencerede parolanı yaz.")
         return getattr(self, ad)(**veri)
 
     # --- okuma ---
@@ -333,15 +363,19 @@ class Merkez:
         return {}
 
     def acilis(self):
+        if self.kasa.kilitli:
+            return {"kilitli": True, "ayar": {k: self.ayar_oku()[k] for k in ("gorunum", "dil")}}
         with self.kilit:
             taslaklar = {r["ad"]: {"metin": r["metin"], "istek": r["istek"]}
                          for r in self.db.execute("SELECT * FROM taslak")}
         return {"asistanlar": [{"ad": a, "baslik": kisa(a), "harf": s.HARF or kisa(a)[0], "renk": s.RENK,
                                 "kurulu": bool(shutil.which(s.KOMUT)), "modlar": list(modlar(a))}
-                               for a, s in sorted(ADAPTORLER.items(), key=lambda k: (k[1].SIRA, k[0]))],
+                               for a, s in ((a, ADAPTORLER[a]) for a in gorunenler())],
                 "modlar": [{"ad": m, "baslik": b, "aciklama": MOD_ACIKLAMA[m]} for m, b in MODLAR.items()],
+                "roller": [{"ad": a, "baslik": r["ad"], "aciklama": r["aciklama"]} for a, r in isakisi.ROLLER.items()], "vscode": bool(vscode_kopru.vscode_bul()),
                 "taslaklar": taslaklar, "kotalar": self.kotalar.copy(), "projeler": self.projeler(),
-                "ayar": self.ayar_oku(), "yeni_surum": isler.yeni_surum(), "guvenli": self.guvenli, **self.liste()}
+                "ayar": self.ayar_oku(), "yeni_surum": isler.yeni_surum(), "guvenli": self.guvenli, "sifreli": self.kasa.etkin, "windows": os.name == "nt",
+                "eklentiler": self.panel_eklentileri()["eklentiler"], **self.liste()}
 
     def projeler(self):
         try:
@@ -364,7 +398,7 @@ class Merkez:
                 FROM sohbet s LEFT JOIN tur t ON t.id=(SELECT MAX(id) FROM tur WHERE sohbet=s.id)
                 ORDER BY COALESCE(s.zaman,0) DESC, s.id DESC""").fetchall()
             return {"sohbetler": [{"no": r["id"], "yol": r["yol"], "baslik": r["baslik"],
-                                   "etiket": json.loads(r["durumu"] or "{}").get("etiket_tur", ""),
+                                   "etiket": json.loads(r["durumu"] or "{}").get("etiket_tur", ""), "zaman": r["zaman"],
                                    "ajan": ajan_bul(r["ajan"] or r["son_ajan"]), **self._hal(r)} for r in satirlar],
                     "mesgul": sorted({c.ajan for c in self.canlilar.values()})}
 
@@ -373,6 +407,8 @@ class Merkez:
         if c:
             ad = "bekliyor" if c.bekleyen else "çalışıyor"
             return {"hal": ad, "calisan": c.ajan}
+        if r["id"] in self.coklular:
+            return {"hal": "çalışıyor", "calisan": ajan_bul(r["ajan"])}
         durum = r["son_durum"] or "tamam"
         if json.loads(r["durumu"] or "{}").get("bitti"):
             return {"hal": "bitti"}
@@ -410,13 +446,14 @@ class Merkez:
                     ([{"tur": "metin", "metin": t["yanit"]}] if t["yanit"] else [])
                 kurtarma = self.kurtarilan.get(t["id"])
                 sure = round(time.monotonic() - c.basladi, 1) if canli else t["sure"]
+                canli = canli or no in self.coklular and t["durum"] == "çalışıyor"
                 turlar.append({"kurtarma": kurtarma, "no": t["id"], "ajan": ajan_bul(t["ajan"]), "model": t["model"],
                                "sure": sure, "mesaj": t["mesaj"], "canli": canli,
                                "durum": "Hata · Yanıt kaydedilemedi. Disk alanını kontrol et." if kurtarma else t["durum"], "ogeler": ogeler})
             ajan = ajan_bul(r["ajan"] or (turlar[-1]["ajan"] if turlar else next(iter(ADAPTORLER))))
             # Kopya: kilit bırakıldıktan sonra canlı ögeler değişebilir.
             return json.loads(json.dumps({"no": no, "olayNo": self.olay_no, "yol": r["yol"], "baslik": r["baslik"], "ajan": ajan,
-                                          "mod": r["mod"] or "sor", "turlar": turlar, "kota": self.kotalar.get(ajan, [])}))
+                                          "mod": r["mod"] or "sor", "rol": json.loads(r["durumu"] or "{}").get("rol", ""), "turlar": turlar, "kota": self.kotalar.get(ajan, [])}))
 
     # --- yazma ---
     @staticmethod
@@ -454,7 +491,7 @@ class Merkez:
             satirlar = self.db.execute(
                 """SELECT s.id AS no, s.yol, s.baslik, s.ajan, t.id AS tur, t.mesaj, t.yanit
                    FROM sohbet s LEFT JOIN tur t ON t.sohbet = s.id
-                   WHERE s.baslik LIKE ? OR t.mesaj LIKE ? OR t.yanit LIKE ?
+                   WHERE metin_coz(s.baslik) LIKE ? OR metin_coz(t.mesaj) LIKE ? OR metin_coz(t.yanit) LIKE ?
                    ORDER BY COALESCE(s.zaman, 0) DESC, t.id DESC LIMIT ?""",
                 (desen, desen, desen, min(int(sinir or 40), 100)),
             ).fetchall()
@@ -490,12 +527,14 @@ class Merkez:
     def proje_bilgi_oku(self, yol):
         """Sabitlenen dosyalar, karar kaydı, bağlantılar ve ortak terimler (C64, C65, C67·C68)."""
         hedef = str(Path(yol).resolve())
-        varsayilan = {"sabit_dosyalar": [], "kararlar": [], "baglantilar": [], "terimler": []}
+        varsayilan = {"sabit_dosyalar": [], "kararlar": [], "baglantilar": [], "terimler": [], "test_komutu": ""}
         with self.kilit:
             r = self.db.execute("SELECT veri FROM proje_bilgi WHERE yol=?", (hedef,)).fetchone()
+            if not r and (ana := ana_klasor(hedef)):  # ayrı çalışma kopyası, kendi bilgisi yazılana kadar ana klasörünkini kullanır
+                r = self.db.execute("SELECT veri FROM proje_bilgi WHERE yol=?", (ana,)).fetchone()
         return {**varsayilan, **(json.loads(r["veri"]) if r else {})}
 
-    def proje_bilgi_yaz(self, yol, sabit_dosyalar=None, kararlar=None, baglantilar=None, terimler=None):
+    def proje_bilgi_yaz(self, yol, sabit_dosyalar=None, kararlar=None, baglantilar=None, terimler=None, test_komutu=None):
         hedef = str(Path(yol).resolve())
         veri = self.proje_bilgi_oku(hedef)
         if sabit_dosyalar is not None:
@@ -509,6 +548,8 @@ class Merkez:
             veri["baglantilar"] = [{"ad": str(b.get("ad", "")).strip()[:80],
                                     "url": str(b.get("url", "")).strip()[:400]}
                                    for b in baglantilar if str(b.get("ad", "")).strip() and str(b.get("url", "")).strip()][:50]
+        if test_komutu is not None:
+            veri["test_komutu"] = str(test_komutu).strip()[:300]
         if terimler is not None:
             veri["terimler"] = [{"terim": str(t.get("terim", "")).strip()[:80],
                                  "aciklama": str(t.get("aciklama", "")).strip()[:300]}
@@ -527,12 +568,8 @@ class Merkez:
             adaylar = [r["id"] for r in self.db.execute(
                 "SELECT id FROM sohbet WHERE zaman IS NOT NULL AND zaman < ?", (esik,)).fetchall()
                 if r["id"] not in self.canlilar]
-            if not adaylar:
-                return 0
-            with self.db:
-                for no in adaylar:
-                    self.db.execute("DELETE FROM tur WHERE sohbet=?", (no,))
-                    self.db.execute("DELETE FROM sohbet WHERE id=?", (no,))
+        for no in adaylar:  # sil: devir kartını kapatır, taslağı ve ekran görüntülerini de kaldırır
+            self.sil(no)
         return len(adaylar)
 
     def sec(self, no, ajan, mod):
@@ -567,7 +604,7 @@ class Merkez:
         with self.kilit:
             r = self._satir(no)
             yol, ajan, durumu = r["yol"], ajan_bul(r["ajan"]), json.loads(r["durumu"] or "{}")
-            if no in self.canlilar:
+            if no in self.canlilar or no in self.coklular:
                 raise Hata("Önce çalışan yanıtı durdur.")
             s = self.oturumlar.pop(no, None)
             with self.db:
@@ -578,7 +615,8 @@ class Merkez:
                 self.db.execute("DELETE FROM sohbet WHERE id=?", (no,))
         if s:
             s.kapat()
-        shutil.rmtree(self.klasor / "goruntuler" / str(no), ignore_errors=True)
+        for ad in ("goruntuler", "ekler"):
+            shutil.rmtree(self.klasor / ad / str(no), ignore_errors=True)
         if durumu.get("etiket"):
             isler.kart_yaz(yol, durumu["etiket"], ajan, "bitti")
         self.yayinla(tur="liste")
@@ -586,7 +624,7 @@ class Merkez:
 
     def hepsini_sil(self, secilen=None):
         for s in self.liste()["sohbetler"]:
-            if s["no"] not in self.canlilar and (secilen is None or s["no"] in secilen):
+            if s["no"] not in self.canlilar and s["no"] not in self.coklular and (secilen is None or s["no"] in secilen):
                 self.sil(s["no"])
         return {}
 
@@ -643,6 +681,9 @@ class Merkez:
             bilgi = {}
         ozet = self.test_ozeti(kok)
         son_hata = ozet["basarisiz"] if ozet["basarisiz"] and ozet["basarisiz"].get("cikti") else None
+        gecen = ozet["basarili"]
+        if son_hata and gecen and gecen["komut"] == son_hata["komut"] and gecen["zaman"] > son_hata["zaman"]:
+            son_hata = None  # aynı komut sonradan geçti
         return {"dal": bilgi.get("dal"), "sayi": bilgi.get("degisen_sayisi"), "test": test,
                 "test_ozeti": ozet, "son_hata": son_hata}
 
@@ -686,6 +727,66 @@ class Merkez:
         return self.gonder(gonderilecek + (f"\n\n{ek.strip()}" if ek.strip() else ""), yol=yol, ajan=ajan, mod=mod,
                            yer="yine", baslik=o["baslik"], etiket=etiket)
 
+    def proje_ekrani(self, yol):
+        """Proje ekranının tek seferde okuduğu her şey. Hiçbir dosyayı değiştirmez."""
+        kok = Path(yol).resolve()
+        if not kok.is_dir():
+            raise Hata("Proje klasörü bulunamadı.")
+        with self.kilit:
+            turlar = {}
+            for r in self.db.execute("SELECT s.durumu, COUNT(t.id) AS sayi FROM sohbet s JOIN tur t ON t.sohbet=s.id GROUP BY s.id"):
+                if etiket := json.loads(r["durumu"] or "{}").get("etiket"):
+                    turlar[etiket] = r["sayi"]
+        git = isler.kartlar_olur(kok)
+        bos = {"tarih": "", "commitler": [], "acik_dosyalar": []}
+        return {"yol": str(kok), "git": git, "kopyalar": self._kopyalar(kok) if git else [],
+                "talimat": gelismis.talimat_esitle(kok, uygula=False)["guncellenen"], "profil": cekirdek.proje_profili(kok), "bilgi": self.proje_bilgi_oku(kok),
+                "not": isakisi.ortak_not_oku(kok) if git else "", "bugun": isakisi.bugunku_degisiklikler(kok) if git else bos,
+                "kilitler": isakisi.kilit_rozetleri(kok) if git else [], "eski": isakisi.eski_kartlar(kok) if git else [],
+                "isler": isakisi.proje_isleri(kok, turlar) if git else [], "ortak": isakisi.ortak_dosyalar(kok) if git else [],
+                "dal_cakismasi": gelismis.erken_cakisma_uyarisi(kok, isakisi.ana_dal(kok)) if git else {"hedef": "", "cakisan": []}}
+
+    @staticmethod
+    def _kopyalar(kok):
+        try:
+            grup = cekirdek.worktree_grupla([cekirdek.proje_ozeti(cekirdek.Proje(kok.name, str(kok)))])[0]
+        except (cekirdek.Hata, OSError):
+            return []
+        return grup["kopyalar"] if len(grup["kopyalar"]) > 1 else []
+
+    def talimat_esitle(self, yol):
+        """Claude'un talimat dosyasını ortak AGENTS.md'ye bağlar (C25)."""
+        try:
+            return gelismis.talimat_esitle(Path(yol))
+        except OSError as hata:
+            raise Hata(f"CLAUDE.md yazılamadı: {hata}") from hata
+
+    def rol_sec(self, no, rol=""):
+        if rol and rol not in isakisi.ROLLER:
+            raise Hata("Bilinmeyen rol.")
+        self._durumu_yaz(no, rol=rol or None)
+        return {}
+
+    def vscode_ac(self, no, tur, dosya):
+        """Yanıtın değiştirdiği dosyayı VS Code'da açar; önceki hali biliniyorsa farkıyla (C100)."""
+        hedef, onceki = self._degisen_dosya(no, tur, dosya)
+        if not hedef.is_file():
+            raise Hata("Dosya artık yok.")
+        try:
+            if onceki is None:
+                acildi = vscode_kopru.dosya_ac(hedef)
+            else:
+                klasor = self.klasor / "vscode"
+                klasor.mkdir(parents=True, exist_ok=True)
+                eski = klasor / f"{tur}-onceki-{hedef.name}"
+                eski.write_bytes(onceki)
+                acildi = vscode_kopru.fark_ac(eski, hedef)
+        except (OSError, ValueError, subprocess.SubprocessError) as hata:
+            raise Hata(f"VS Code açılamadı: {hata}") from hata
+        if not acildi:
+            raise Hata("VS Code'un `code` komutu bulunamadı. VS Code'u kurup terminali yeniden aç.")
+        return {}
+
     def rapor(self):
         return isakisi.rapor_gunluk_haftalik([Path(p["yol"]) for p in self.projeler()], self.db)
 
@@ -699,19 +800,24 @@ class Merkez:
         return {"metin": isakisi.ortak_not_oku(Path(yol))}
 
     def ortak_not_yaz(self, yol, metin):
-        return {"metin": isakisi.ortak_not_yaz(Path(yol), metin)}
+        if len(metin or "") > 8000:
+            raise Hata("Ortak not en çok 8000 karakter olabilir.")
+        try:
+            return {"metin": isakisi.ortak_not_yaz(Path(yol), metin)}
+        except (isler.Hata[0], OSError) as hata:
+            raise Hata(str(hata)) from hata
 
     def kart_islem(self, yol, ajan, eylem, hedef_ajan="", ertele_gun=2):
         try:
             return isakisi.kart_islem(Path(yol), ajan, eylem, hedef_ajan=hedef_ajan, ertele_gun=ertele_gun)
-        except ValueError as hata:
+        except (ValueError, OSError, isler.Hata[0]) as hata:
             raise Hata(str(hata)) from hata
 
     def asistan_oner(self, gorev=""):
         kurulu = [a for a, s in ADAPTORLER.items() if shutil.which(s.KOMUT)]
         return isakisi.asistan_oner(gorev, isakisi.asistan_karnesi(self.db), self.kotalar, kurulu)
 
-    def git_yardimci(self, yol, islem, gorev="", hedef="main"):
+    def git_yardimci(self, yol, islem, gorev="", hedef=""):
         kok = Path(yol)
         if islem == "commit_mesaji":
             return {"metin": isakisi.commit_mesaji_oner(kok, gorev)}
@@ -725,6 +831,12 @@ class Merkez:
             return isakisi.bugunku_degisiklikler(kok)
         if islem == "surum_notlari":
             return {"metin": isakisi.surum_notlari(kok)}
+        if islem == "sir_tara":
+            return {"bulgular": gelismis.sir_tara(kok)}
+        if islem == "cakisma":
+            return {"dosyalar": gelismis.cakisma_cozum_yardimi(kok)}
+        if islem == "bagimlilik":
+            return gelismis.bagimlilik_guncelleme_karti(kok)
         if islem == "kilitler":
             return {"kilitler": isakisi.kilit_rozetleri(kok)}
         if islem == "eski_kartlar":
@@ -792,8 +904,12 @@ class Merkez:
         return {"tur": "kota", "metin": f"{baslik} kotası eşik altında ({ad} kalan %{kalan}, eşik %{esik}). Nasıl devam edelim?",
                 "secenekler": secenekler}
 
-    def gonder(self, mesaj, yol=None, no=None, ajan=None, mod=None, skill=None, yer=None, inceleme=False, baslik=None, etiket=None, istek=None, kota_onay=False):
-        mesaj = mesaj.strip()
+    def gonder(self, mesaj, yol=None, no=None, ajan=None, mod=None, skill=None, yer=None, inceleme=False, baslik=None, etiket=None, istek=None, kota_onay=False, rol=None, ekler=(), sizma_onay=False):
+        mesaj, ekler = mesaj.strip(), list(ekler or [])
+        if len(ekler) > EK_SAYISI:
+            raise Hata(f"Bir mesaja en çok {EK_SAYISI} dosya eklenebilir.")
+        if ekler and not mesaj:
+            mesaj = "Ekteki dosyalara bak."
         if not mesaj and not skill:
             raise Hata("Mesaj boş.")
         with self.kilit:
@@ -811,11 +927,13 @@ class Merkez:
                 kok = Path(r["yol"])
                 son = self.db.execute("SELECT ajan FROM tur WHERE sohbet=? ORDER BY id DESC LIMIT 1", (no,)).fetchone()
                 ajan, mod = ajan or ajan_bul(r["ajan"] or (son["ajan"] if son else "")), mod or r["mod"] or "sor"
-                if no in self.canlilar:
+                if no in self.canlilar or no in self.coklular:
                     raise Hata("Asistan hâlâ çalışıyor. Önce durdur ya da bitmesini bekle.")
                 if not kok.is_dir():
                     raise Hata(f"Proje klasörü bulunamadı: {kok}")
             mod = self._mod(ajan, mod or "sor")
+            if not sizma_onay and (uyari := self._sizma_uyarisi(kok, mesaj, ekler)):
+                return {"sor": uyari}
             if yer == "kopya" and no is None:
                 try:
                     etiket = etiket or self._etiket()
@@ -841,12 +959,17 @@ class Merkez:
                 bilgi.pop("bitti", None)
                 bilgi["etiket"] = bilgi.get("etiket") or etiket or self._etiket()
                 bilgi.setdefault("etiket_tur", oto_etiket)
+                if rol in isakisi.ROLLER:
+                    bilgi["rol"] = rol
                 self.db.execute("UPDATE sohbet SET durumu=? WHERE id=?", (json.dumps(bilgi), no))
                 if istek:
                     self.db.execute("DELETE FROM taslak WHERE ad=? AND istek=?", (taslak_ad, istek))
                 tur = self.db.execute("INSERT INTO tur(sohbet,ajan,model,mesaj,durum,istek) VALUES (?,?,?,?,'çalışıyor',?)",
                                       (no, ADAPTORLER[ajan].BASLIK, "Varsayılan", gosterilen, istek)).lastrowid
             c = self.canlilar[no] = Canli(tur, kok, ajan, mod)
+            c.ekler = self._ekleri_tasi(no, ekler)
+            if c.ekler:
+                c.ogeler.append({"tur": "ek", "ekler": c.ekler})
             c.inceleme = inceleme
             bosta = [self.oturumlar.pop(n) for n in list(self.oturumlar) if n != no and n not in self.canlilar]
         for s in bosta:  # boşta duran asistan süreçleri birikmesin; kimlikleriyle geri açılırlar
@@ -863,6 +986,27 @@ class Merkez:
             if t["yanit"]:
                 sonuc.append((ajan_bul(t["ajan"]), t["yanit"]))
         return sonuc
+
+    @staticmethod
+    def _gizli_dosya(kok, goreli):
+        return yardimci.hassas_dosya(goreli) or gelismis.araclarignore_eslesir(kok, goreli)
+
+    def _dosya_notlari(self, kok, mesaj):
+        """Mesajdaki @dosya adlarının içeriği. Sır taşıyan ve .araclarignore'daki dosyalar eklenmez."""
+        notlar, kok = [], Path(kok).resolve()
+        for ad in dict.fromkeys(m.rstrip(".") for m in re.findall(r"(?<!\S)@([\w./\\-]{2,200})", mesaj)):
+            try:
+                aday = (kok / ad).resolve()
+                if not aday.is_file() or not aday.is_relative_to(kok):
+                    continue
+                if self._gizli_dosya(kok, aday.relative_to(kok).as_posix()):
+                    notlar.append(f"(@{ad} içeriği eklenmedi: sır taşıyabilir ya da .araclarignore içinde.)")
+                elif not yardimci.ikili_bilgi(aday) and aday.stat().st_size <= 32768:
+                    metin = aday.read_text("utf-8", errors="replace")
+                    notlar.append(f"@{ad} içeriği:\n{metin[:4000]}" + ("\n(Devamı kırpıldı, dosyadan oku.)" if len(metin) > 4000 else ""))
+            except OSError:
+                pass
+        return notlar
 
     def _oturum(self, no, c, gecmis):
         """Sohbetin asistan oturumu; seçim değiştiyse aynı sohbette asistan ya da mod değiştirir."""
@@ -906,21 +1050,27 @@ class Merkez:
         etiket = durumu["etiket"]
         try:
             once = gerial.goruntu(c.kok)
+            c.once_head = (once or {}).get("head")
             notlar = [durumu["not"]] if durumu.get("not") else []
+            if rol := isakisi.ROLLER.get(durumu.get("rol")):
+                notlar.append(f"Bu sohbetteki rolün: {rol['ad']}. {rol['aciklama']}")
+            try:
+                if ortak := isakisi.ortak_not_oku(c.kok).strip():
+                    notlar.append("Ortak proje notları (kullanıcı yazdı):\n" + ortak)
+            except (*isler.Hata, OSError):
+                pass  # git deposu değil
             pb = self.proje_bilgi_oku(c.kok)
+            if pb["baglantilar"]:
+                notlar.append("Proje bağlantıları: " + "; ".join(f"{b['ad']}: {b['url']}" for b in pb["baglantilar"][:10]))
             if pb["sabit_dosyalar"]:
                 notlar.append("Sabitlenen proje dosyaları: " + ", ".join(pb["sabit_dosyalar"][:20]))
             if pb["kararlar"]:
                 notlar.append("Proje kararları: " + "; ".join(f"{k['baslik']} ({k['gerekce']})" for k in pb["kararlar"][-5:]))
             if pb["terimler"]:
                 notlar.append("Ortak terimler: " + "; ".join(f"{t['terim']}: {t['aciklama']}" for t in pb["terimler"][:10]))
-            for esles in re.findall(r"@([A-Za-z0-9_./\\-]{2,120})", mesaj):
-                aday = (c.kok / esles).resolve()
-                if aday.is_file() and aday.is_relative_to(c.kok.resolve()) and not yardimci.ikili_bilgi(aday) and aday.stat().st_size <= 32768:
-                    try:
-                        notlar.append(f"@{esles} içeriği:\n{aday.read_text('utf-8', errors='replace')[:4000]}")
-                    except OSError:
-                        pass
+            notlar += self._dosya_notlari(c.kok, mesaj)
+            ek_notlari, gorseller = self._ek_notlari(no, c.ekler)
+            notlar += ek_notlari
             if not c.inceleme:
                 if durumu.get("son_ajan") and durumu["son_ajan"] != c.ajan:
                     for alan, ad in (("basarili", "Son başarılı komut"), ("yarim", "Sonucu alınamayan komut"),
@@ -941,7 +1091,7 @@ class Merkez:
             if c.iptal:
                 durum = "Durduruldu"
             else:
-                for tur, veri in c.oturum.gonder(mesaj, skill=skill):
+                for tur, veri in c.oturum.gonder(mesaj, skill=skill, gorseller=gorseller):
                     if tur == "metin":
                         self._metin(no, c, veri)
                     elif tur == "izin":
@@ -974,6 +1124,12 @@ class Merkez:
             durum = "Durduruldu"
         self._resimler(no, c)
         sonra = gerial.goruntu(c.kok)
+        kesinti_ref = None
+        if durum.startswith("Hata"):
+            try:
+                kesinti_ref = (gerial.kesinti_koru(c.kok, etiket) or {}).get("ref")
+            except Exception:
+                pass
         yollar, olur = gerial.degisenler(c.kok, once, sonra)
         with self.kilit:
             if yollar:
@@ -1001,7 +1157,9 @@ class Merkez:
                                 (yanit_metni, durum, json.dumps(c.ogeler, ensure_ascii=False),
                                  json.dumps(once) if yollar else None, json.dumps(sonra) if yollar else None, sure, c.tur))
         if not c.inceleme:
-            self._kart_bitir(c, etiket, durum, istek, dosyalar, degisen["test"], sonra)
+            self._kart_bitir(c, etiket, durum, istek, dosyalar, degisen["test"], sonra, kesinti_ref)
+            if durum == "tamam" and yollar:
+                self._yanit_testi(no, c.kok)
         with self.kilit:
             del self.canlilar[no]
             self.yayinla(tur="sohbet", sohbet=no)
@@ -1021,7 +1179,12 @@ class Merkez:
             yenilendi = any(k.get("kullanilan", 0) >= 80 for k in onceki) and all(k.kullanilan < 50 for k in kotalar)
             self.kotalar[ajan] = [dict(asdict(k), okundu=zaman) for k in kotalar]
             with self.db:
+                self.db.execute("DELETE FROM kota_gecmisi WHERE zaman<?", (zaman - 90 * 86400,))
                 for k in kotalar:
+                    son = self.db.execute("SELECT kullanilan FROM kota_gecmisi WHERE ajan=? AND ad=? ORDER BY id DESC LIMIT 1",
+                                          (ajan, k.ad)).fetchone()
+                    if son and son[0] == int(k.kullanilan):
+                        continue  # yalnızca değişimler saklanır
                     self.db.execute(
                         "INSERT INTO kota_gecmisi(ajan, ad, kullanilan, yenilenme, zaman) VALUES (?,?,?,?,?)",
                         (ajan, k.ad, int(k.kullanilan), int(k.yenilenme or 0), zaman),
@@ -1047,27 +1210,34 @@ class Merkez:
         q = (sorgu or "").strip().lower()
         sonuc = []
         try:
-            cikti = gerial._git(kok, "ls-files").decode("utf-8", "replace").splitlines()
+            cikti = gerial._git(kok, "ls-files", "-z", "--cached", "--others", "--exclude-standard").decode("utf-8", "replace").split("\0")
         except Exception:
             cikti = [str(p.relative_to(kok)).replace("\\", "/") for p in kok.rglob("*") if p.is_file() and ".git" not in p.parts][:500]
         for rel in cikti:
-            if not q or q in rel.lower():
+            if rel and q in rel.lower() and not self._gizli_dosya(kok, rel):
                 sonuc.append(rel)
                 if len(sonuc) >= sinir:
                     break
         return {"dosyalar": sonuc}
 
     @staticmethod
-    def _kart_bitir(c, etiket, durum, istek, dosyalar, test, sonra):
+    def _kart_bitir(c, etiket, durum, istek, dosyalar, test, sonra, yedek=None):
         acik = set(dosyalar) & set((sonra or {}).get("dosyalar", {}))
         istek = isler.kisalt(istek, 300)
         if durum != "tamam":
-            kart, sonraki = "beklemede", f"Yarıda kesildi ({isler.kisalt(durum.replace('Hata · ', ''), 160)}). Son istek: {istek}"
+            kart, sonraki = "beklemede", f"Yarıda kesildi ({isler.kisalt(durum.replace('Hata · ', ''), 160)}). Son istek: {istek}" + (
+                f" · Dosyaların o anki yedeği: {yedek}" if yedek else "")
         elif any(o["tur"] == "plan" for o in c.ogeler):
             kart, sonraki = "beklemede", f"Plan hazır, henüz uygulanmadı. İstek: {istek}"
         else:
             kart, sonraki = "beklemede" if acik else "bitti", f"Son istek yanıtlandı: {istek}"
+        bas, son = c.once_head, (sonra or {}).get("head")
+        yeni = []
+        if bas and son and bas != son:  # yanıtta atılan commit'ler kartta görünsün (C14)
+            yeni = list(reversed(isakisi._git(c.kok, "log", "-20", "--format=%h", f"{bas}..{son}").split()))
+        eski = (isler.kartlar(c.kok).get(f"{c.ajan}-{etiket}") or {}).get("commitler", []) if yeni else []
         isler.kart_yaz(c.kok, etiket, c.ajan, kart, alan=dosyalar, test=test, sonraki=sonraki,
+                       commitler=list(dict.fromkeys([*eski, *yeni]))[-50:] if yeni else None,
                        goruntu=sonra, yarim=", ".join(c.komutlar.values()), **c.sonuclar,
                        **{"not": "Son yanıt: " + isler.kisalt("".join(c.yanit)[-600:], 400) if c.yanit else None})
 
@@ -1171,6 +1341,7 @@ class Merkez:
         c = self.canlilar.get(no)
         if c:
             self._durdur(c)
+        self._coklu_durdur(no)
         return {}
 
     def geri_al_onizle(self, no, tur):
@@ -1202,16 +1373,21 @@ class Merkez:
             if not all(o["geri"] for _, _, o in turlar):
                 raise Hata("Aradaki bir değişiklik geri alınamıyor. Dosyalara dokunulmadı.")
             try:
+                if dosyalar is None and len(turlar) == 1 and turlar[0][2].get("geri_alinan"):  # önce bir kısmı seçilip geri alınmış
+                    o, s = json.loads(turlar[0][0]["once"]), json.loads(turlar[0][0]["sonra"])
+                    dosyalar = sorted(set(gerial.degisenler(r["yol"], o, s)[0]) - set(turlar[0][2]["geri_alinan"]))
                 yollar = gerial.geri_al(r["yol"], *gerial.zincir([(json.loads(t["once"]), json.loads(t["sonra"])) for t, _, _ in turlar]),
                                         secilen=dosyalar)
             except (OSError, RuntimeError, ValueError) as hata:
                 raise Hata(str(hata)) from hata
             self._durumu_yaz(no, **{"not": "(Not: Şu dosyalardaki değişiklikleri kullanıcı geri aldı: " + ", ".join(yollar[:20]) + ")"})
-            if dosyalar is None:
-                with self.db:
-                    for t, ogeler, oge in turlar:
+            with self.db:
+                for t, ogeler, oge in turlar if dosyalar is None else turlar[:1]:
+                    if dosyalar is not None:
+                        oge["geri_alinan"] = sorted({*oge.get("geri_alinan", []), *yollar})
+                    if dosyalar is None or len(oge["geri_alinan"]) >= oge["sayi"]:
                         oge["geri_alindi"] = True
-                        self.db.execute("UPDATE tur SET ogeler=? WHERE id=?", (json.dumps(ogeler, ensure_ascii=False), t["id"]))
+                    self.db.execute("UPDATE tur SET ogeler=? WHERE id=?", (json.dumps(ogeler, ensure_ascii=False), t["id"]))
         self.yayinla(tur="sohbet", sohbet=no)
         return {"dosyalar": yollar}
 
@@ -1240,17 +1416,22 @@ class Merkez:
         self.yayinla(tur="liste")
         return {"no": yeni_no}
 
-    def duzenle_gonder(self, no, tur_no, yeni_mesaj):
+    def duzenle_gonder(self, no, tur_no, yeni_mesaj, yer=None, kota_onay=False):
         """Eski bir mesajı düzenleyip yeni dalda yeniden gönderir (C10)."""
         with self.kilit:
             r = self._satir(no)
             onceki_id = self.db.execute("SELECT MAX(id) FROM tur WHERE sohbet=? AND id<?", (no, tur_no)).fetchone()[0]
             ajan = ajan_bul(r["ajan"])
-            mod = r["mod"] or "sor"
+            mod = self._mod(ajan, r["mod"] or "sor")
+            if not yeni_mesaj.strip():
+                raise Hata("Mesaj boş.")
+            # Soruları dal açılmadan sor; vazgeçilirse boş dal kalmasın.
+            if sorulan := self._yer(Path(r["yol"]), ajan, mod, no, yer) or self._kota_kontrol(ajan, kota_onay):
+                return {"sor": sorulan}
+        ortak = {"ajan": ajan, "mod": mod, "yer": "yine", "kota_onay": True}
         if onceki_id:
-            yeni_no = self.dal_ac(no, onceki_id)["no"]
-            return self.gonder(yeni_mesaj, no=yeni_no, ajan=ajan, mod=mod, yer="yine")
-        return self.gonder(yeni_mesaj, yol=r["yol"], ajan=ajan, mod=mod, yer="yine")
+            return self.gonder(yeni_mesaj, no=self.dal_ac(no, onceki_id)["no"], **ortak)
+        return self.gonder(yeni_mesaj, yol=r["yol"], **ortak)
 
     def denetim_gecmisi(self, no=None, sinir=100):
         """Onay, ret, komut ve dosya işlemlerini geçmişten döndürür (C43)."""
@@ -1260,20 +1441,22 @@ class Merkez:
                     "SELECT * FROM denetim_kaydi WHERE sohbet=? ORDER BY id DESC LIMIT ?", (no, sinir)).fetchall()
             else:
                 satirlar = self.db.execute(
-                    "SELECT * FROM denetim_kaydi ORDER BY id DESC LIMIT ?", (sinir,)).fetchall()
+                    "SELECT k.*, s.baslik AS sohbet_baslik FROM denetim_kaydi k LEFT JOIN sohbet s ON s.id=k.sohbet ORDER BY k.id DESC LIMIT ?", (sinir,)).fetchall()
         return {"kayitlar": [dict(r) for r in satirlar]}
 
     def gecici_izinleri_iptal(self, no=None):
         """Verilmiş geçici izinleri tek yerden iptal eder (Y64)."""
         with self.kilit:
             if no is not None:
+                if no in self.canlilar:
+                    raise Hata("Asistan çalışıyor. Önce durdur ya da bitmesini bekle.")
                 iptal = len(self.gecici_izinler.pop(no, []))
                 s = self.oturumlar.pop(no, None)
                 if s:
                     s.kapat()
                 return {"iptal": iptal}
-            iptal = sum(len(v) for v in self.gecici_izinler.values())
-            self.gecici_izinler.clear()
+            iptal = sum(len(v) for n, v in self.gecici_izinler.items() if n not in self.canlilar)
+            self.gecici_izinler = {n: v for n, v in self.gecici_izinler.items() if n in self.canlilar}
             for n in list(self.oturumlar):
                 if n not in self.canlilar:
                     self.oturumlar.pop(n).kapat()
@@ -1298,12 +1481,22 @@ class Merkez:
         metin, maskelenen = yardimci.sir_maskele(json.dumps(ham, ensure_ascii=False, indent=2))
         return {"rapor": json.loads(metin), "maskelenen": maskelenen}
 
+    def kayip_projeler(self):
+        """Sohbeti olan ama klasörü artık bulunmayan projeler."""
+        with self.kilit:
+            satirlar = self.db.execute("SELECT yol, COUNT(*) AS sayi FROM sohbet GROUP BY yol").fetchall()
+        return {"projeler": [{"yol": r["yol"], "sayi": r["sayi"]} for r in satirlar if not Path(r["yol"]).is_dir()]}
+
     def proje_yeniden_bagla(self, eski_yol, yeni_yol):
         """Taşınan proje klasörünü geçmişi koruyarak yeniden bağlar (Y43)."""
         yeni = Path(yeni_yol).expanduser().resolve()
         if not yeni.is_dir():
             raise Hata(f"Yeni klasör bulunamadı: {yeni_yol}")
         eski_s, yeni_s = str(Path(eski_yol).resolve()), str(yeni)
+        if eski_s == yeni_s:
+            raise Hata("Eski ve yeni klasör aynı.")
+        if any(str(c.kok.resolve()) == eski_s for c in self.canlilar.values()):
+            raise Hata("Bu projede bir asistan çalışıyor. Bitmesini bekle.")
         with self.kilit, self.db:
             etkilenen = self.db.execute("UPDATE sohbet SET yol=? WHERE yol=?", (yeni_s, eski_s)).rowcount
             self.db.execute("DELETE FROM proje WHERE yol=?", (eski_s,))
@@ -1315,7 +1508,6 @@ class Merkez:
                 self.db.execute("DELETE FROM proje_bilgi WHERE yol=?", (eski_s,))
         self.yayinla(tur="liste")
         return {"eski": eski_s, "yeni": yeni_s, "sohbet_sayisi": etkilenen}
-        return {"dosyalar": yollar}
 
     # --- araçlar ---
     def araclar(self, yol, yenile=False):
@@ -1348,7 +1540,7 @@ class Merkez:
             return sonuc
 
         with ThreadPoolExecutor(len(ADAPTORLER)) as havuz:
-            okunan = dict(zip(ADAPTORLER, havuz.map(oku, ADAPTORLER)))
+            okunan = dict(zip(gorunenler(), havuz.map(oku, gorunenler())))
         sonuc = {"hatalar": {a: v["hata"] for a, v in okunan.items() if "hata" in v}}
         for ad in ("skill", "mcp"):
             adlar = sorted({o for v in okunan.values() for o in v.get(ad, {})}, key=str.lower)
@@ -1393,6 +1585,114 @@ class Merkez:
         self._bosalt()  # açık süreçler skill listesini baştan okusun
         return {"kutuphane": self._kutuphane(yol)}
 
+    # --- skill kütüphanesi ---
+    def _skill_yap(self, is_):
+        try:
+            return is_()
+        except (self._skill().c.Hata, OSError, KeyError) as hata:
+            raise Hata(str(hata)) from hata
+
+    def skill_tablosu(self, yol):
+        """Bütün skill dosyaları, kütüphane ve paketler (Y51 · Y53)."""
+        s = self._skill()
+
+        def oku():
+            veri, onceki, ayni = s.oku(), s.onceki_surumler(), {}
+            satirlar = s.envanter(veri, yol)
+            for k in satirlar:
+                ayni.setdefault(k.ad, []).append(k)
+            self.skill_satirlari = satirlar
+            return {"satirlar": [{"no": i, "ad": k.ad, "kategori": k.kategori, "kaynak": k.kaynak, "ajanlar": list(k.ajanlar),
+                                  "dosya": str(k.dosya or ""), "digerleri": [satirlar.index(x) for x in ayni[k.ad] if x is not k][:12]}
+                                 for i, k in enumerate(satirlar)],
+                    "kutuphane": {ad: {**b, "onceki": ad in onceki} for ad, b in veri["skiller"].items()},
+                    "paketler": veri["presetler"], "varsayilan": veri.get("varsayilan", ""), "asistanlar": s.AJANLAR}
+        return self._skill_yap(oku)
+
+    def skill_karsilastir(self, yol, a, b):
+        """Aynı adlı iki skill'in farkı (Y52). Sıra numaraları son tablodandır."""
+        s = self._skill()
+
+        def oku(no):
+            satir = self.skill_satirlari[no]
+            return satir.ad, (satir.dosya.read_text("utf-8", errors="replace")[:200_000] if satir.dosya
+                              else s.belge(satir.ad, s.oku()["skiller"][satir.ad]))
+        try:
+            (ad_a, metin_a), (ad_b, metin_b) = oku(a), oku(b)
+        except (IndexError, TypeError):
+            raise Hata("Liste eskimiş. Yeniden aç.") from None
+        except (OSError, KeyError, s.c.Hata) as hata:
+            raise Hata(f"Skill okunamadı: {hata}") from hata
+        if ad_a != ad_b:
+            raise Hata("Yalnızca aynı adlı skill'ler karşılaştırılır.")
+        return {"ad": ad_a, "satirlar": s.talimat_karsilastir(metin_a, metin_b), "ayni": metin_a.strip() == metin_b.strip()}
+
+    def skill_taslak(self, metin, ad=""):
+        """Yapıştırılan talimattan düzenlenebilir taslak (Y54). Kaydetmez."""
+        s = self._skill()
+        bulunan, aciklama, govde = s.ayristir(metin)
+        ilk = next((x.strip("# *\t") for x in govde.splitlines() if x.strip("# *\t")), "")
+        ad = ad.strip() or bulunan or re.sub(r"[^a-z0-9]+", "-", isakisi.karttan_dal_adi(ilk).split("/")[-1]).strip("-")[:40] or "yeni-skill"
+        belge = self._skill_yap(lambda: s.taslak_olustur(ad, govde, aciklama or ilk))
+        _, aciklama, govde = s.ayristir(belge)
+        return {"ad": ad, "aciklama": aciklama, "metin": govde}
+
+    def skill_kaydet(self, ad, aciklama, metin, kategori="", ajanlar=(), yeni=False):
+        s = self._skill()
+
+        def yaz():
+            veri = s.oku()
+            if yeni and ad in veri["skiller"]:
+                raise s.c.Hata("Bu adda bir skill zaten var.")
+            veri["skiller"][ad] = s.kayit(ad, aciklama, kategori, metin, ajanlar)
+            s.yaz(veri)
+            return {"etkilenen": s.paket_etkilenen_projeler([ad], [p["yol"] for p in self.projeler()])}
+        return self._skill_yap(yaz)
+
+    def skill_paket_yaz(self, ad, skiller=None, kaynak=None, varsayilan=None):
+        """Paketi değiştirir ya da kaynağını kopyalar; etkilenen projeleri döndürür (Y56 · Y57)."""
+        s, ad = self._skill(), (ad or "").strip()[:60]
+
+        def yaz():
+            veri = s.oku()
+            if not ad:
+                raise s.c.Hata("Paketin adı boş olamaz.")
+            if kaynak and ad in veri["presetler"]:
+                raise s.c.Hata("Bu adda bir paket zaten var.")
+            eski = list(veri["presetler"].get(kaynak or ad, []))
+            secilen = s.sec(veri, adlar=eski if skiller is None else skiller)
+            if kaynak:
+                veri["presetler"] = s.paket_kopyala(veri["presetler"], kaynak, ad, tuple(secilen), tuple(set(eski) - set(secilen)))
+            else:
+                veri["presetler"][ad] = secilen
+            if varsayilan is not None:
+                veri["varsayilan"] = ad if varsayilan else "" if veri.get("varsayilan") == ad else veri.get("varsayilan", "")
+            s.yaz(veri)
+            return {"etkilenen": [] if kaynak else s.paket_etkilenen_projeler(sorted({*eski, *secilen}), [p["yol"] for p in self.projeler()])}
+        return self._skill_yap(yaz)
+
+    def skill_kur(self, yol, adlar, uygula=False):
+        """Önizleme ya da kurulum. Her skill ayrı denenir; biri kurulamazsa ötekiler kurulur (Y55 · Y58 · Y59)."""
+        s = self._skill()
+        veri, sonuc = self._skill_yap(s.oku), []
+        kullanici = {k.ad for k in s.envanter({"skiller": {}}) if k.kaynak == "Kullanıcı"}
+        for ad in adlar:
+            try:
+                satirlar = [x for x in s.kur(yol, veri, [ad], uygula=uygula)[1:] if " · " in x]
+                sonuc.append({"ad": ad, "basarili": True, "satirlar": satirlar, "neden": "",
+                              "not": "Kullanıcı klasöründe de aynı adlı skill var." if ad in kullanici else ""})
+            except s.c.Hata as hata:
+                sonuc.append({"ad": ad, "basarili": False, "satirlar": [], "neden": str(hata), "not": ""})
+        if uygula:
+            self.arac_onbellek.pop(yol, None)
+            self._bosalt()
+        return {"sonuclar": sonuc}
+
+    def skill_onceki(self, ad):
+        s = self._skill()
+        self._skill_yap(lambda: s.onceki_surume_don(ad))
+        return {"etkilenen": s.paket_etkilenen_projeler([ad], [p["yol"] for p in self.projeler()])}
+
     def eksikler(self, yol, eski, yeni):
         """Devirden önce: eski asistanda olup yenisinde olmayan proje skill'leri ve MCP sunucuları."""
         s = self._skill()
@@ -1427,43 +1727,76 @@ class Merkez:
         with self.kilit, self.db:
             self.db.execute("INSERT OR REPLACE INTO ayar VALUES (?,?)", (ad, json.dumps(deger, ensure_ascii=False)))
 
-    def coklu_sor(self, mesaj, yol, ajanlar=None):
-        """Aynı soruyu birden fazla asistana paralel sorar ve hakem değerlendirmesi döndürür (C23, C26)."""
-        hedefler = list(ajanlar) if ajanlar else [a for a, s in ADAPTORLER.items() if shutil.which(s.KOMUT)]
-        kok = Path(yol).resolve()
-        def sor_tek(ajan):
-            try:
-                with oturum_ac(ajan, kok, mod="planla", kayit=self.klasor) as oturum:
-                    parcalar = [v for t, v in oturum.tur(mesaj) if t == "metin"]
-                return {"ajan": ajan, "yanit": "".join(parcalar), "hata": ""}
-            except Exception as hata:
-                return {"ajan": ajan, "yanit": "", "hata": str(hata)}
-        with ThreadPoolExecutor(max(1, len(hedefler))) as havuz:
-            yanitlar = list(havuz.map(sor_tek, hedefler))
-        return {"yanitlar": yanitlar, "hakem": gelismis.hakem_degerlendir(yanitlar)}
-
     def temizlik_tara(self, yol):
-        """Temizlenebilir klasörleri silmeden tarar, durdurma bayrağını destekler (Y71 · Y72 · Y73)."""
-        self.temizlik_iptal.clear()
+        """Yeniden üretilebilen klasörleri silmeden arar; buldukça bildirir (Y71 · Y72 · Y73)."""
         kok = Path(yol).resolve()
-        aday_adlari = {"node_modules", "__pycache__", ".pytest_cache", "dist", "build", "target", ".next"}
-        adaylar, durduruldu = [], False
-        for p in kok.rglob("*"):
-            if self.temizlik_iptal.is_set():
-                durduruldu = True
-                break
-            if p.is_dir() and p.name in aday_adlari and ".git" not in p.parts:
-                boyut = sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
-                oge = {"ad": p.name, "yol": str(p), "boyut": boyut}
-                adaylar.append(oge)
-                self.yayinla(tur="temizlik_aday", aday=oge)
-        return {"adaylar": adaylar, "durduruldu": durduruldu}
+        if not kok.is_dir():
+            raise Hata("Proje klasörü bulunamadı.")
+        self.temizlik_iptal.clear()
+        v = temizlik.tara(kok, self.temizlik_iptal.is_set, lambda a: self.yayinla(tur="temizlik_aday", yol=yol, aday=a))
+        with self.kilit:
+            self.temizlik_adaylari = {a["yol"]: a for a in v["adaylar"]}
+        return v
 
     def temizlik_durdur(self):
         self.temizlik_iptal.set()
         return {"durduruldu": True}
 
-    def ayar_yaz(self, mod=None, tarayici=None, ajan=None, model=None, efor=None, kota_esik=None, kota_davranis=None, gorunum=None, bildirim=None, saklama_gun=None, dil=None, kota_bildirim=None, arka_plan_test=None):
+    def temizlik_yap(self, yollar):
+        """Son taramada bulunan klasörlerden seçilenleri çöpe taşır."""
+        with self.kilit:
+            secilen = [self.temizlik_adaylari.get(y) for y in yollar]
+            calisan = [c.kok.resolve() for c in self.canlilar.values()]
+        if not secilen or None in secilen:
+            raise Hata("Liste eskimiş. Yeniden tara.")
+        if any(Path(a["yol"]).resolve().is_relative_to(k) for a in secilen for k in calisan):
+            raise Hata("Bu projede bir asistan çalışıyor. Bitmesini bekle.")
+        sonuc = temizlik.tasi(secilen)
+        with self.kilit:
+            for s in sonuc:
+                if s["basarili"]:
+                    self.temizlik_adaylari.pop(s["yol"], None)
+        return {"sonuclar": sonuc, "tasinan": sum(s["boyut"] for s in sonuc if s["basarili"])}
+
+    def oturum_oynat(self, no):
+        with self.kilit:
+            try:
+                return ileri.oturum_oynatma_kaydi(self.db, no)
+            except ValueError as hata:
+                raise Hata(str(hata)) from hata
+
+    # --- parola ile şifreleme (C44) ---
+    def kilit_ac(self, parola):
+        with self.kilit:
+            if not self.kasa.ac(parola):
+                raise Hata("Parola yanlış.")
+        return {}
+
+    def sifreleme_ac(self, parola):
+        if len(parola or "") < 8:
+            raise Hata("Parola en az 8 karakter olmalı.")
+        with self.kilit:
+            if self.mesgul():
+                raise Hata("Önce çalışan yanıtların bitmesini bekle.")
+            if self.kasa.etkin:
+                raise Hata("Şifreleme zaten açık.")
+            self.kasa.kur(parola)
+        return {"yedekler": [str(y) for y in sorted(self.klasor.glob("sohbet-yedek-*.sqlite3"))]}
+
+    def sifreleme_kapat(self, parola):
+        with self.kilit:
+            if self.mesgul():
+                raise Hata("Önce çalışan yanıtların bitmesini bekle.")
+            if not self.kasa.ac(parola):
+                raise Hata("Parola yanlış.")
+            self.kasa.kaldir()
+        return {}
+
+    def vscode_durum(self):
+        yol = vscode_kopru.vscode_bul()
+        return {"kurulu": bool(yol), "yol": yol or ""}
+
+    def ayar_yaz(self, mod=None, tarayici=None, ajan=None, model=None, efor=None, kota_esik=None, kota_davranis=None, gorunum=None, bildirim=None, saklama_gun=None, dil=None, kota_bildirim=None, tepsi=None):
         if mod is not None:
             if mod not in MODLAR or mod == "otomatik":
                 raise Hata("Bu mod varsayılan olamaz.")
@@ -1474,8 +1807,9 @@ class Merkez:
             self._ayar("bildirim", bildirim is True)
         if kota_bildirim is not None:
             self._ayar("kota_bildirim", kota_bildirim is True)
-        if arka_plan_test is not None:
-            self._ayar("arka_plan_test", arka_plan_test is True)
+        if tepsi is not None:
+            self._ayar("tepsi", tepsi is True)
+            self.tepside = tepsi is True
         if dil is not None:
             if dil not in ("tr", "en"):
                 raise Hata("Desteklenen diller: tr, en.")
@@ -1551,9 +1885,9 @@ class Merkez:
                 except (OSError, subprocess.TimeoutExpired):
                     pass
             efor = s.SECENEKLER.get("efor")
-            return {"ad": ajan, "kurulu": bool(yol), "surum": surum, "denenen": s.DENENEN, "eforlar": list(efor.degerler) if efor else []}
+            return {"ad": ajan, "kurulu": bool(yol), "surum": surum, "denenen": s.DENENEN, "deneysel": s.DENEYSEL, "eforlar": list(efor.degerler) if efor else []}
         with ThreadPoolExecutor(len(ADAPTORLER)) as havuz:
-            return {"asistanlar": list(havuz.map(oku, ADAPTORLER))}
+            return {"asistanlar": list(havuz.map(oku, gorunenler()))}
 
     def acilis_dogrula(self):
         """Kurulu asistanları ve bağlantılarını birbirini beklemeden paralel doğrular (Y94, C91)."""
@@ -1578,7 +1912,7 @@ class Merkez:
                 return {"ad": ajan, "baslik": s.BASLIK, "kurulu": True, "durum": sinif["tur"],
                         "mesaj": sinif["mesaj"], "surum": ""}
         with ThreadPoolExecutor(max(1, len(ADAPTORLER))) as havuz:
-            return {"asistanlar": list(havuz.map(denetle, ADAPTORLER))}
+            return {"asistanlar": list(havuz.map(denetle, gorunenler()))}
 
     def modeller(self, ajan):
         if "model" not in ADAPTORLER[ajan].ozellikler():

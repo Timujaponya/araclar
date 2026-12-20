@@ -3,6 +3,7 @@
 Olaylar: ("metin", parça), ("izin", Izin), ("plan", metin), ("kota", [Kota]), ("bitti", "tamam" | "durduruldu").
 Yanıtlanmadan ilerlenen izin reddedilir.
 """
+import base64
 import shutil
 import threading
 from dataclasses import dataclass, field
@@ -58,6 +59,12 @@ class Secenek:
     degerler: tuple
 
 
+def gorsel_oku(yol):
+    """(mime türü, base64): JSON iletisine konacak biçim."""
+    uzanti = Path(yol).suffix.lower()[1:]
+    return f"image/{'jpeg' if uzanti == 'jpg' else uzanti}", base64.b64encode(Path(yol).read_bytes()).decode()
+
+
 def calistirici(komut):
     yol = shutil.which(komut)
     if not yol:
@@ -102,6 +109,9 @@ class Oturum:
     KIPLER = {}      # desteklenen modlar ve asistandaki karşılıkları; yazılmayan mod kapalıdır
     SECENEKLER = {}  # asistana özel ayarlar: {"efor": Secenek(...)}
     SKILL_ONEKI = "/"
+    DENEYSEL = False  # True: gerçek sürümle denenmedi; yalnızca kuruluysa gösterilir
+    GORSEL = False   # True: tur(), self.gorseller içindeki dosyaları mesajla birlikte gönderir
+    gorseller = ()
     LISTELER = {"skill": "skiller", "mcp": "mcpler", "model": "modeller", "kota": "kota_oku"}
 
     def __init__(self, kok, mod="sor", kimlik=None, model=None, kayit=None, mcp=None, **secenekler):
@@ -149,7 +159,11 @@ class Oturum:
                 self.kapat()
                 raise
 
-    def gonder(self, mesaj, skill=None, baglam=""):
+    def gorsel_alir(self):
+        """Görsel mesajla birlikte gönderilebiliyor mu? Değilse asistana dosyanın yeri yazılır. Bağlantı açıkken sorulur."""
+        return self.GORSEL
+
+    def gonder(self, mesaj, skill=None, baglam="", gorseller=()):
         if skill:  # skill çağrısı mesajın en başında olmalı
             mesaj = f"{self.SKILL_ONEKI}{skill} {mesaj}"
             mesaj = f"{mesaj}\n\n{baglam}" if baglam else mesaj
@@ -165,6 +179,9 @@ class Oturum:
             if self.durduruldu:
                 yield "bitti", "durduruldu"
                 return
+            self.gorseller = list(gorseller) if self.gorsel_alir() else []
+            if gorseller and not self.gorseller:
+                mesaj += "\n\nKullanıcının eklediği görseller: " + ", ".join(map(str, gorseller))
             for tur, veri in self.tur(mesaj):
                 if tur != "izin":
                     yield tur, veri

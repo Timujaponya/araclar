@@ -107,23 +107,26 @@ def doktor():
 
 
 def baslat(args=None):
-    """Komut satırından yeni iş başlatır ve devir kartı açar (C99)."""
+    """Komut satırından iş kartı açar (C99). Asistan çalıştırmaz; iş sohbet penceresinde devralınır."""
     import argparse
-    p = argparse.ArgumentParser(prog="araclar baslat", description="Komut satırından iş başlatır.")
+    p = argparse.ArgumentParser(prog="araclar baslat", description="Sohbet penceresinde devralınacak bir iş kartı açar.")
     p.add_argument("gorev", help="İş açıklaması")
     p.add_argument("--ajan", default="antigravity", help="Asistan adı")
     p.add_argument("--proje", default=".", help="Proje klasörü")
     a = p.parse_args(args)
     kok = Path(a.proje).resolve()
+    import uuid
     from devir import devir as devir_araci
-    bilgi = devir_araci.git_bilgisi(kok)
-    kart_dizini = devir_araci.kayit_klasoru(kok) / "kartlar"
-    kart_dizini.mkdir(parents=True, exist_ok=True)
-    import json, time
-    kart = {"ajan": a.ajan, "gorev": a.gorev, "durum": "aktif", "alan": [], "sonraki": a.gorev,
-            "klasor": str(kok), "dal": bilgi.get("dal", ""), "zaman": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-    (kart_dizini / f"{a.ajan}.json").write_text(json.dumps(kart, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"İş başlatıldı ({a.ajan}): {a.gorev}")
+    try:
+        # Ayrı ad: asistanın o anda üzerinde çalıştığı kart ezilmesin.
+        ad = devir_araci.ad_dogrula(f"{a.ajan}-is{uuid.uuid4().hex[:6]}")
+        kart = {"gorev": a.gorev, "sonraki": a.gorev, "alan": [], **devir_araci.git_bilgisi(kok),
+                "durum": "beklemede", "devredilen": a.ajan, "zaman": devir_araci.simdi()}
+        devir_araci.kart_yaz(devir_araci.kayit_klasoru(kok), ad, kart)
+    except (devir_araci.Hata, OSError) as hata:
+        print(f"İş kartı açılamadı: {hata}", file=sys.stderr)
+        return 1
+    print(f"İş kartı açıldı ({ad}). Sohbet penceresinin ilk ekranından devral.")
     return 0
 
 

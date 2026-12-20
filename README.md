@@ -70,7 +70,7 @@ tar xf "lazygit_${V}_linux_x86_64.tar.gz" lazygit && install -D -t ~/.local/bin 
 
 ## Kullanım
 
-**Sohbet penceresi** için Başlat menüsünden **Araçlar**'ı aç ya da `araclar sohbet` çalıştır. Projeyi seç, ne istediğini yaz. Claude, Codex ve Antigravity arasında aynı sohbette geçiş yapabilir, terminalde yarım kalan işi **Devral** ile sürdürebilirsin. Dosya değişikliklerini ve komutları onay kartından yanıtla, beğenmediğini **Geri al** ile geri çevir. [Modlar, devir, kayıt ve sınırlar](REHBER.md#sohbet-penceresi)
+**Sohbet penceresi** için Başlat menüsünden **Araçlar**'ı aç ya da `araclar sohbet` çalıştır. Projeyi seç, ne istediğini yaz. Claude, Codex ve Antigravity arasında aynı sohbette geçiş yapabilir, terminalde yarım kalan işi **Devral** ile sürdürebilirsin. Dosya değişikliklerini ve komutları onay kartından yanıtla, beğenmediğini **Geri al** ile geri çevir. Aynı soruyu bütün asistanlara sorabilir, büyük işi **Proje** ekranında parçalara ayırabilir, arayüzü İngilizce yapabilirsin. [Modlar, devir, kayıt ve sınırlar](REHBER.md#sohbet-penceresi)
 
 ### Canlı yanıt prototipi
 

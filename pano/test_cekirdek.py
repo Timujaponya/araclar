@@ -19,6 +19,20 @@ class YolTestleri(unittest.TestCase):
             self.assertEqual("C:/Users/x/proje", c.saklama_yolu(girdi))
         self.assertEqual("/home/x/proje", c.saklama_yolu("/home/x/proje/"))
 
+    @unittest.skipIf(c.POSIX, "Windows kısa adları")
+    def test_kisa_ad_uzun_adla_ayni_klasor(self):
+        import ctypes
+        with tempfile.TemporaryDirectory() as gecici:
+            uzun = Path(gecici).resolve() / "uzun klasor adi"
+            uzun.mkdir()
+            tampon = ctypes.create_unicode_buffer(1024)
+            ctypes.windll.kernel32.GetShortPathNameW(str(uzun), tampon, len(tampon))
+            if "~" not in Path(tampon.value).name:
+                self.skipTest("Bu sürücüde kısa ad kapalı")
+            self.assertTrue(c.ayni_yol(tampon.value, str(uzun)))
+            self.assertEqual(uzun.as_posix() + "/yok", c.saklama_yolu(tampon.value + "\\yok"))
+        self.assertEqual("C:/yok~1/x", c.saklama_yolu("C:/yok~1/x"))
+
     def test_yerel_yol_ortama_gore(self):
         self.assertEqual("/mnt/c/Users/x/p q", c.yerel_yol("C:/Users/x/p q", posix=True))
         self.assertEqual("C:/Users/x/p q", c.yerel_yol("/mnt/c/Users/x/p q", posix=False))

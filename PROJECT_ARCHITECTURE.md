@@ -14,18 +14,27 @@ araclar.py
 ├── devir/             Asistan kartları, mesajlar, kurulum şablonları
 ├── baglanti.py        Komut satırından asistan bağlantısı
 └── pencere/           Yerel sohbet sunucusu ve arayüz
-    ├── web/           index.html, pencere.css, pencere.js
+    ├── web/           index.html, pencere.css, pencere.js, en.js (İngilizce metinler)
     ├── merkez.py      Sohbet, izin, kota ve SQLite işlemleri
+    ├── sohbet_ek.py   Ekler, hepsine sorma ve hakem, yanıt sonrası test, görsel fark, taşınabilir yedek
+    ├── isplani.py     İş planı, kapsam, test sınama ve panel eklentileri
+    ├── temizlik.py    Bakım kurallarıyla seçili projede temizlik
     ├── isler.py       Devir kartları, çalışma kopyaları ve Pano özeti
     ├── gerial.py      Git görüntüleri ve güvenli geri alma
     ├── kayit.py       Veritabanı yedeği, sınama ve kurtarma
     ├── yardimci.py    Komut etkisi, ikili dosya, sır maskeleme, hata sınıflandırma, kelime farkı ve model gruplama
     ├── isakisi.py     Devir raporları, asistan karnesi, roller, kalite ölçümü ve Git yardımcıları
     ├── gelismis.py    Alt görevler, hakem, maliyet, çakışma, sır tarama, kapsam, görsel fark ve satır sahipliği
-    ├── tepsi.py       İsteğe bağlı sistem tepsisi denetleyicisi
+    │                  (kullanıcının bağlamamayı seçtiği beş işin yardımcıları da gelismis, ileri, isakisi ve kumhavuzu içindedir; listesi YOL_HARITASI.md'de)
+    ├── ileri.py       Oturum oynatma, iş bölme, çok depolu kart, mutasyon sınama, içeriksiz bildirim ve panel eklentileri
+    ├── sifrele.py     Parola koruması: `Kasa` yazarken şifreler, okurken çözer (PBKDF2, SHAKE-256 akışı, HMAC-SHA256)
+    ├── kumhavuzu.py   Yalıtılmış komut kum havuzu (ürüne bağlı değil)
+    ├── vscode_kopru.py VS Code CLI köprüsü
+    ├── tepsi.py       Windows görev çubuğu simgesi (ek paket istemez)
     └── tarayici.py    Ortak tarayıcı
-asistanlar/            Claude Code, Codex, Antigravity, hazır ACP (`acp_hazir.py`) ve adaptör iskeleti (`iskelet.py`)
-kur.py                 Bilgisayara kurulum ve başlatıcılar
+asistanlar/            Claude Code, Codex, Antigravity, deneysel Gemini CLI ve OpenCode, adaptör iskeleti (`iskelet.py`)
+deneyler/              Tauri v2 köprü prototipi, Rust fark çekirdeği, VS Code eklentisi ve ölçüm betiği (`olcum.py`)
+kur.py                 Bilgisayara kurulum, başlatıcılar ve başarısız güncellemede önceki sürüme dönüş
 ```
 
 ## Başlıca veri akışları
@@ -46,13 +55,23 @@ Sunucu geri döngü adresini dinler. Pencere anahtarlı JSON isteklerini `/islem
 
 Adaptörler ortak olay türleri üretir. İzin gerektiğinde çekirdek kararı bekler. Asistan değişince geçiş katmanı yeni asistanın görmediği metin geçmişini sınırlandırarak aktarır. Her adaptörün kendi oturum kimliği korunur. Ekran görüntüleri otomatik taşınmaz.
 
+`Merkez`, `SohbetEk` ve `PlanEk` sınıflarını birleştirir. Pencerenin çağırabildiği işlemler `Merkez.ISLEMLER` listesindedir. Deneysel adaptör (`DENEYSEL = True`) yalnızca programı kuruluysa görünür.
+
+Arayüz metni Türkçe yazılır ve `h()` içinde `cevir()` ile çevrilir. `en.js` içinde Türkçe metin anahtardır, `{0}` değişen kısımdır. Kullanıcının, asistanın ve projenin metni `ham()` ile verilir, çevrilmez. Yeni metin eklerken `en.js`'e de ekle.
+
+Panel eklentisi `/eklenti/<id>` adresinden `allow-scripts` yalıtımlı çerçevede açılır. Sunucu anahtarını ve pencereyi göremez, ağ erişimi CSP ile kapalıdır. Yalnızca izin verilen veri üst pencereden `postMessage` ile gider.
+
+Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `test` olayı yayılır. Ayrı çalışma kopyası kendi bilgisi yazılana kadar ana klasörün proje bilgisini kullanır. Test sınama sonucu `sinama` olayıyla gelir.
+
 ### Kalıcı kayıtlar ve güvenlik
 
 | Kayıt | Kapsam ve sorumlu |
 |---|---|
 | Git ortak dizinindeki `devir/` | Aynı depodaki çalışma kopyalarının ortak kart ve mesajları. Erişim `tools/devir/devir.py` ile yapılır. |
 | `PROJECT_LOG.md` ve `PROJECT_ARCHITECTURE.md` | Çalışma klasöründeki proje bilgisi. Ekip paylaşımı için dosyaların Git'te izlenmesi gerekir. |
-| `~/.config/araclar/sohbetler.sqlite3` | Sohbetler, taslaklar ve ayarlar. Kayıtlar ve geçiş yedekleri şifrelenmez. |
+| `~/.config/araclar/sohbetler.sqlite3` | Sohbetler, taslaklar ve ayarlar. Parola koruması açılınca mesaj, yanıt, başlık, taslak, denetim ve test kayıtları şifrelenir. Önceden alınmış geçiş yedekleri şifresiz kalır. |
+| `~/.config/araclar/` altındaki ekler, görüntüler ve `eklentiler/` | Mesaj ekleri, ekran görüntüleri ve panel eklentileri. Şifrelenmez. |
+| Taşınabilir yedek (zip) | Sohbetler, ayarlar, proje listesi ve devir kartları. Yükleme hazırlanır, sonraki açılışta eski kaydın yedeği alınarak uygulanır. |
 | `pencere.kilit` ve `pencere.json` | Tek sunucu kilidi ve yerel bağlantı bilgisi. Anahtarı paylaşma. |
 | Git nesneleri | Geri alma için uygun dosyaların önceki ve sonraki içerikleri. Araya başka değişiklik girdiyse geri alma durur. |
 

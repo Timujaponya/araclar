@@ -22,9 +22,26 @@ _TR_ASCII = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 
 
 def _git(kok: Path, *args: str) -> str:
-    r = subprocess.run(["git", "-C", str(kok), *args], capture_output=True, text=True, encoding="utf-8",
+    r = subprocess.run(["git", "-C", str(kok), "-c", "core.quotepath=false", *args], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return r.stdout if r.returncode == 0 else ""
+
+
+def degisen(kok: Path) -> list[tuple[str, str]]:
+    """[(git durum kodu, yol)]. -z: boşluklu ve Türkçe adlar tırnaklanmadan gelir."""
+    parcalar = iter(_git(kok, "status", "--porcelain", "-z", "--untracked-files=all").split("\0"))
+    sonuc = []
+    for p in parcalar:
+        if len(p) > 3:
+            sonuc.append((p[:2], p[3:]))
+            if "R" in p[:2] or "C" in p[:2]:
+                next(parcalar, None)  # eski ad
+    return sonuc
+
+
+def ana_dal(kok: Path) -> str:
+    uzak = _git(kok, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").strip()
+    return next((d for d in ("main", "master", uzak) if d and _git(kok, "rev-parse", "--verify", "--quiet", d).strip()), "main")
 
 
 def _kartlari_oku(kok: Path) -> list[dict]:
@@ -65,7 +82,7 @@ def eski_kartlar(kok: Path, gun: int = 2) -> list[dict]:
     esik = gun * 86400
     sonuc = []
     for k in _kartlari_oku(kok):
-        if k.get("durum") == "bitti":
+        if k.get("durum") in ("bitti", "devredildi"):
             continue
         ertele = k.get("ertele_sonu", 0)
         if ertele and ertele > simdi:
@@ -94,16 +111,18 @@ def kart_islem(kok: Path, ajan: str, eylem: str, hedef_ajan: str = "", ertele_gu
         raise ValueError(f"Kart bulunamadı: {ajan}")
     kart = json.loads(dosya.read_text("utf-8"))
     if eylem == "kapat":
-        kart["durum"] = "bitti"
-        kart["ogrenim"] = karttan_ogrenim(kart)
+        kart.update(durum="bitti", zaman=devir_araci.simdi(), ogrenim=karttan_ogrenim(kart))
+        kart.pop("devredilen", None)
     elif eylem == "ertele":
         kart["ertele_sonu"] = time.time() + max(1, ertele_gun) * 86400
     elif eylem == "devret":
-        kart["durum"] = "beklemede"
-        kart["not"] = (kart.get("not") or "") + (f" [Devredildi → {hedef_ajan}]" if hedef_ajan else " [Devre açık]")
+        kart.update(durum="beklemede", zaman=devir_araci.simdi())
+        kart.pop("devredilen", None)
+        if hedef_ajan:
+            kart["devredilen"] = devir_araci.ad_dogrula(hedef_ajan)
     else:
         raise ValueError("Geçersiz kart eylemi.")
-    dosya.write_text(json.dumps(kart, ensure_ascii=False, indent=2), encoding="utf-8")
+    devir_araci.kart_yaz(devir_araci.kayit_klasoru(kok), ajan, kart)
     return kart
 
 
@@ -130,8 +149,8 @@ def commit_kart_bagla(kok: Path, ajan: str, commit_sha: str) -> dict:
     commitler = list(kart.get("commitler") or [])
     if commit_sha and commit_sha not in commitler:
         commitler.append(commit_sha)
-    kart["commitler"] = commitler
-    dosya.write_text(json.dumps(kart, ensure_ascii=False, indent=2), encoding="utf-8")
+    kart["commitler"] = commitler[-50:]
+    devir_araci.kart_yaz(devir_araci.kayit_klasoru(kok), ajan, kart)
     return {"ajan": ajan, "commitler": commitler}
 
 
@@ -180,16 +199,16 @@ def karttan_dal_adi(gorev: str, on_ek: str = "gelistirme") -> str:
 
 def commit_mesaji_oner(kok: Path, gorev: str = "") -> str:
     """Değişen dosyalar ve görevden kısa commit mesajı önerir (C31)."""
-    durum = [s for s in _git(kok, "status", "--short").splitlines() if s.strip()]
-    dosyalar = [s[3:].strip().split(" -> ")[-1] for s in durum]
+    dosyalar = [y for _, y in degisen(kok)]
     alanlar = sorted({d.split("/")[0] for d in dosyalar if "/" in d}) or ["depo"]
     kapsam = alanlar[0] if len(alanlar) == 1 else ", ".join(alanlar[:2])
     ozet = (gorev or "").strip() or (f"{len(dosyalar)} dosya güncellendi" if dosyalar else "değişiklik yok")
     return f"{kapsam}: {ozet[:65]}"
 
 
-def pr_taslagi(kok: Path, hedef: str = "main", gorev: str = "") -> str:
+def pr_taslagi(kok: Path, hedef: str = "", gorev: str = "") -> str:
     """Daldaki commit'lerden Markdown PR taslağı üretir (C32)."""
+    hedef = hedef or ana_dal(kok)
     commitler = [s for s in _git(kok, "log", f"{hedef}..HEAD", "--format=- %s (`%h`)").splitlines() if s.strip()]
     if not commitler:
         commitler = [s for s in _git(kok, "log", "-5", "--format=- %s (`%h`)").splitlines() if s.strip()]
@@ -206,7 +225,7 @@ def bugunku_degisiklikler(kok: Path) -> dict:
     """Bugün yapılan commit'leri ve commit edilmemiş dosyaları özetler (C38)."""
     bugun = datetime.now().date().isoformat()
     commitler = [s for s in _git(kok, "log", f"--since={bugun} 00:00", "--format=%h %s").splitlines() if s.strip()]
-    acik = [s.strip() for s in _git(kok, "status", "--short").splitlines() if s.strip()]
+    acik = [f"{kod.strip()} {yol}" for kod, yol in degisen(kok)]
     return {"tarih": bugun, "commitler": commitler, "acik_dosyalar": acik}
 
 
@@ -233,13 +252,11 @@ def surum_notlari(kok: Path, son: int = 20) -> str:
 def test_silme_uyarisi(kok: Path) -> list[str]:
     """Commit edilmemiş farkta silinen test dosyalarını veya test işlevlerini yakalar (C74)."""
     uyarilar = []
-    durum = _git(kok, "status", "--short").splitlines()
-    for s in durum:
-        if len(s) > 3 and "D" in s[:2]:
-            yol = s[3:].strip()
+    for kod, yol in degisen(kok):
+        if "D" in kod:
             if re.search(r"(?i)(^|/)test_|\.test\.|\.spec\.", yol):
                 uyarilar.append(f"Test dosyası silinmiş: {yol}")
-    fark = _git(kok, "diff", "--unified=0")
+    fark = _git(kok, "diff", "HEAD", "--unified=0")
     for s in fark.splitlines():
         if s.startswith("-") and not s.startswith("---") and re.search(r"^\-\s*(def\s+test_|test\(|it\()", s):
             uyarilar.append(f"Test kaldırılmış: {s[1:].strip()[:80]}")
@@ -249,7 +266,7 @@ def test_silme_uyarisi(kok: Path) -> list[str]:
 def bicim_kontrol(kok: Path, dosyalar: list[str] | None = None) -> list[dict]:
     """Değişen metin dosyalarında sondaki boşluk ve eksik son satır sorunlarını bulur (C73)."""
     if dosyalar is None:
-        dosyalar = [s[3:].strip().split(" -> ")[-1] for s in _git(kok, "status", "--short").splitlines() if len(s) > 3]
+        dosyalar = [y for _, y in degisen(kok)]
     oneriler = []
     for rel in dosyalar:
         p = Path(kok) / rel
@@ -328,6 +345,48 @@ def asistan_oner(gorev: str, karneler: list[dict], kotalar: dict, kurulu: list[s
     return {"ajan": en_iyi, "puan": en_puan, "gerekce": gerekce}
 
 
+def _yerel_gun(kart: dict) -> str:
+    try:
+        return datetime.fromisoformat(kart["zaman"].replace("Z", "+00:00")).astimezone().date().isoformat()
+    except (KeyError, AttributeError, ValueError):
+        return ""
+
+
+def proje_isleri(kok: Path, turlar: dict[str, int] | None = None) -> list[dict]:
+    """Projenin kartları: devir kalitesi, bağlı commit'ler, tur sayısı ve biten işin dersi (C13 · C14 · C15 · C19)."""
+    sonuc = []
+    for k in sorted(_kartlari_oku(kok), key=lambda k: k.get("zaman") or "", reverse=True):
+        if k.get("durum") == "devredildi":
+            continue
+        konular = []
+        for sha in list(k.get("commitler") or [])[-8:]:
+            satir = _git(kok, "log", "-1", "--format=%h %s", str(sha), "--").strip() if re.fullmatch("[0-9a-f]{7,64}", str(sha)) else ""
+            if satir:
+                konular.append(satir)
+        kalite = devir_kalitesi(k)
+        sonuc.append({"kart": k["ajan"], "gorev": k.get("gorev", ""), "durum": k.get("durum", ""), "zaman": k.get("zaman", ""),
+                      "sonraki": k.get("sonraki", ""), "kalite": kalite["puan"], "eksikler": kalite["eksikler"],
+                      "commitler": konular, "turlar": (turlar or {}).get(k["ajan"].rpartition("-")[2], 0),
+                      "ders": karttan_ogrenim(k) if k.get("durum") == "bitti" else ""})
+        if len(sonuc) >= 15:
+            break
+    return sonuc
+
+
+def ortak_dosyalar(kok: Path) -> list[dict]:
+    """Bu klasördeki commit edilmemiş dosyaları başka klasörde de değiştiren açık kartlar (C37)."""
+    burada = {y for _, y in degisen(kok)}
+    sonuc = []
+    for k in _kartlari_oku(kok):
+        yol = k.get("klasor")
+        if k.get("durum") != "aktif" or not yol or Path(devir_araci.yerel_klasor(yol)).resolve() == Path(kok).resolve():
+            continue
+        ortak = sorted(y for y in burada if any(devir_araci.desenler_kesisir(y, d) for d in [*k.get("alan", []), *k.get("degisen", [])]))
+        if ortak:
+            sonuc.append({"kart": k["ajan"], "dosyalar": ortak[:20]})
+    return sonuc
+
+
 def rapor_gunluk_haftalik(kokler: list[Path], db=None) -> dict:
     """Proje ve asistan bazında günlük devir özeti ve haftalık çalışma raporu (C12 · C59)."""
     bugun = datetime.now().date().isoformat()
@@ -341,6 +400,7 @@ def rapor_gunluk_haftalik(kokler: list[Path], db=None) -> dict:
             "proje": p.name,
             "yol": str(p),
             "kart_sayisi": len(kartlar),
+            "bugun_biten": [k.get("gorev") or k["ajan"] for k in kartlar if k.get("durum") == "bitti" and _yerel_gun(k) == bugun],
             "aktif_kartlar": [k["ajan"] for k in kartlar if k.get("durum") == "aktif"],
             "haftalik_commit_sayisi": len(haftalik_commit),
         })
@@ -353,8 +413,10 @@ def pano_gorunumu(kokler: list[Path]) -> dict:
     sutunlar = {"beklemede": [], "aktif": [], "bitti": []}
     for kok in kokler:
         p = Path(kok)
-        for k in _kartlari_oku(p):
-            durum = k.get("durum") if k.get("durum") in sutunlar else "beklemede"
+        for k in sorted(_kartlari_oku(p), key=lambda k: k.get("zaman") or "", reverse=True):
+            durum = k.get("durum")
+            if durum not in sutunlar or (durum == "bitti" and len(sutunlar["bitti"]) >= 20):
+                continue
             sutunlar[durum].append({
                 "proje": p.name, "yol": str(p), "ajan": k["ajan"],
                 "gorev": k.get("gorev", ""), "sonraki": k.get("sonraki", ""),

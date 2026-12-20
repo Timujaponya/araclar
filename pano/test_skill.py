@@ -81,8 +81,12 @@ class SkillTestleri(unittest.IsolatedAsyncioTestCase):
                 await pilot.click("#yeni")
                 app.screen.query_one(TextArea).text = s.belge("bir", self.v["skiller"]["bir"])
                 app.screen.query_one(SelectionList).select("claude")
+                await pilot.pause()  # seçim iletisi işlenmeden kaydedilmesin
                 await pilot.click("#kaydet")
-                await pilot.pause()
+                for _ in range(100):  # yavaş makinede diske yazılmasını bekle
+                    await pilot.pause(0.05)
+                    if "bir" in s.oku(self.ayar)["skiller"]:
+                        break
                 await app.workers.wait_for_complete()
                 self.assertIn("bir", s.oku(self.ayar)["skiller"])
                 await pilot.click("#kur")

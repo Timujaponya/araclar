@@ -8,9 +8,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 BURASI = Path(__file__).resolve().parent
 sys.path.insert(0, str(BURASI))
@@ -389,6 +390,52 @@ class GelistiriciEklentisiTestleri(GeciciAyar):
         adlar = [a.ad for a in self.mod.adaylar(b) if str(kok) in a.not_]
         self.assertEqual(1, len(adlar))
         self.assertIn("eski", adlar[0])
+
+    def test_izlenen_aktif_ve_haric_klasorler_korunur(self):
+        kok = self.tmp / "kok"
+        for ad in ("izlenen", "aktif", "bos"):
+            self.dosya(kok / ad / "package.json", "{}")
+            self.dosya(kok / ad / "node_modules" / "x.js")
+        for ad in ("izlenen", "aktif"):
+            for k in (["init", "-q"], ["add", "-f", "." if ad == "izlenen" else "package.json"],
+                      ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ilk"]):
+                subprocess.run(["git", "-C", str(kok / ad), *k], check=True, capture_output=True)
+        d = self.mod._devir()
+        d.kart_yaz(d.kayit_klasoru(kok / "aktif"), "codex", {"durum": "aktif", "zaman": d.simdi(), "klasor": str(kok / "aktif")})
+        a = {Path(x.not_).name: x for x in self.mod.projeleri_tara([kok])}
+        self.assertIn("izlediği", a["izlenen"].engel)
+        self.assertIn("codex", a["aktif"].engel)
+        self.assertEqual("", a["bos"].engel)
+        d.kart_yaz(d.kayit_klasoru(kok / "aktif"), "codex", {"durum": "aktif", "zaman": "2020-01-01T00:00:00+00:00", "klasor": str(kok / "aktif")})
+        self.assertEqual("", self.mod.koruma(kok / "aktif" / "node_modules"))
+        m.ayar_yaz({"gelistirici": {"haric": ["node_modules"]}})
+        self.assertFalse(self.mod.projeleri_tara([kok]))
+
+    def test_degisen_aday_silinmez_ve_yalniz_basarisizlar_yeniden_denenir(self):
+        kok = self.tmp / "kok"
+        for ad in ("a", "b"):
+            self.dosya(kok / ad / "package.json", "{}")
+            self.dosya(kok / ad / "node_modules" / "x.js")
+        adaylar = self.mod.projeleri_tara([kok])
+        self.dosya(kok / "b" / "node_modules" / "yeni.js")
+        os.utime(kok / "b" / "node_modules", (1, 1))
+        with self.assertRaises(RuntimeError):
+            self.mod.uygula(next(a for a in adaylar if Path(a.not_).name == "b"))
+        self.assertTrue((kok / "b" / "node_modules").exists())
+        asil, sayac = self.mod.sil, []
+
+        def sil(yol):
+            sayac.append(yol.parent.name)
+            if sayac == ["a"]:
+                raise PermissionError("kilitli")
+            asil(yol)
+        b = m.Baglam(args=[], etkilesimli=True)
+        b.sec = lambda ogeler, soru="": list(range(len(ogeler)))
+        b.onay = lambda soru: True
+        with patch.object(self.mod, "sil", sil), patch.object(self.mod, "adaylar", lambda b: sorted(self.mod.projeleri_tara([kok]), key=lambda a: a.not_)), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(0, self.mod.temizle(b))
+        self.assertEqual(["a", "b", "a"], sayac)
 
     def test_maliyet_haric_alan_ve_yeniden_deneme(self):
         # Y74

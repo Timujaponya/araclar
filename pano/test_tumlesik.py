@@ -317,6 +317,13 @@ class OrtaGrupPanoSkillTestleri(unittest.TestCase):
             c.proje_arsivle(str(proje), arsiv=True, dosya=ayar)
             self.assertEqual(len(c.projeleri_oku(ayar)), 0)
             self.assertEqual(len(c.projeleri_oku(ayar, arsivli=True)), 1)
+            diger = kok / "diger"
+            depo_kur(diger)
+            c.proje_ekle(str(diger), dosya=ayar)  # başka proje eklemek arşivi silmez
+            c.proje_cikar("diger", dosya=ayar)
+            self.assertEqual([p.ad for p in c.projeleri_oku(ayar, arsivli=True)], ["ornek"])
+            c.proje_ekle(str(proje), dosya=ayar)
+            self.assertEqual([p.ad for p in c.projeleri_oku(ayar)], ["ornek"])
 
             # Y47: dal değiştirmeden önce çalışan sohbetler
             kart_dizini = c.devir.kayit_klasoru(proje) / "kartlar"

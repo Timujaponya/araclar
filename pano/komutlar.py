@@ -130,10 +130,10 @@ def komut_ekle(yol: str, ad: str | None, devirsiz: bool, depo_yap: bool = False,
     return 0
 
 
-def komut_tara(klasor: str, derinlik: int, ekle: bool) -> int:
+def komut_tara(klasor: str, derinlik: int, ekle: bool, atla: list[str] | None = None) -> int:
     import eylemler as e
     kayitli = [p.yerel or p.yol for p in c.projeleri_oku()]
-    bulunan = e.depolari_tara(c.yerel_yol(klasor) or klasor, derinlik)
+    bulunan = e.depolari_tara(c.yerel_yol(klasor) or klasor, derinlik, atla)
     yeni = [b for b in bulunan if not any(c.ayni_yol(b, k) for k in kayitli)]
     for b in bulunan:
         print(("  kayıtlı  " if b not in yeni else "  yeni     ") + b)
@@ -244,7 +244,13 @@ def main(argv: list[str] | None = None) -> int:
     dp.add_argument("yol", nargs="?", default=".")
     x = alt.add_parser("cikar", help="projeyi listeden çıkar (dosyalara dokunmaz)")
     x.add_argument("ad_veya_yol")
-    alt.add_parser("liste", help="kayıtlı projeler")
+    ar = alt.add_parser("arsivle", help="projeyi silmeden listeden gizle")
+    ar.add_argument("ad_veya_yol")
+    av = alt.add_parser("arsivden", help="arşivdeki projeyi listeye geri getir")
+    av.add_argument("ad_veya_yol")
+    li = alt.add_parser("liste", help="kayıtlı projeler")
+    li.add_argument("--arsiv", action="store_true", help="arşivdekileri göster")
+    alt.add_parser("kopyalar", help="projelerin çalışma kopyaları; kaydedilmemiş iş kalanlar işaretli")
     o = alt.add_parser("ozet", help="bir deponun özeti (lazygit X)")
     o.add_argument("yol", nargs="?", default=".")
     d = alt.add_parser("dal", help="dalların ana dala göre durumu (lazygit Y)")
@@ -255,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("klasor", nargs="?", default=".")
     t.add_argument("--derinlik", type=int, default=3)
     t.add_argument("--ekle", action="store_true")
+    t.add_argument("--atla", nargs="+", metavar="AD", help="girilmeyecek klasör adları")
     k = alt.add_parser("temizle", help="ana dala girmiş worktree ve dalları listele (--evet: sil)")
     k.add_argument("yol", nargs="?", default=".")
     k.add_argument("--evet", action="store_true")
@@ -294,8 +301,21 @@ def main(argv: list[str] | None = None) -> int:
             pr = c.proje_cikar(args.ad_veya_yol)
             print(f"çıkarıldı: {pr.ad} ({pr.yol})")
             return 0
+        if args.komut in ("arsivle", "arsivden"):
+            pr = c.proje_arsivle(args.ad_veya_yol, arsiv=args.komut == "arsivle")
+            print(f"{'arşivlendi' if pr.arsiv else 'geri getirildi'}: {pr.ad} ({pr.yol})")
+            return 0
+        if args.komut == "kopyalar":
+            for g in c.worktree_grupla([c.proje_ozeti(pr) for pr in c.projeleri_oku() if pr.yerel]):
+                if len(g["kopyalar"]) < 2:
+                    continue
+                print(f"{g['proje']} · {g['ana_yol']}")
+                for k in g["kopyalar"]:
+                    print(f"  {'!' if k['uyari'] else ' '} {k['dal'] or '(dal yok)':<36} {k['yol']}"
+                          + ("  · kaydedilmemiş iş var, kimse çalışmıyor" if k["uyari"] else "  · kullanılıyor" if k["kullanimda"] else ""))
+            return 0
         if args.komut == "liste":
-            projeler = c.projeleri_oku()
+            projeler = [p for p in c.projeleri_oku(arsivli=args.arsiv) if p.arsiv == args.arsiv]
             if not projeler:
                 print(f"(kayıtlı proje yok; eklemek için: pano ekle <yol>) · {c.ayar_dosyasi()}")
             for pr in projeler:
@@ -306,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.komut == "dal":
             return komut_dal(os.path.abspath(args.kok), args.dal)
         if args.komut == "tara":
-            return komut_tara(os.path.abspath(args.klasor), args.derinlik, args.ekle)
+            return komut_tara(os.path.abspath(args.klasor), args.derinlik, args.ekle, args.atla)
         if args.komut == "temizle":
             return komut_temizle(os.path.abspath(args.yol), args.evet)
         if args.komut == "gecmis":

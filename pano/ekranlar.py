@@ -227,6 +227,7 @@ class TaramaEkrani(ModalScreen[tuple[list[str], str] | None]):
         with Vertical(classes="kutu"):
             yield Label("Depo tara: klasör altında (3 seviye) git depolarını bul, seçtiklerini ekle")
             yield Input(value=varsayilan_tarama_klasoru(), id="klasor")
+            yield Input(placeholder="Girilmeyecek klasör adları, virgülle (isteğe bağlı): arsiv, yedek", id="atla")
             yield Static("Enter: tara", id="tarama-durum", classes="alt-not")
             yield SelectionList[str](id="bulunan")
             yield from devir_kutulari()
@@ -235,14 +236,15 @@ class TaramaEkrani(ModalScreen[tuple[list[str], str] | None]):
                 yield Button("Vazgeç", id="iptal")
 
     @on(Input.Submitted, "#klasor")
+    @on(Input.Submitted, "#atla")
     def tara(self) -> None:
         self.query_one("#tarama-durum", Static).update("taranıyor…")
-        self.tarama_isi(self.query_one("#klasor", Input).value.strip())
+        self.tarama_isi(self.query_one("#klasor", Input).value.strip(), self.query_one("#atla", Input).value.split(","))
 
     @work(thread=True, exclusive=True)
-    def tarama_isi(self, klasor: str) -> None:
+    def tarama_isi(self, klasor: str, atla: list[str]) -> None:
         try:
-            bulunan = e.depolari_tara(c.yerel_yol(klasor) or klasor)
+            bulunan = e.depolari_tara(c.yerel_yol(klasor) or klasor, atla=atla)
         except c.Hata as hata:
             self.app.call_from_thread(self.query_one("#tarama-durum", Static).update, Text(str(hata), style="red"))
             return
