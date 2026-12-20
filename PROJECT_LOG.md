@@ -228,3 +228,9 @@
 - Change — Asistan ve model ailesi başlıkları altında dönemleri karşılaştırmalı göster.
 - Logic — Ortak ölçüm zamanı başlıkta, farklı ölçümler ve yenilenme saatleri ilgili dönemde yer alır.
 - Debt — Model ailesi için bilinen dönem son ekleri ayrılır. Bilinmeyen etiketler aynen gösterilir.
+
+### [2026-12-20] GitHub güvenlik ve açık kaynak hazırlığı
+
+- Change — Depo ve git geçmişi sır için tarandı (yalnızca maskeleme düzenli ifadeleri çıktı). `REHBER.md` içindeki kişisel kullanıcı yolu genel örnekle değişti. `LICENSE` (MIT), `SECURITY.md`, `.github/dependabot.yml`, `codeql.yml` (depo herkese açılınca çalışır) ve `sir-taramasi.yml` (gitleaks) eklendi, README'ye lisans bölümü girdi.
+- Logic — Herkese açmadan önce asgari koruma: bağımlılık ve action güncellemesi, kod taraması, sır taraması, özel açık bildirimi.
+- Debt — Workflow'lar GitHub'da henüz çalışmadı. Depoda Dependabot alarmları, gizli anahtar koruması ve `main` dal koruması GitHub ayarlarından elle açılmalı. Lisans seçimi (MIT) kullanıcı onayına açık.

@@ -19,7 +19,7 @@ Komutlar PowerShell'de, Git Bash'te ve WSL'de aynıdır. Kurulumdan sonra ilk ke
 ## 1. İlk kez: projeleri panoya ekle
 
 ```powershell
-pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
+pano ekle "C:\Users\kullanici\Documents\Godot Projects\project"
 ```
 
 - İstediğin klasörü ver; worktree verirsen ana depo eklenir.
@@ -31,7 +31,7 @@ pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
 - Zaten kayıtlı bir projede `pano ekle` (yol ya da ad ile) yalnızca eksik devir dosyalarını tamamlar. Panoda eksikleri olan projenin Ne yapmalı? sütununda "devir dosyaları eksik: i ile kur" yazar; `i` onay sorup kurar.
 - Proje içindeysen yol vermene gerek yok: `cd` ile gir, `pano ekle` yaz.
 - Klasör henüz git deposu değilse `pano ekle` uyarır ve terminalde "Burada git deposu oluşturulsun mu?" diye sorar; `e` dersen `git init -b main` yapar, ardından ekler. Sormadan yapmak için `pano ekle --depo-yap`, yalnızca depo yapmak için `pano depo`. Dosyalara dokunulmaz, commit atılmaz; ilk commit'i lazygit'te yaparsın. Ev klasörü ve sürücü kökü depo yapılmaz. Panoda `a` ile eklerken de aynı soru çıkar.
-- Bir klasördeki bütün depoları bulmak için: `pano tara C:\Users\Timucin\Documents` (yalnızca listeler; `--ekle` ile yenilerin hepsini ekler). Panoda `T` aynı işi, seçtiklerini ekleyerek yapar.
+- Bir klasördeki bütün depoları bulmak için: `pano tara C:\Users\kullanici\Documents` (yalnızca listeler; `--ekle` ile yenilerin hepsini ekler). Panoda `T` aynı işi, seçtiklerini ekleyerek yapar.
 - Liste Windows'ta ve WSL'de ortaktır. Birinde eklediğin proje diğerinde de görünür.
 - `pano liste` kayıtlı projeleri gösterir. `pano cikar project` projeyi listeden çıkarır, dosyalara dokunmaz. Panoda: `a` ekle (devir kutusu ve altındaki "yalnızca bu bilgisayarda" kutusu işaretli gelir), `x` çıkar.
 

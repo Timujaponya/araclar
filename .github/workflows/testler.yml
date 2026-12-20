@@ -29,4 +29,5 @@ jobs:
       - run: python -m unittest discover -s devir
       - run: python -m unittest discover -s pano
       - run: python -m unittest discover -s bakim
+      - run: python -m unittest discover -s tools/surumler
       - run: python -m unittest test_kur.py test_asistanlar.py test_pencere.py
