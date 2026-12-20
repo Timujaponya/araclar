@@ -362,13 +362,41 @@ class SozlesmeTestleri(Temel):
                 with self.assertRaises(ValueError):
                     sinif(self.kok, olmayan="x")
 
+    def test_claude_hesap_kotasi(self):
+        import io, json, time
+        from unittest.mock import patch
+        sinif = o.ADAPTORLER["claude"]
+        veri = {"five_hour": {"utilization": 23.0, "resets_at": "2026-12-20T23:00:00.123456+00:00"},
+                "seven_day": {"utilization": 41.4, "resets_at": "2026-12-25T10:00:00Z"}, "seven_day_opus": None}
+        self.assertEqual(sinif.hesap_kotasi(veri), [o.Kota("5 saat", 23, 1797807600), o.Kota("Haftalık", 41, 1798192800)])
+        ayar = self.kok / "claude-ayar"
+        ayar.mkdir()
+        s = sinif(self.kok)
+        with patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(ayar)}):
+            with self.assertRaises(RuntimeError):
+                s.liste("kota")  # oturum dosyası yok
+            (ayar / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {
+                "accessToken": "gizli", "expiresAt": (time.time() + 3600) * 1000}}), encoding="utf-8")
+            istekler = []
+
+            def ac(istek, timeout):
+                istekler.append(istek)
+                return io.BytesIO(json.dumps(veri).encode())
+            with patch("urllib.request.urlopen", ac):
+                self.assertEqual(s.liste("kota")[0].kullanilan, 23)
+            self.assertIsNone(s.kanal)  # Claude süreci açılmadı, mesaj gönderilmedi
+            self.assertEqual(istekler[0].get_header("Authorization"), "Bearer gizli")
+            (ayar / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {
+                "accessToken": "gizli", "expiresAt": (time.time() - 60) * 1000}}), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "süresi"):
+                s.liste("kota")
+
     def test_listeler_ve_secenek(self):
         s = self.ac("claude", [], {"initialize": {"commands": [{"name": "devir"}], "models": [{"value": "opus"}]},
                                    "mcp_status": {"mcpServers": [{"name": "m", "status": "connected"}]}}, efor="high")
         self.assertEqual([s.liste(x)[0].ad for x in ("skill", "model", "mcp")], ["devir", "opus", "m"])
         self.assertIn("--effort", SahteKanal.son.komut)
-        with self.assertRaises(ValueError):
-            s.liste("kota")  # Claude kotayı yalnız yanıt akışında bildirir
+        self.assertIn("kota", type(s).ozellikler())  # akış dışında hesap uç noktasından okunur
         s = self.ac("codex", [], {**CodexTestleri.YANIT, "skills/list": {"data": [{"skills": [{"name": "devir"}]}]},
                                   "account/rateLimits/read": {"rateLimits": {"primary": {"usedPercent": 4, "windowDurationMins": 300}}}})
         self.assertEqual((s.liste("skill")[0].ad, s.liste("kota")), ("devir", [o.Kota("5 saat", 4)]))

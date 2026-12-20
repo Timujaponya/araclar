@@ -28,6 +28,7 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
       { ad: 'yerel', baslik: 'Yerel AI', yerel: true, kurulu: true, modlar: ['sor'] }],
     modlar: [{ ad: 'sor', baslik: 'Sor' }, { ad: 'tam_otomatik', baslik: 'Tam otomatik' }], ayar: { mod: 'sor', asistan: {} } }, sohbet, liste,
     asistan_durumu: { asistanlar: [{ ad: 'a', kurulu: true, eforlar: [] }, { ad: 'yerel', kurulu: true, eforlar: [] }] }, mobil_durum: { acik: false },
+    kota_yenile: { a: 'ok' },
     is_durumu: { aktif: [{ no: 1, tur: 2, ajan: 'a', yol: proje.yol, hal: 'bekliyor', zaman: 1797790000 }],
       testler: ['/deneme'], devirler: [{ no: 1, ajan: 'a', yol: proje.yol, baslik: 'Kota doldu. Asistan devraldı.', zaman: 1797790000 }] },
     kota_yenile: { a: 'ok', yerel: 'akis' },

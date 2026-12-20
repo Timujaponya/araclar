@@ -241,6 +241,12 @@
 - Logic: Kullanıcının bilgisayarında Serve kapalıydı; `tailscale serve` hata vermeden etkinleştirme linki yazıp beklediği ve çıktı atıldığı için pencere çalışmayan adresi gösteriyordu.
 - Debt: Serve açıldıktan sonra gerçek telefonla uçtan uca denenmedi.
 
+### [2026-12-20] Claude kotası Yenile ile güncelleniyor
+
+- Change: Claude adaptörüne `kota_oku` eklendi (hesap kullanım uç noktası, modele mesaj yok). Pencere açıkken `KOTA_ARALIGI` tanımlı asistanlar (Claude: 5 dk) `kota_yoklamasini_baslat` ile kendiliğinden okunur; çalışan asistan atlanır. **Yenile** düğmesi ve `kota_yenile` işlemi main'deki ortak sürümdür (Codex), Claude artık orada `akis` yerine `ok` döner. main ile birleştirmede PR'ın ayrı `kota_yenile` sürümü ve Kullanım açılışındaki otomatik sorgu bırakıldı, yoklama main'in okuma yoluna taşındı ve `test_kota_yoklamasi` eklendi.
+- Logic: Claude kotayı yalnızca yanıt akışında (`rate_limit_event`) bildiriyordu; Araçlar dışında kullanılan Claude'un kotası saatlerce eski kalabiliyordu. Aynı iş için iki ayrı API tutulmasın diye main'deki arayüz korundu.
+- Debt: Uç nokta belgelenmemiş ve sık sorguda 429 dönebilir; aralık bu yüzden 5 dakika. macOS'ta anahtar zincirindeki oturum okunmaz. Gerçek hesapla Windows'ta denenmedi.
+
 ### [2026-12-20] Asistanların kendi sohbet geçmişi ve Ayarlar → Sohbetler
 
 - Change: Sol menüye **Asistan geçmişi** eklendi. Claude Code, Codex ve Antigravity'nin bu bilgisayardaki sohbetleri başlık ve içerikte aranır, önizlenir ve Araçlar'a alınır. Alınan sohbet aynı asistan oturumuyla sürer. Araçlar sohbetleri Claude'da `--name`, Codex'te `thread/name/set` ile başlığıyla görünür. Antigravity sohbetleri her turdan sonra `~/.gemini/antigravity-cli` ana kaydına kopyalanır. Ayarlar'a sohbet arama, seçme, yeniden adlandırma ve toplu silme bölümü eklendi, Görünüm ayarları alt alta dizildi. Linux’ta 147 kök Python testi (2 atlandı), devir, pano ve bakım paketleri, 25 akış ve 2 Chromium ekran testi geçti. Ekran gerçek sunucuyla Chromium'da denendi: Claude ve Antigravity kayıtları ile Codex 0.179.0 `app-server` geçmişi listelendi, arandı, alındı.

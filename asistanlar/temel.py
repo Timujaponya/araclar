@@ -149,6 +149,8 @@ class Oturum:
     GORSEL = False   # True: tur(), self.gorseller içindeki dosyaları mesajla birlikte gönderir
     gorseller = ()
     LISTELER = {"skill": "skiller", "mcp": "mcpler", "model": "modeller", "kota": "kota_oku"}
+    KANALSIZ = ()    # asistan süreci açılmadan okunabilen listeler, ör. ("kota",)
+    KOTA_ARALIGI = 0  # saniye; >0 ise pencere açıkken kota bu aralıkla kendiliğinden okunur
 
     def __init__(self, kok, mod="sor", kimlik=None, model=None, kayit=None, mcp=None, ad=None, **secenekler):
         self.mod_denetle(mod)
@@ -195,7 +197,7 @@ class Oturum:
             if self.calisiyor:
                 raise RuntimeError("Asistan çalışırken liste okunamaz.")
             try:
-                if self.kanal is None:
+                if self.kanal is None and ad not in self.KANALSIZ:
                     self.baslat()
                 return getattr(self, self.LISTELER[ad])()
             except Exception:

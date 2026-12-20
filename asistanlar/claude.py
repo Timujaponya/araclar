@@ -2,7 +2,11 @@
 import json
 import os
 import re
+import time
+import urllib.error
+import urllib.request
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 from .temel import (RET, RISKLI_KOMUTLAR, BEKLEME, DisSohbet, Izin, Kota, KotaBitti, Oge, Oturum, Secenek, altinda,
@@ -63,6 +67,9 @@ class ClaudeOturumu(Oturum):
     DENENEN = "2.1.335"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh", "max"))}
     KIPLER = {"planla": "plan", "sor": "manual", "duzenle": "acceptEdits", "otomatik": "auto"}
+    KANALSIZ = ("kota",)
+    KOTA_ARALIGI = 300  # Claude kotayı yalnızca bir yanıtta bildirir; arada hesap uç noktasından okunur
+    KOTA_ADRESI = "https://api.anthropic.com/api/oauth/usage"
 
     @classmethod
     def gecmis_listesi(cls):
@@ -219,6 +226,47 @@ class ClaudeOturumu(Oturum):
                 if not akti and olay.get("result"):
                     yield "metin", olay["result"]
                 return
+
+    @staticmethod
+    def ayar_klasoru():
+        return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+    def kota_oku(self):
+        """Claude Code'un kendi oturum anahtarıyla hesabın kullanım bilgisini okur. Mesaj göndermez, kota harcamaz.
+        Anahtar dosyada yoksa (macOS anahtar zinciri) ya da süresi geçtiyse okunamaz; bir sonraki yanıt günceller."""
+        try:
+            oturum = json.loads((self.ayar_klasoru() / ".credentials.json").read_text(encoding="utf-8"))["claudeAiOauth"]
+        except (OSError, ValueError, KeyError, TypeError):
+            raise RuntimeError("Claude oturum bilgisi bulunamadı.") from None
+        anahtar, bitis = oturum.get("accessToken"), oturum.get("expiresAt")
+        if not anahtar or (isinstance(bitis, (int, float)) and bitis / 1000 < time.time()):
+            raise RuntimeError("Claude oturum anahtarının süresi geçmiş; Claude bir kez çalışınca yenilenir.")
+        istek = urllib.request.Request(self.KOTA_ADRESI, headers={
+            "Authorization": f"Bearer {anahtar}", "anthropic-beta": "oauth-2025-04-20",
+            "Content-Type": "application/json", "User-Agent": "araclar"})
+        try:
+            with urllib.request.urlopen(istek, timeout=15) as yanit:
+                return self.hesap_kotasi(json.loads(yanit.read().decode("utf-8")))
+        except (urllib.error.URLError, OSError, ValueError) as hata:
+            raise RuntimeError(f"Claude kotası okunamadı: {hata}") from None
+
+    @staticmethod
+    def hesap_kotasi(veri):
+        """Hesap uç noktası: {"five_hour": {"utilization": 23.0, "resets_at": "...Z"}, "seven_day": {...}}"""
+        adlar = {"five_hour": "5 saat", "seven_day": "Haftalık"}
+        sonuc = []
+        for a, ad in adlar.items():
+            p = veri.get(a)
+            if not isinstance(p, dict) or not isinstance(p.get("utilization"), (int, float)):
+                continue
+            yenilenme = None
+            if p.get("resets_at"):
+                try:
+                    yenilenme = int(datetime.fromisoformat(re.sub(r"\.\d+", "", str(p["resets_at"])).replace("Z", "+00:00")).timestamp())
+                except ValueError:
+                    pass
+            sonuc.append(Kota(ad, round(p["utilization"]), yenilenme))
+        return sonuc
 
     @staticmethod
     def kota(bilgi):
