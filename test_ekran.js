@@ -73,6 +73,12 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.locator('#marka').click();
   await p.locator('.son-projeler .satir').first().click();
   await p.locator('.sohbet-karsila .arazi').waitFor();
+  const durum = p.locator('#sohbetler .sohbet .bekliyor').first();
+  assert.ok(await durum.evaluate(e => {
+    const stil = getComputedStyle(e);
+    return stil.color === getComputedStyle(document.querySelector('#sohbetler h2')).color &&
+      stil.fontWeight === '400' && getComputedStyle(e, '::before').content !== 'none';
+  }));
   await p.locator('#proje').click();
   await p.getByRole('searchbox', { name: 'Proje ara' }).fill('ikinci');
   assert.equal(await p.locator('#proje-menu > button:visible').count(), 1);
