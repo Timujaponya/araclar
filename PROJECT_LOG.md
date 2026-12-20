@@ -120,3 +120,9 @@
 - Change: Üst çubuk sadeleşti. Devret asistan seçiciyi açıyor. Sohbetler duruma göre gruplanıyor. Son projeler, proje araması, simgeli mesaj kutusu, ayar kısayolları, proje kartları ve otomatik ortak not kaydı eklendi. Windows'ta 270 Python testinden 269'u geçti, biri atlandı. 24 JavaScript testi ve Edge ekran testi geçti.
 - Logic: Sık kullanılan işlemler görünür kaldı. Kayıtlı test komutu artık sohbet açmadan da çalışıyor. Sonuç olayları ilgili proje kartını güncelliyor.
 - Debt: Yerel WSL disk kilidi nedeniyle doğrulanamadı. Edge testi örnek sohbet verileri kullanıyor.
+
+### [2026-12-20] Sohbet penceresinde akıcılık ve geri bildirim
+
+- Change: Yeni gelen tur bir kez kayarak gelir. Menüler hafif büyüyerek açılır. "Çalışıyor…" yerine üç nokta ve geçen süre, yanıt akarken satır sonunda imleç görünür. Uygula düğmesi basılınca dönen gösterge gösterir, sonra üstte kısa bir bildirim çıkar; Geri al da bildirim verir. Proje ekranı ve bekleyen işler yüklenirken iskelet kartlar görünür. Gönder boşken soluk, durdur düğmesi kırmızı yerine koyu. Kenar çubuğundaki "plan" durum simgesinin ayrı satıra düşmesi (genel `.plan` kuralı) ve sürekli yanan mesaj kutusu çerçevesi düzeltildi. Linux'ta 26 JavaScript testi (yeni: canlı tur süresi ve tek seferlik kayma) ve Chromium ekran testi geçti.
+- Logic: Arayüz işlevi değişmeden daha akıcı hissettirmek için. Sohbet her olayda yeniden çizildiğinden kayma yalnızca tur sayısının arttığı çizimde verilir. Hareketi azalt açıksa animasyon ve geçişler kapanır. Satır içi `style` CSP'ye takıldığı için iskelet boyları sınıfla verilir.
+- Debt: Geçen süre turun bu pencerede ilk görüldüğü andan sayılır; sayfa yenilenirse sıfırdan başlar. Windows/Edge'de ve gerçek asistanlarla denenmedi.
