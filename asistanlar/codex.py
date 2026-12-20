@@ -28,11 +28,15 @@ class CodexOturumu(Oturum):
     KIPLER = {"planla": ("on-request", "read-only"), "sor": ("untrusted", "read-only"),
               "duzenle": ("untrusted", "workspace-write")}
 
-    def baslat(self):
+    def _baglan(self):
         self.kanal = self.kanal_ac("app-server")
         self.kanal.istek("initialize", {"clientInfo": {"name": "araclar", "version": "0.7.0"},
                                         "capabilities": {"experimentalApi": True}})
         self.yaz({"method": "initialized", "params": {}})
+
+    def baslat(self):
+        if self.kanal is None:
+            self._baglan()
         onay, alan = self.KIPLER[self.mod]
         ayar = {"cwd": str(self.kok), "approvalPolicy": onay, "approvalsReviewer": "user", "sandbox": alan}
         if self.mcp:
@@ -123,7 +127,14 @@ class CodexOturumu(Oturum):
                 for m in self.kanal.istek("model/list", {})["data"] if not m.get("hidden")]
 
     def kota_oku(self):
-        return self.kota(self.kanal.istek("account/rateLimits/read", {})["rateLimits"])
+        gecici = self.kanal is None
+        try:
+            if gecici:
+                self._baglan()  # Kota sorgusu için sohbet açma.
+            return self.kota(self.kanal.istek("account/rateLimits/read", {})["rateLimits"])
+        finally:
+            if gecici:
+                self.kapat()
 
     @staticmethod
     def kota(limit):

@@ -4,13 +4,13 @@
 
 | Alan | Kaynak ve görev |
 |---|---|
-| Başlatma | `araclar.py` menü, doktor ve terminal raporları, `ortak_menu.py` ortak ekranlar, `kur.py` kurulum |
+| Başlatma | `tools/surumler/secici.py` ortak test ve iş dalları, `araclar.py` menü, doktor ve terminal raporları, `ortak_menu.py` ortak ekranlar, `kur.py` kurulum |
 | Git ve projeler | `pano/cekirdek.py`, `komutlar.py`, `arayuz.py`, `ekranlar.py`, `gitislem.py`, `gitekran.py` |
 | Skills | `pano/skill.py` kütüphane ve kurulum, `pano/skill_ekrani.py` seçimler |
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `ollama.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (Araçlar simgesi ve tema renkleri, genel bakış, görev kuyruğu, sohbet ve yazma kısayolları, kategorili ayarlar, mobil eşleştirme ve onaylar, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
+| Sohbet | `pencere/merkez.py` hesap kotası yenileme, `pencere/web/pencere.js` proje seçimini kaldırma,, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (Araçlar simgesi ve tema renkleri, genel bakış, görev kuyruğu, sohbet ve yazma kısayolları, kategorili ayarlar, mobil eşleştirme ve onaylar, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
 | Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
@@ -204,3 +204,9 @@
 - Özgün temalar main üzerinde. Test dalında ayarlar ve genel bakış üzerindeki tekrarlı kutular azaltıldı.
 - Windows seçicisi, dal başına profil ve test penceresinden dal değiştirme eklendi.
 - Test profili, asistan hesabını veya proje dosyalarını yalıtmaz. Yeni sunucu sürümlerinde profil yolu eşlemesi kontrol edilmeli.
+
+### [2026-12-20] Ortak test sürümü ve kota yenileme
+
+- Change — Ortak test tabanı, proje seçimini kaldırma, panel ve kullanım ekranlarından elle kota okuma eklendi.
+- Logic — Proje kaydını silmeden seçimi temizle. Aynı yüzde tekrar ölçülürse son doğrulama zamanını güncelle.
+- Debt — Claude kotası yalnız sohbet akışından okunuyor.

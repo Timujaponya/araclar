@@ -117,3 +117,5 @@ Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `tes
 ### Windows test başlatıcısı
 
 `tools/surumler/kur.ps1` seçiciyi LocalAppData altında araclar-test dizinine kopyalar. secici.py yerel test/* ve main kaynaklarından geçici çalışma kopyası üretir. Yalnız o kopyada profil yolları ayrılır ve kenar çubuğuna seçici eklenir. /dal-sec yalnız masaüstü sunucusunun oturum denetiminden sonra sabit seçiciyi açar. Prod, main dalındaki kur.py ile kurulur.
+
+Ortak test sürümü test/base dalıdır. Seçici bunu test etiketiyle gösterir. kota_yenile, kurulu adaptörlerden bağımsız sorgu destekleyenleri ayrı bağlantılarda okur. Codex oturum açmadan initialize ve account/rateLimits/read kullanır. Başarılı okumalar kota olayı ve raporla gösterilir.

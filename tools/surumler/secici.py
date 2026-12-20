@@ -38,7 +38,7 @@ def dallar(kok):
             if git(yol, "status", "--porcelain", "--", *ALAN):
                 calisma = Path(yol)
         sonuc[ad] = (sha, calisma)
-    return dict(sorted(sonuc.items(), key=lambda d: (d[0] == "main", d[0] == "test/base")))
+    return dict(sorted(sonuc.items(), key=lambda d: (d[0] != "test/base", d[0] == "main")))
 
 
 def kopyala(kok, kaynak, hedef):
@@ -73,7 +73,7 @@ def hazirla(hedef, ad, profil):
     web = hedef / "pencere/web"
     sayfa = web / "index.html"
     metin = sayfa.read_text("utf-8")
-    etiket = html.escape(ad)
+    etiket = "test" if ad == "test/base" else html.escape(ad)
     metin = metin.replace("<title>Araçlar</title>", f"<title>TEST · {etiket}</title>")
     metin, adet = re.subn(r'<nav id="yan"[^>]*>', lambda m: m[0] +
         f'<button id="dal-sec" title="Dal değiştir" translate="no">TEST · {etiket} ⇄</button>', metin, count=1)
@@ -100,7 +100,10 @@ document.getElementById('dal-sec').onclick = async () => {
 
 def calistir(kok, ad, adres=False):
     kaynak = dallar(kok)[ad]
-    profil = BETIK.parent / "profiller" / hashlib.sha256(ad.encode()).hexdigest()[:16]
+    # Yeniden adlandırılan arayüz dalının mevcut test sohbetlerini koru.
+    eski = "test/feature-test-debug"
+    anahtar = {"test/ui": eski, eski: "yeni:" + eski}.get(ad, ad)
+    profil = BETIK.parent / "profiller" / hashlib.sha256(anahtar.encode()).hexdigest()[:16]
     profil.mkdir(parents=True, exist_ok=True)
     os.environ["PANO_AYAR"] = str(profil / "projeler.json")
     with tempfile.TemporaryDirectory(prefix="araclar-test-", ignore_cleanup_errors=True) as tmp:
@@ -146,26 +149,29 @@ def secici(kok, secili=""):
     bilgi = tk.Label(w, bg=zemin, fg=soluk, justify="left", font=("Segoe UI", 10))
     bilgi.pack(side="left")
     veri = dallar(kok)
+    adlar = {"test" if ad == "test/base" else ad: ad for ad in veri}
+    if secili == "test/base":
+        secili = "test"
     def guncelle(*_):
         sec = liste.curselection()
         if not sec:
             bilgi.config(text="Eşleşen dal yok")
             return
-        sha, yol = veri[liste.get(sec[0])]
+        sha, yol = veri[adlar[liste.get(sec[0])]]
         bilgi.config(text=sha[:8] + ("   ·   Yerel değişiklikler dahil" if yol else "   ·   Kayıtlı sürüm") +
                      "\nHer dal ayrı bir test profili kullanır.")
     def filtre(*_):
         liste.delete(0, "end")
-        adlar = [ad for ad in veri if ara.get().casefold() in ad.casefold()]
-        liste.insert("end", *adlar)
-        i = adlar.index(secili) if secili in adlar else 0
+        bulunan = [ad for ad in adlar if ara.get().casefold() in ad.casefold()]
+        liste.insert("end", *bulunan)
+        i = bulunan.index(secili) if secili in bulunan else 0
         liste.selection_set(i)
         liste.activate(i)
         liste.see(i)
         guncelle()
     def ac(*_):
         if liste.curselection():
-            ad = liste.get(liste.curselection()[0])
+            ad = adlar[liste.get(liste.curselection()[0])]
             subprocess.Popen([sys.executable, "-I", str(BETIK), str(kok), ad, "--ac"], cwd=kok)
             w.destroy()
     tk.Button(w, text="Sürümü aç   →", bg=vurgu, fg=zemin, relief="flat", cursor="hand2",

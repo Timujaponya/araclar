@@ -3,6 +3,11 @@
 // İki noktayla biten anahtar, ardından ne gelirse gelsin metnin başı için de kullanılır.
 // Burada olmayan metin Türkçe kalır. Mesajlar, yanıtlar ve dosya içerikleri çevrilmez.
 const EN = {
+  'Kullanımı ve kotaları yenile': 'Refresh usage and limits', 'Sorgulanabilecek hesap yok.': 'No accounts available.',
+  'Proje seçimini kaldır': 'Clear project selection', 'Genel bakışa dön': 'Back to overview',
+  'Yenileniyor…': 'Refreshing…', 'Hesap kotaları sorgulanıyor…': 'Checking account limits…',
+  'Sohbet sırasında güncellenir': 'Updates during chat', 'Güncellendi': 'Updated',
+  'Okunamadı, son ölçüm korundu': 'Unavailable, last reading retained',
   'Düşük kota eşiği': 'Low quota threshold', 'Eşiğe gelince': 'At the threshold',
   'Yalnızca uyar': 'Only warn', 'Sor ve asistan öner': 'Ask and suggest an assistant', 'Gönderimi engelle': 'Block sending',
   'Proje klasörü aç': 'Open project folder',

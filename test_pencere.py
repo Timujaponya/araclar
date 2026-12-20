@@ -367,6 +367,23 @@ class MerkezTestleri(Temel):
             self.assertEqual(len(m.sohbet(no)["turlar"]), 1)
             self.assertEqual(m.sohbet(no)["ajan"], "sahte")
 
+    def test_kota_yenile(self):
+        m = self.ac()
+        class Okuyan(Sahte):
+            def kota_oku(self):
+                return [Kota("Hafta", 30, 500)]
+        with patch.dict(merkez.ADAPTORLER, {"sahte": Okuyan}), patch("pencere.merkez.shutil.which", return_value="python"):
+            self.assertEqual(m.islem("kota_yenile", {}), {"sahte": "ok", "ikinci": "akis"})
+            m.db.execute("UPDATE kota_gecmisi SET zaman=zaman-100, yenilenme=0")
+            m.kota_yenile()
+            son = merkez.son_kota_olcumleri(m.db)["sahte"][0]
+            self.assertEqual(son["yenilenme"], 500)
+            self.assertEqual(son["okundu"], m.kotalar["sahte"][0]["okundu"])
+            with patch.object(Okuyan, "kota_oku", side_effect=RuntimeError):
+                self.assertEqual(m.kota_yenile()["sahte"], "hata")
+            self.assertEqual(son, merkez.son_kota_olcumleri(m.db)["sahte"][0])
+            self.assertFalse(Sahte.gelen)
+
     def test_kota_ve_plan(self):
         m = self.ac()
         no = m.gonder("kota", yol=str(self.kok), ajan="sahte")["no"]

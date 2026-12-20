@@ -30,6 +30,7 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
     asistan_durumu: { asistanlar: [{ ad: 'a', kurulu: true, eforlar: [] }, { ad: 'yerel', kurulu: true, eforlar: [] }] }, mobil_durum: { acik: false },
     is_durumu: { aktif: [{ no: 1, tur: 2, ajan: 'a', yol: proje.yol, hal: 'bekliyor', zaman: 1797790000 }],
       testler: ['/deneme'], devirler: [{ no: 1, ajan: 'a', yol: proje.yol, baslik: 'Kota doldu. Asistan devraldı.', zaman: 1797790000 }] },
+    kota_yenile: { a: 'ok', yerel: 'akis' },
     kullanim: { olcumler: [{ ajan: 'a', model: 'Test Model', adet: 3, girdi: 42, cikti: 5, usd: 0.3, fiyatli: 1, tokenli: 2 }], toplam: 3, sohbet: 2, olculen: 2, sure: 8, durumlar: { tamam: 2, aktif: 1, durdu: 0, eksik: 0 },
       ajanlar: { a: 2, yerel: 1 }, gunler_ajan: { a: { '2026-12-19': 1, '2026-12-20': 1 }, yerel: { '2026-12-19': 0, '2026-12-20': 1 } }, projeler: { '/deneme': 3 }, gunler: { '2026-12-19': 1, '2026-12-20': 2 },
       kotalar: { a: [{ ad: 'Hafta', kullanilan: 25, okundu: 1797790000 }] } },
@@ -64,6 +65,8 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   assert.match(await p.locator('.panel-olcum').textContent(), /2,5/);
   await p.setViewportSize({ width: 360, height: 640 });
   assert.ok(await p.locator('#govde').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await p.locator('#panel-yenile').click();
+  await p.getByText(/Sohbet sırasında güncellenir/).waitFor();
   await p.locator('.panel-is').first().click();
   await p.locator('.kart-alt .ana').waitFor();
   await p.setViewportSize({ width: 1280, height: 800 });
@@ -74,6 +77,10 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.getByRole('searchbox', { name: 'Proje ara' }).fill('ikinci');
   assert.equal(await p.locator('#proje-menu > button:visible').count(), 1);
   await p.keyboard.press('Escape');
+  await p.locator('#proje').click();
+  await p.getByText('Proje seçimini kaldır', { exact: true }).click();
+  assert.equal(await p.evaluate(() => localStorage.getItem('proje')), null);
+  await p.locator('.son-projeler .satir').first().click();
   await p.locator('#mesaj').fill('İncele');
   await p.locator('#dosya-kisayol').click();
   await p.locator('#skill-menu button').first().click();
@@ -113,6 +120,10 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.locator('#kullanim').click();
   await p.getByText('Kalan %75').waitFor();
+  const kotaIstegi = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().islem === 'kota_yenile');
+  await p.locator('#rapor-yenile').click();
+  await kotaIstegi;
+  await p.getByText(/Sohbet sırasında güncellenir/).waitFor();
   await p.getByText('Token ve maliyet', { exact: true }).waitFor();
   assert.match(await p.locator('.maliyet-satir').innerText(), /47 token/);
   assert.match(await p.locator('.maliyet-satir').innerText(), /1\/3/);

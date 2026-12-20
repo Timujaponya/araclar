@@ -365,7 +365,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
                 "gecis_ozeti", "durum_satiri", "test_ozeti", "ara", "istem_yaz", "proje_bilgi_oku", "proje_bilgi_yaz",
                 "acilis_dogrula", "rapor", "karne", "pano_gorunumu", "git_yardimci", "ortak_not_oku", "ortak_not_yaz",
                 "kart_islem", "asistan_oner", "dal_ac", "duzenle_gonder", "geri_al_onizle", "denetim_gecmisi",
-                "gecici_izinleri_iptal", "hata_raporu_paketle", "proje_yeniden_bagla", "dosya_ara", "kota_gecmisi", "kullanim", "is_durumu", "yerel_denetle",
+                "gecici_izinleri_iptal", "hata_raporu_paketle", "proje_yeniden_bagla", "dosya_ara", "kota_gecmisi", "kota_yenile", "kullanim", "is_durumu", "yerel_denetle",
                 "proje_ekrani", "kayip_projeler", "rol_sec", "vscode_ac", "coklu_sor", "ek_yukle", "ek_sil", "ek_oku", "taslak_bilgi", "test_calistir",
                 "gorsel_fark", "yedek_al", "yedek_yukle", "yedek_vazgec", "is_planlari", "is_bol", "is_plani_kaydet",
                 "is_parcasi_basla", "is_parcasi_bitti", "is_plani_sil", "kapsam", "sinanabilir", "testi_sina", "sinamayi_durdur",
@@ -391,6 +391,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
         self.tarayici = Tarayici(self.klasor)
         self.tarayici_sahibi = None  # tarayıcıyı en son kullanan sohbet; ekran görüntüleri ona gider
         self.arac_onbellek, self.skill_satirlari = {}, []
+        self.kota_sorgusu = threading.Lock()
         self.yerel_olcum = {}
         self.canlilar, self.oturumlar, self.kotalar = {}, {}, {}
         self.coklular, self.testler, self.sinamalar = {}, {}, {}  # birkaç asistana sorulan sohbetler; çalışan test süreçleri
@@ -1433,9 +1434,34 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
             return devam
         if not c.kota_geldi and "kota" in ADAPTORLER[c.ajan].ozellikler():  # akışta bildirmeyen asistan
             try:
-                self._kota(c.ajan, oturum_ac(c.ajan, c.kok, kayit=self.klasor).kota_oku())
+                with oturum_ac(c.ajan, c.kok, kayit=self.klasor) as oturum:
+                    self._kota(c.ajan, oturum.kota_oku())
             except Exception:
                 pass  # kota bilgisi yardımcıdır, sohbeti etkilemez
+
+    def kota_yenile(self):
+        """Canlı sohbet kanalını kullanmadan her hesabı bir kere sorgula."""
+        def oku(ajan):
+            if "kota" not in ADAPTORLER[ajan].ozellikler():
+                return "akis"
+            try:
+                with oturum_ac(ajan, self.klasor, kayit=self.klasor) as oturum:
+                    sonuc = oturum.kota_oku()
+            except Exception:
+                return "hata"
+            if not sonuc:
+                return "hata"
+            self._kota(ajan, sonuc)
+            return "ok"
+
+        if not self.kota_sorgusu.acquire(blocking=False):
+            raise Hata("Kota sorgusu zaten sürüyor.")
+        try:
+            ajanlar = [a for a in gorunenler() if not ADAPTORLER[a].YEREL and shutil.which(ADAPTORLER[a].KOMUT)]
+            with ThreadPoolExecutor(max_workers=4) as havuz:
+                return dict(zip(ajanlar, havuz.map(oku, ajanlar)))
+        finally:
+            self.kota_sorgusu.release()
 
     def _kota(self, ajan, kotalar):
         if not kotalar:
@@ -1448,10 +1474,12 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
             with self.db:
                 self.db.execute("DELETE FROM kota_gecmisi WHERE zaman<?", (zaman - 90 * 86400,))
                 for k in kotalar:
-                    son = self.db.execute("SELECT kullanilan FROM kota_gecmisi WHERE ajan=? AND ad=? ORDER BY id DESC LIMIT 1",
+                    son = self.db.execute("SELECT id,kullanilan FROM kota_gecmisi WHERE ajan=? AND ad=? ORDER BY id DESC LIMIT 1",
                                           (ajan, k.ad)).fetchone()
-                    if son and son[0] == int(k.kullanilan):
-                        continue  # yalnızca değişimler saklanır
+                    if son and son["kullanilan"] == int(k.kullanilan):
+                        self.db.execute("UPDATE kota_gecmisi SET zaman=?, yenilenme=? WHERE id=?",
+                                        (zaman, int(k.yenilenme or 0), son["id"]))
+                        continue  # Aynı yüzde için son doğrulama zamanını sakla.
                     self.db.execute(
                         "INSERT INTO kota_gecmisi(ajan, ad, kullanilan, yenilenme, zaman) VALUES (?,?,?,?,?)",
                         (ajan, k.ad, int(k.kullanilan), int(k.yenilenme or 0), zaman),

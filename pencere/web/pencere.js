@@ -834,8 +834,9 @@ function panelCiz(kutu, projeler, ac) {
       sayac('devam', 'Devam edilebilir', kalan.length + kartlar.length, devamAc)),
     h('div', { class: 'panel-grid' },
       h('div', { class: 'panel-kolon' }, kuyruk, bolum('Son projeler', ac, projeler)),
-      bolum('Asistanlar', h('button', { class: 'dugme kucuk-dugme', type: 'button', onclick: dene(kullanimAc) }, 'Kullanım'),
-        h('small', { class: 'soluk' }, 'Kalan kota · son ölçüm'), d.asistanlar.map(a => panelAsistan(a, canli)))));
+      bolum('Asistanlar', h('div', { class: 'alan' }, yenileDugmesi('panel-yenile'),
+        h('button', { class: 'dugme kucuk-dugme', type: 'button', onclick: dene(kullanimAc) }, 'Kullanım')),
+        h('small', { class: 'soluk' }, 'Kalan kota · son ölçüm'), kotaBilgi(), d.asistanlar.map(a => panelAsistan(a, canli)))));
 }
 
 function ilkAcilis(kutu) {
@@ -1547,6 +1548,30 @@ function panoCiz() {
 
 // --- kullanım ---
 let kullanimSira = 0;
+function yenileDugmesi(id) {
+  return h('button', { class: 'dugme kucuk-dugme', type: 'button', id, disabled: !!d.kotaSorgusu,
+    'aria-label': 'Kullanımı ve kotaları yenile', onclick: dene(hesapYenile) }, d.kotaSorgusu ? 'Yenileniyor…' : 'Yenile');
+}
+function kotaBilgi() {
+  if (!d.kotaSorgusu && !d.kotaSonuc) return '';
+  const sonuc = { ok: 'Güncellendi', hata: 'Okunamadı, son ölçüm korundu', akis: 'Sohbet sırasında güncellenir' };
+  const metin = Object.entries(d.kotaSonuc || {}).map(([a, durum]) => asistan(a).baslik + ' · ' + cevir(sonuc[durum]));
+  return h('div', { class: 'soluk kucuk', role: 'status' }, d.kotaSorgusu ? 'Hesap kotaları sorgulanıyor…'
+    : metin.length ? ham(metin.join('  /  ')) : 'Sorgulanabilecek hesap yok.');
+}
+async function hesapYenile() {
+  if (d.kotaSorgusu) return;
+  d.kotaSorgusu = true;
+  d.kotaSonuc = null;
+  govdeCiz();
+  try {
+    d.kotaSonuc = await iste('kota_yenile');
+    if (d.ekran === 'kullanim' && !d.isGorunumu) await kullanimYukle();
+  } finally {
+    d.kotaSorgusu = false;
+    if (d.ekran === 'panel' || (d.ekran === 'kullanim' && !d.isGorunumu && d.rapor)) govdeCiz();
+  }
+}
 async function kullanimAc(canli = false, isTur = '') {
   taslakSakla();
   Object.assign(d, { ekran: 'kullanim', isGorunumu: canli === true, isAra: '', isTur, bekleyenFiltre: null, filtre: { gun: 0, ajan: '', yol: '' }, rapor: null });
@@ -1646,7 +1671,7 @@ function kullanimCiz() {
     sec('gun', 'Dönem', [[0, 'Tüm zamanlar'], [1, 'Bugün'], [7, 'Son 7 gün'], [30, 'Son 30 gün'], [90, 'Son 90 gün']]),
     sec('ajan', 'Asistan', [['', 'Tüm asistanlar'], ...Object.keys(v.ajanlar).map(a => [a, ham(asistan(a).baslik)])]),
     sec('yol', 'Proje', [['', 'Tüm projeler'], ...Object.keys(v.projeler).map(y => [y, ham(projeAdi(y))])]),
-    h('button', { class: 'dugme', id: 'rapor-yenile', onclick: dene(() => kullanimYukle()) }, 'Yenile'));
+    yenileDugmesi('rapor-yenile'));
   const kart = (ad, ...icerik) => h('section', { class: 'bolum' }, h('h2', {}, ad), ...icerik);
   const not = (...metin) => h('div', { class: 'soluk kucuk' }, ...metin);
   const metrik = (ad, deger) => h('div', {}, not(ad), h('strong', {}, deger));
@@ -1702,7 +1727,7 @@ function kullanimCiz() {
       not(say(r.adet), ' ', 'istek', r.tokenli ? [' · ', say(r.girdi + r.cikti), ' token'] : null,
         ' · ', 'Ücret kapsamı', ' ', r.fiyatli + '/' + r.adet))),
     not('Yalnızca bildirilen tahminler toplanır. Abonelik ve elektrik giderleri dahil değildir.'));
-  kutu.replaceChildren(sekmeler, filtreler, metrikler,
+  kutu.replaceChildren(sekmeler, filtreler, kotaBilgi(), metrikler,
     kart(f.gun ? 'Günlük istekler' : 'Günlük istekler · Son 30 gün',
       tepe ? grafik : not('Bu dönemde tarihli istek yok.'),
       tepe ? h('div', { class: 'eksen' }, gunAdi(gunler[0][0]), h('span', {}, 'Zirve', ' · ', say(tepe)), gunAdi(gunler.at(-1)[0])) : null,
@@ -2305,6 +2330,13 @@ function projeSec(yol) {
   duzenleKapat(); taslakSakla();
   const araclarda = d.ekran === 'araclar', projede = d.ekran === 'proje-ekrani';
   Object.assign(d, { no: null, sohbet: null, yol, araclar: null });
+  if (!yol) {
+    localStorage.removeItem('proje');
+    ikinciSohbetAc(null);
+    yeni();
+    el('panel').click();
+    return;
+  }
   localStorage.setItem('proje', yol);
   taslakYukle();
   if (araclarda) araclarAc(); else if (projede) projeEkraniAc(); else yeni();
@@ -2320,15 +2352,17 @@ el('proje').onclick = () => {
   const ara = h('input', { type: 'search', class: 'girdi', placeholder: 'Proje ara', 'aria-label': 'Proje ara' });
   const satirlar = d.projeler.map(p => menuOgesi(projeEtiketi(p), d.sohbetler.find(s => s.yol === p.yol)?.baslik || p.yol,
     p.yol === d.yol, () => projeSec(p.yol), { on: projeHarfi(p) }));
+  const kaldir = d.yol && menuOgesi('Proje seçimini kaldır', 'Genel bakışa dön', false, () => projeSec(null));
   ara.oninput = () => {
     const sorgu = arama(ara.value.trim());
+    if (kaldir) kaldir.hidden = !!sorgu;
     d.projeler.forEach((p, i) => { satirlar[i].hidden = !arama(p.ad + ' ' + p.yol).includes(sorgu); });
   };
   ara.onkeydown = e => {
     if (e.key === 'Enter' && !e.isComposing) satirlar.find(b => !b.hidden)?.click();
   };
   yol.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); dene(klasorEkle)(yol.value); } };
-  menuAc('proje', [ara, ...satirlar,
+  menuAc('proje', [ara, ...(kaldir ? [kaldir] : []), ...satirlar,
     h('div', { class: 'ekle-klasor' }, h('strong', {}, 'Klasör ekle'), yol, h('div', {}, h('button', { type: 'button', class: 'dugme', onclick: dene(() => klasorEkle(yol.value)) }, 'Ekle'),
       h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { const s = await iste('klasor_sec'); if (s.yol) await klasorEkle(s.yol); }) }, 'Gözat')))]);
   if (!el('proje-menu').hidden && satirlar.length) ara.focus();

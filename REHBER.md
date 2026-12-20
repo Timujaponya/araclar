@@ -493,3 +493,7 @@ Masaüstündeki **Araçlar Prod**, main dalından son kurulan sürümü açar. *
 Testte sol üstteki dal adına tıklayınca seçici tekrar açılır. Diğer dal ayrı pencerede açılır. Aynı dal zaten açıksa mevcut oturum kullanılır. Yeniden yüklemek için o dalı tepsiden de kapatıp sunucunun kapanmasını bekle.
 
 Her dalın sohbetleri, tercihleri ve proje listesi ayrıdır. Asistan hesapları ve seçtiğin gerçek proje dosyaları ortaktır. Yalnızca güvendiğin dalları çalıştır. Test seçicisini güncellemek için test dalında PowerShell ile `./tools/surumler/kur.ps1` çalıştır.
+
+Seçicide **test**, ortak `test/base` dalını açar. İşe göre `test/ui` ve `test/proje-kota` gibi dallar bu tabandan ayrılır. Eski arayüz denemelerinin profili `test/ui` adıyla korunur.
+
+Proje menüsünde **Proje seçimini kaldır** genel bakışa döner. Asistanlar bölümünde veya Kullanım ekranında **Yenile** ile Codex ve Antigravity hesaplarını sorgulayabilirsin. Claude son ölçümünü sohbet sırasında bildirir. Başarısız sorgu eski ölçümün saatini değiştirmez.
