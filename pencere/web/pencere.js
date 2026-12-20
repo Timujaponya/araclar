@@ -492,7 +492,9 @@ function degisenKarti(oge, tur, son) {
   const olcut = h('select', { 'aria-label': 'İnceleme ölçütü' },
     ['Genel', 'Hata riski', 'Test kapsamı', 'Performans', 'Erişilebilirlik'].map(ad => h('option', {}, ad)));
   return h('section', { class: 'kart', 'data-atla': 'fark' }, h('div', { class: 'kart-ust' },
-    h('span', { class: 'durum' }, simge('tamam'), h('span', {}, h('strong', {}, oge.geri_alindi ? 'Geri alındı' : 'Değişti'), ' ', oge.sayi === 1 ? oge.dosyalar[0] : `${oge.sayi} dosya`)),
+    h('span', { class: 'durum' }, simge('tamam'), h('span', {}, h('strong', {}, oge.geri_alindi ? 'Geri alındı' : 'Değişti'), ' ', oge.sayi === 1 ? oge.dosyalar[0] : `${oge.sayi} dosya`,
+      oge.bicimlenen?.length ? h('span', { class: 'soluk', title: oge.bicimlenen.join(', ') }, ` · ${oge.bicimlenen.length} ${cevir('dosya biçimlendirildi')}`) : null,
+      oge.hatalar?.length ? h('span', { class: 'sorun', title: oge.hatalar.join('\n') }, ` · ${cevir('biçimlendirilemedi')}`) : null)),
     oge.geri && !oge.geri_alindi ? h('button', { type: 'button', class: 'dugme', disabled: !!canli(), onclick: dene(() => geriAl(tur.no, son)) }, son ? (oge.geri_alinan ? 'Kalanları geri al' : 'Geri al') : 'Bu yanıttan öncesine dön') : null,
     oge.yinele ? h('button', { type: 'button', class: 'dugme', disabled: !!canli(), title: 'Geri almayı iptal et, değişiklikleri yeniden uygula', onclick: dene(async () => { await iste('yinele', { no: d.no, tur: tur.no }); tost('Değişiklikler yeniden uygulandı'); }) }, 'Yinele') : null),
     oge.geri && !oge.geri_alindi && son && oge.sayi > 1 && oge.sayi === oge.dosyalar.length ? dosyaSecimi(oge, tur) : null,
@@ -1770,6 +1772,10 @@ function testBolumu(v) {
   return h('section', { class: 'bolum' }, h('h2', {}, 'Test komutu'), h('p', { class: 'soluk kucuk' }, 'Bir yanıt dosya değiştirince bu komut kendiliğinden çalışır, sonucu sohbetin üstünde görünür. Boş bırakırsan çalışmaz.'),
     h('div', { class: 'alan' }, komut, kaydet, calistir),
     t.ileti ? h('p', { role: 'status' }, t.ileti) : null,
+    h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: !!v.bilgi.bicimle, onchange: dene(async e => {
+      v.bilgi = await iste('proje_bilgi_yaz', { yol, bicimle: e.target.checked });
+      tost(v.bilgi.bicimle ? 'Değişen dosyalar yanıttan sonra biçimlendirilecek' : 'Biçimlendirme kapatıldı');
+    }) }), ' ', 'Yanıttan sonra değişen dosyaları projenin biçimlendiricisiyle düzelt (Prettier, Ruff, Black, gofmt, rustfmt…)'),
     v.git ? h('details', { open: !!(v2 || t.aday) }, h('summary', {}, 'Test kalitesini ölç'),
       h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { t.kapsam = await iste('kapsam', { yol }); projeCiz(); }) }, 'Değişen satırların kapsamı'),
       v.bilgi.test_komutu ? h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { t.aday = await iste('sinanabilir', { yol }); t.sinama = null; projeCiz(); }) }, 'Testler hatayı yakalıyor mu?') : null) : null,

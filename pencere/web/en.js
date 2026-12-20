@@ -16,6 +16,8 @@ const EN = {
   'Sırada ne var?': "What's next?", 'Ne üzerinde çalışalım?': 'What should we work on?',
   'Model seçimi': 'Model selection', 'Kota sınırı': 'Quota threshold',
   'Bu asistan için kullanılabilir skill yok.': 'No skills available for this assistant.',
+  'dosya biçimlendirildi': 'files formatted', 'biçimlendirilemedi': 'formatting failed', 'Değişen dosyalar yanıttan sonra biçimlendirilecek': 'Changed files will be formatted after each reply', 'Biçimlendirme kapatıldı': 'Formatting turned off',
+  'Yanıttan sonra değişen dosyaları projenin biçimlendiricisiyle düzelt (Prettier, Ruff, Black, gofmt, rustfmt…)': 'After a reply, format changed files with the project’s formatter (Prettier, Ruff, Black, gofmt, rustfmt…)',
   'Referanslar': 'References', 'ad: klasör yolu. Mesajda @ad klasörü, @ad/dosya o dosyayı ekler.': 'name: folder path. In a message, @name adds the folder and @name/file adds that file.',
   'Proje komutu': 'Project command',
   'Yinele': 'Redo', 'Geri almayı iptal et, değişiklikleri yeniden uygula': 'Cancel the undo and apply the changes again', 'Değişiklikler yeniden uygulandı': 'Changes applied again', 'Geri alındı. İsteğin yazma kutusuna kondu.': 'Undone. Your request is back in the message box.',

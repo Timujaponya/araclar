@@ -30,7 +30,7 @@ from asistanlar.gecis import Sohbet
 from baglanti import gizli_surec_secenekleri
 from pano import cekirdek
 
-from . import gelismis, gerial, git_analiz, ileri, isakisi, isler, kayit, ozel_komut, sifrele, talimatlar, temizlik, vscode_kopru, yardimci
+from . import bicim, gelismis, gerial, git_analiz, ileri, isakisi, isler, kayit, ozel_komut, sifrele, talimatlar, temizlik, vscode_kopru, yardimci
 from .dis_gecmis import DisGecmisEk
 from .gorevler import GorevEk
 from .isplani import PlanEk
@@ -673,7 +673,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
     def proje_bilgi_oku(self, yol):
         """Sabitlenen dosyalar, karar kaydı, bağlantılar ve ortak terimler (C64, C65, C67·C68)."""
         hedef = str(Path(yol).resolve())
-        varsayilan = {"sabit_dosyalar": [], "kararlar": [], "baglantilar": [], "terimler": [], "test_komutu": "", "referanslar": []}
+        varsayilan = {"sabit_dosyalar": [], "kararlar": [], "baglantilar": [], "terimler": [], "test_komutu": "", "referanslar": [], "bicimle": False}
         with self.kilit:
             r = self.db.execute("SELECT veri FROM proje_bilgi WHERE yol=?", (hedef,)).fetchone()
             if not r and (ana := ana_klasor(hedef)):  # ayrı çalışma kopyası, kendi bilgisi yazılana kadar ana klasörünkini kullanır
@@ -681,9 +681,11 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
         return {**varsayilan, **(json.loads(r["veri"]) if r else {})}
 
     def proje_bilgi_yaz(self, yol, sabit_dosyalar=None, kararlar=None, baglantilar=None, terimler=None, test_komutu=None,
-                        referanslar=None):
+                        referanslar=None, bicimle=None):
         hedef = str(Path(yol).resolve())
         veri = self.proje_bilgi_oku(hedef)
+        if bicimle is not None:
+            veri["bicimle"] = bool(bicimle)
         if referanslar is not None:  # @ad ile mesaja eklenen dış klasörler (OpenCode'un referanslarından)
             temiz = {}
             for r in referanslar:
@@ -1344,6 +1346,15 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
         self.db.execute("UPDATE tur SET model=coalesce(?,model), girdi=?, cikti=?, usd=? WHERE id=?",
                         (model, bilgi.get("girdi"), bilgi.get("cikti"), bilgi.get("usd"), tur))
 
+    def _bicimle(self, c, once):
+        """Proje ekranında açıksa bu yanıtta değişen dosyaları biçimlendirir; {"bicimlenen", "hatalar"} ya da None."""
+        if not once or c.inceleme or not self.proje_bilgi_oku(c.kok).get("bicimle"):
+            return None
+        degisen = [y for y in gerial.degisenler(c.kok, once, gerial.goruntu(c.kok))[0]
+                   if (once.get("dosyalar") or {}).get(y) != "?" and not self._gizli_dosya(c.kok, y)]
+        sonuc = bicim.uygula(c.kok, degisen) if degisen else None
+        return {k: v for k, v in sonuc.items() if v} if sonuc else None
+
     def _ozet_hazirla(self, no, sohbet, kadar, metin):
         """Geçmiş sınıra yaklaşınca baş kısmın özetini yerel modelle önceden yazar. Yerel model yoksa
         geçişte önceki isteklerin listesi kullanılır; buluttaki asistanın kotası harcanmaz."""
@@ -1568,6 +1579,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
             durum = "Durduruldu"
         self._resimler(no, c)
         self._adim_bitir(no, c, durum)
+        bicim_sonucu = self._bicimle(c, once) if durum == "tamam" and not c.iptal else None
         sonra = gerial.goruntu(c.kok)
         kesinti_ref = None
         if durum.startswith("Hata"):
@@ -1582,7 +1594,8 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
                 sonra_d = set((sonra or {}).get("dosyalar", {}))
                 silinenler = sorted(once_d - sonra_d)
                 self._oge(no, c, {"tur": "degisen", "dosyalar": yollar[:50], "sayi": len(yollar), "geri": olur,
-                                  "geri_alindi": False, "silinen_gruplar": yardimci.silme_grupla(silinenler) if len(silinenler) > 1 else []})
+                                  "geri_alindi": False, "silinen_gruplar": yardimci.silme_grupla(silinenler) if len(silinenler) > 1 else [],
+                                  **(bicim_sonucu or {})})
             dosyalar = sorted({*durumu.get("dosyalar", []), *yollar})[:60]
             degisen = {"dosyalar": dosyalar, "test": c.test or durumu.get("test"), "son_ajan": durumu.get("son_ajan") if c.inceleme else c.ajan}
             degisen.update(c.sonuclar, yarim=", ".join(c.komutlar.values()), goruntu=sonra)
