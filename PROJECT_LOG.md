@@ -114,3 +114,9 @@
 - Change: `araclar doktor` kurulu olmayan Gemini CLI ve OpenCode için hata vermiyor. `test_kur.py` geçti.
 - Logic: İsteğe bağlı deneysel asistan yüzünden sağlam kurulum hep 1 koduyla bitiyordu.
 - Debt: Yok.
+
+### [2026-12-20] Sohbet penceresi sadeleştirildi
+
+- Change: Üst çubuktaki Ara, Tema, Odak, Yan yana, Bitti, İndir ve Sil tek **⋯** menüsünde toplandı; arama yan listeye taşındı, dar pencerede menüde **Ara ve çalıştır** var. Yan liste **Seni bekleyenler** ve **Son sohbetler** diye ayrıldı, durum yazı ve noktayla gösteriliyor. Yazma kutusunda dosya ekleme ve dikte simge düğme oldu, Gönder vurgu rengine geçti. Proje seçilmeden Proje ya da Araçlar açılınca hata yerine proje seçici açılıyor; ilk açılışta projeler listesi öne çıktı. Proje ekranı bölümleri kart oldu, üstte özet sayıları var, Git yardımı açıklamalı liste. Ayarlar'da kurulu olmayan asistanın kota ayarları gizlendi. Linux'ta Python testleri (devir, pano, bakım, kök 103) ve 25 JS testi geçti; ekranlar sahte asistanla Chromium'da geniş, dar ve koyu temada denendi.
+- Logic: Kullanıcının onayladığı tasarım önerisine göre sık yapılan işler görünür, seyrek olanlar ihtiyaç anında kalsın diye.
+- Debt: Windows/Edge ve gerçek asistanlarla denenmedi.

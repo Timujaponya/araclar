@@ -235,6 +235,10 @@ a:hover { text-decoration-thickness: 2px; }
 .dugme.ana { background: var(--dugme); border-color: var(--dugme); color: #fff; }
 .dugme.ana:not(:disabled):hover { background: var(--dugme-hover); border-color: var(--dugme-hover); color: #fff; }
 .dugme.sola { justify-content: flex-start; padding: 0 12px; width: 100%; }
+.yan-ust { display: flex; gap: 6px; }
+.yan-ust .dugme.sola { flex: 1; width: auto; min-width: 0; }
+.simge-dugme { width: 44px; flex: none; padding: 0; color: var(--soluk); }
+.simge-dugme:not(:disabled):hover { color: var(--yazi); }
 
 #sohbetler {
   flex: 1;
@@ -279,7 +283,15 @@ a:hover { text-decoration-thickness: 2px; }
   background: var(--vurgu);
 }
 .sohbet[aria-current] span:first-child { font-weight: 650; }
-.sohbet span.bekliyor { color: var(--vurgu); font-weight: 600; }
+.sohbet span.hal { display: flex; align-items: center; gap: 6px; }
+.sohbet span.hal::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; }
+.sohbet span.hal-sende { color: var(--vurgu); font-weight: 600; }
+.sohbet span.hal-sende::before { background: var(--vurgu); }
+.sohbet span.hal-calisiyor::before { background: var(--basari); }
+.sohbet span.hal-yarim::before { border: 1.5px solid var(--soluk); }
+.sohbet span.hal-yok::before { display: none; }
+#sohbetler .grup { margin: 0; padding: 8px 12px 4px; font-size: 12px; font-weight: 600; color: var(--soluk); letter-spacing: .02em; }
+#sohbetler .grup:first-child { padding-top: 2px; }
 
 .yan-alt {
   border-top: 1px solid var(--cizgi);
@@ -681,21 +693,24 @@ textarea::placeholder { color: var(--soluk); opacity: .85; }
 .secici strong { font-weight: 600; }
 .secici .rozet { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
 .secici svg, .proje svg { width: 15px; height: 15px; color: var(--soluk); }
+#dikte { margin-left: auto; }
+#dikte[aria-pressed=true] { color: var(--vurgu); background: var(--vurgu-zemin); }
+.simge.cerceveli { width: 38px; height: 38px; border-color: var(--cizgi); background: var(--yuzey); }
+.simge.cerceveli:not(:disabled):hover { border-color: var(--kenar); background: var(--secili); }
 #gonder {
-  margin-left: auto;
   flex: none;
   width: 40px;
   height: 40px;
   border: 0;
   border-radius: 11px;
-  background: var(--ters);
-  color: var(--ters-yazi);
+  background: var(--dugme);
+  color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: background var(--gecis), transform var(--gecis);
 }
-#gonder:hover { background: var(--ters-hover); }
+#gonder:hover { background: var(--dugme-hover); }
 #gonder:active { transform: scale(.96); }
 #gonder.dur { background: var(--hata); color: #fff; }
 
@@ -733,6 +748,18 @@ textarea::placeholder { color: var(--soluk); opacity: .85; }
 .menu > button:not(:disabled):hover { background: var(--secili); }
 .menu > button > span:not(.rozet) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .menu small { font-size: 13px; color: var(--soluk); overflow-wrap: anywhere; line-height: 1.35; }
+.menu.sag { left: auto; right: 0; width: 280px; }
+#diger-menu { width: min(280px, calc(100vw - 24px)); }
+#diger-menu > button { justify-content: space-between; min-height: 40px; padding: 7px 11px; font-size: 14px; }
+#diger-menu > button > span { flex-direction: row; }
+#diger-menu > button svg { width: 16px; height: 16px; color: var(--soluk); }
+#diger-menu kbd { font: inherit; font-size: 12px; color: var(--soluk); white-space: nowrap; }
+#diger-menu > button[aria-pressed=true] { background: var(--vurgu-zemin); }
+#diger-menu > button[aria-pressed=true] > span::after { content: " ✓"; color: var(--vurgu); font-weight: 700; }
+#diger-menu > .tehlike { color: var(--hata); }
+#diger-menu > .tehlike:not(:disabled):hover { background: var(--hata-zemin); }
+#diger-menu .ayrac { height: 1px; margin: 4px 6px; background: var(--cizgi); flex: none; }
+#diger-menu .ayrac:first-child, #diger-menu .ayrac:has(+ [hidden]:last-child), #diger-menu .ayrac:has(+ .ayrac) { display: none; }
 .ekle-klasor { display: flex; flex-direction: column; gap: 8px; padding: 12px 10px 8px; border-top: 1px solid var(--cizgi); margin-top: 4px; }
 .ekle-klasor input { min-height: 40px; width: 100%; padding: 0 11px; border: 1px solid var(--kenar); border-radius: 9px; background: var(--zemin); }
 .ekle-klasor div { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -820,7 +847,22 @@ textarea.girdi:focus-visible { outline: 2.5px solid var(--vurgu); }
 }
 .menu > .anahtar { padding: 10px 11px; border-top: 1px solid var(--cizgi); border-radius: 0 0 10px 10px; margin-top: 4px; }
 
-.bolum { display: flex; flex-direction: column; gap: 10px; }
+.bolum { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 1px solid var(--cizgi); border-radius: var(--yaricap-l); background: var(--zemin-ust); }
+.bolum > h2 + .soluk { margin-top: -6px; }
+.sayilar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.sayi { display: flex; flex-direction: column; gap: 2px; padding: 11px 14px; border: 1px solid var(--cizgi); border-radius: var(--yaricap-m); background: var(--zemin-ust); }
+.sayi .soluk { font-size: 12.5px; }
+.sayi strong { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.git-liste { box-shadow: none; }
+.git-liste > details > summary { color: var(--vurgu); font-weight: 600; font-size: 13.5px; text-align: center; background: var(--yuzey); }
+.git-liste > details > .git-is { border-top: 1px solid var(--cizgi); }
+.git-is { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 15px; border: 0; background: none; text-align: left; transition: background var(--gecis); }
+.git-is:hover { background: var(--yuzey); }
+.git-is[aria-pressed=true] { background: var(--vurgu-zemin); }
+.git-is > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.git-is strong { font-size: 14px; font-weight: 600; }
+.git-is .soluk { font-size: 12.5px; }
+.git-is .ok { color: var(--soluk); font-size: 18px; }
 .bolum > h2 { margin: 0; }
 .ben-grup { align-self: flex-end; max-width: 78%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .ben-grup .ben { max-width: 100%; }
@@ -842,6 +884,7 @@ tbody th { width: 46%; overflow-wrap: anywhere; }
 section > h2 { margin: 0 0 10px; font-size: 16px; font-weight: 700; letter-spacing: -0.015em; }
 
 @media (min-width: 761px) {
+  #ara-ac { display: none; }
   body.odak #yan { display: none; }
   #mobil-proje { display: none; }
 }

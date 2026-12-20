@@ -200,7 +200,7 @@ Dosya yazma aracı proje dışına ya da `.git` ve asistan ayarı klasörlerine 
 
 ### Mesaj yazarken
 
-- **Dosya ve görsel:** **Dosya ekle** ile seç, pencereye sürükle ya da yapıştır. Bir mesaja en çok 10 dosya, her biri en çok 10 MB eklenebilir. Görseli göndermeden önce **Kırp** ile daraltabilirsin. Görsel okuyamayan asistan dosyanın yalnızca yerini görür.
+- **Dosya ve görsel:** Yazma kutusundaki **+** ile seç, pencereye sürükle ya da yapıştır. Bir mesaja en çok 10 dosya, her biri en çok 10 MB eklenebilir. Görseli göndermeden önce **Kırp** ile daraltabilirsin. Görsel okuyamayan asistan dosyanın yalnızca yerini görür.
 - **Uyarı:** Mesajında ya da eklediğin metin dosyasında asistana talimat gibi yazılmış bir bölüm varsa gönderilmeden önce sorulur.
 - **Benzer iş:** Yazarken kutunun altında benzer eski sohbetler ve uzun konuşmalarda isteğin yaklaşık boyutu görünür. Boyut tahmindir.
 - **Hepsine sor:** Yeni sohbette sorunu yaz, asistan menüsünden **Hepsine sor** bölümünü kullan. Kurulu bütün asistanlar Planla modunda yanıtlar. İstersen bir hakem, kimin yazdığını bilmeden yanıtları karşılaştırır. Her yanıt ayrı kota harcar.
@@ -212,9 +212,9 @@ Onay kartında **Yan yana** eski ve yeni satırları karşılıklı gösterir, *
 
 ### Proje ekranı
 
-Sol alttaki **Proje** seçili projenin özetini, notlarını ve işlerini gösterir.
+Sol alttaki **Proje** seçili projenin özetini, notlarını ve işlerini gösterir. Üstteki sayılar bugünkü commit, commit edilmemiş dosya, süren iş kartı ve seni bekleyen sohbet sayısıdır. Her bölüm ayrı bir kartta durur.
 
-- **Git yardımı** commit mesajı, PR metni, dal adı ve sürüm notu hazırlar, sır ve biçim denetimi yapar. Dosya değiştirmez, commit atmaz.
+- **Git yardımı** commit mesajı, PR metni, dal adı ve sürüm notu hazırlar, sır ve biçim denetimi yapar. Her işlemin altında ne yaptığı yazar; seyrek kullanılanlar **işlem daha** altında katlıdır. Dosya değiştirmez, commit atmaz.
 - **Test:** Komut yazarsan dosya değiştiren her yanıttan sonra kendiliğinden çalışır. Sonuç sohbet başlığının altında görünür. Ayrı çalışma kopyaları ana projenin komutunu kullanır.
 - **Değişen satırların kapsamı** hazır `coverage.json`, `coverage.xml`, `lcov.info` ya da `coverage-final.json` raporunu okur. Raporu kendisi üretmez.
 - **Testler hatayı yakalıyor mu?** geçici bir kopyada seçtiğin dosyaya en çok 5 küçük hata koyar ve testleri her biri için çalıştırır. Kopyada `.git`, sanal ortam ve `node_modules` bulunmaz, testlerin bunlara ihtiyacı varsa sınama yapılamaz.
@@ -229,7 +229,7 @@ Sol alttaki **Proje** seçili projenin özetini, notlarını ve işlerini göste
 - **İkinci görüş:** Değişiklik kartında başka bir asistana **incelesin** de. İnceleme Planla modunda yapılır, sohbetin asistanı değişmez.
 - **Kota:** Asistanın kotası azalınca ya da bitince uyarı çıkar. Asistan kendiliğinden değişmez, sen seçersin.
 
-Her sohbetin devir kartı kendiliğinden tutulur (ör. `claude-s3f2a1`). `devir durum` ile terminalden de görünür ve oradan devralınabilir. Sohbetteki iş tamamsa **Bitti** ile kartı kapat.
+Her sohbetin devir kartı kendiliğinden tutulur (ör. `claude-s3f2a1`). `devir durum` ile terminalden de görünür ve oradan devralınabilir. Sohbetteki iş tamamsa **⋯** menüsündeki **Bitti say** ile kartı kapat.
 
 Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. Klasörde başka biri çalışıyorsa pencere sorar. **Ayrı kopyada çalış**, projenin yanında yeni bir dal ve klasör açar. Commit edilmemiş değişiklikler kopyaya gelmez. Kopyayı işin bitince Pano'nun git ekranından birleştirip silebilirsin.
 
@@ -264,15 +264,17 @@ Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. K
 
 **Gemini CLI ve OpenCode.** Bilgisayarda kuruluysa listede çıkar. İkisi de deneyseldir, gerçek sürümleriyle denenmedi.
 
-Parola koruması kapalıyken sohbetler, her durumda ekler ve ekran görüntüleri `~/.config/araclar` içinde şifrelenmeden saklanır. Çöp kutusu düğmesi bir sohbeti, Ayarlar'daki düğme hepsini kalıcı olarak siler. Pencereyi kapatırsan süren yanıt bitene kadar Araçlar arka planda açık kalır, en çok bir saat bekler. Onay bekleyen iş için pencereyi yeniden aç.
+Parola koruması kapalıyken sohbetler, her durumda ekler ve ekran görüntüleri `~/.config/araclar` içinde şifrelenmeden saklanır. **⋯** menüsündeki **Sohbeti sil** bir sohbeti, Ayarlar'daki düğme hepsini kalıcı olarak siler. Pencereyi kapatırsan süren yanıt bitene kadar Araçlar arka planda açık kalır, en çok bir saat bekler. Onay bekleyen iş için pencereyi yeniden aç.
 
-**Hızlı arama.** Ctrl+K veya büyüteçle işlem, proje yolu ya da tüm projelerdeki sohbet başlıklarını ara. Örneğin `proje ikinci` veya `kayit islem` yaz. Ok tuşlarıyla seç, Enter ile aç, Esc ile taslağına dön. Mesaj içeriğinde de arar.
+**Hızlı arama.** Ctrl+K, yan listedeki büyüteç ya da dar pencerede **⋯** menüsündeki **Ara ve çalıştır** ile işlem, proje yolu ya da tüm projelerdeki sohbet başlıklarını ara. Örneğin `proje ikinci` veya `kayit islem` yaz. Ok tuşlarıyla seç, Enter ile aç, Esc ile taslağına dön. Mesaj içeriğinde de arar.
 
-**Günlük kullanım.** Proje menüsünde son sohbetin başlığı görünür. Aynı adlı projeleri klasör yolundan ayırt edebilirsin. Dar pencerede **Proje** düğmesi listeyi doğrudan açar. Geniş ekranda **Odak** yan listeyi gizler. Pano özetinde **Devral** kartın önizlemesini açar.
+**Günlük kullanım.** Proje menüsünde son sohbetin başlığı görünür. Aynı adlı projeleri klasör yolundan ayırt edebilirsin. Yan listede senden onay, plan onayı ya da devam bekleyen sohbetler **Seni bekleyenler** başlığıyla üstte durur; durum hem yazıyla hem noktayla gösterilir. Proje seçmeden Proje ya da Araçlar ekranını açarsan proje seçici açılır. Dar pencerede **Proje** düğmesi listeyi doğrudan açar.
+
+**⋯ menüsü.** Sohbetin sağ üstündeki **⋯** seyrek kullanılan işleri toplar: **Sohbet içinde ara**, **Odak** (geniş ekranda yan listeyi gizler), **Yan yana**, **Bitti say**, **Markdown olarak indir**, tema ve **Sohbeti sil**. Yalnızca o an kullanılabilenler görünür. Pano özetinde **Devral** kartın önizlemesini açar.
 
 - İlk sohbet için örnek isteğe tıklayıp düzenle. Yanıttan metin seçip **Seçimi alıntıla** ile yazdıklarının sonuna ekle. Yukarı kaydırdığında yanıt akışı okuduğun konumu korur.
 - En az 800 karakterlik son yanıtın altındaki **Kısaca** aynı asistana üç satırlık özet için yeni bir istek gönderir ve kota kullanır.
-- **İndir** konuşmayı kod blokları ve görüntülenen farklarla Markdown olarak kaydeder. Ekran görüntüleri dosyaya eklenmez. Paylaşmadan önce içeriği gözden geçir.
+- **Markdown olarak indir** konuşmayı kod blokları ve görüntülenen farklarla Markdown olarak kaydeder. Ekran görüntüleri dosyaya eklenmez. Paylaşmadan önce içeriği gözden geçir.
 - **Ayarlar** içinde **Modelleri göster** ile listeyi al. Model adının bir bölümünü yazabilir ve **Modelleri yenile** ile listeyi tekrar sorgulayabilirsin.
 - Asistan menüsü oturumdaki son kota ölçümünü, yerel yenilenme saatini ve kalan süreyi gösterir. Güncel veri alınamazsa son bilgi tarihine bak. Sohbet başlığının altında varsa dal, değişen dosya sayısı, son test ve kalan kota görünür. Uzun satırın tamamını görmek için imleci üzerine getir.
 - Komut kartında asistan çalışma klasörünü bildirmediyse proje klasörü gösterilir. Dosya değişikliklerinde ikinci görüş isterken hata riski, test kapsamı, performans veya erişilebilirlik seçebilirsin.

@@ -61,7 +61,8 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.locator('#komutlar').waitFor({ state: 'hidden' });
   assert.equal(await p.locator('#mesaj').inputValue(), 'uzun taslak '.repeat(80));
   assert.equal(await p.locator('#mesaj').evaluate(e => document.activeElement === e), true);
-  await p.locator('#ara').click();
+  await p.locator('#diger').click();
+  await p.locator('#ara-ac').click();
   await ara.press('ArrowDown');
   assert.equal(await ara.getAttribute('aria-activedescendant'), 'sonuc-1');
   await ara.fill('proje ikinci');

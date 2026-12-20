@@ -126,10 +126,12 @@ test('Proje kısayolu, son sohbet ve farklı klasörler', () => {
 
 test('Odak, başlangıç örnekleri ve okuma konumu', () => {
   const { ctx, el, d } = sayfa();
+  const etiket = { textContent: 'Odak' }, ipucu = { textContent: '' };
+  el('odak').querySelector = s => s === 'span' ? etiket : ipucu;
   el('odak').onclick();
-  assert.equal(el('odak').textContent, 'Listeyi göster');
+  assert.equal(etiket.textContent, 'Listeyi göster');
   el('odak').onclick();
-  assert.equal(el('odak').textContent, 'Odak');
+  assert.equal(etiket.textContent, 'Odak');
   d.no = null; d.sohbet = null; d.projeler = [{ yol: d.yol, ad: 'örnek' }];
   ctx.govdeCiz();
   assert.match(yazi(el('icerik')), /Projenin yapısını/);
@@ -401,4 +403,19 @@ test('Ekler gönderilir, sızma uyarısı onaylanınca aynı eklerle yeniden gid
   assert.deepEqual([...giden[0].ekler], ['e1']);
   assert.equal(giden[1]?.sizma_onay, true);
   assert.deepEqual([...giden[1].ekler], ['e1']);
+});
+
+test('Kenar çubuğu bekleyenleri ayırır, projesiz ekran seçiciyi açar', async () => {
+  const { ctx, el, d } = sayfa();
+  d.projeler = [{ yol: 'proje', ad: 'p' }];
+  d.sohbetler = [{ no: 2, yol: 'proje', baslik: 'Biten', ajan: 'a', hal: 'bitti' }, { no: 1, yol: 'proje', baslik: 'Bekleyen', ajan: 'a', hal: 'bekliyor' }];
+  ctx.listeCiz();
+  assert.match(yazi(el('sohbetler')), /Seni bekleyenler · 1.*Bekleyen.*Son sohbetler.*Biten/s);
+  d.yol = null;
+  let acildi = false;
+  el('proje').click = () => { acildi = true; };
+  el('proje-menu').hidden = true;
+  await vm.runInContext('projeEkraniAc', ctx)({ stopPropagation() {} });
+  assert.equal(acildi, true);
+  assert.equal(el('uyari').hidden, true);
 });
