@@ -23,7 +23,7 @@ from pathlib import Path
 from baglanti import ozel_klasor
 
 from .merkez import Hata, Merkez
-from .mobil import Eslesme, tailscale_bul, telefon_islemi
+from .mobil import Eslesme, serve_baslat, surec_bitir, tailscale_bul, telefon_islemi
 from .tepsi import SistemTepsisi
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -223,10 +223,7 @@ class MobilSunucu(ThreadingHTTPServer):
         self.eslesme = Eslesme()
         super().__init__(("127.0.0.1", 0), MobilIstek)
         try:
-            self.surec = subprocess.Popen(
-                [program, "serve", "--https=8443", f"http://127.0.0.1:{self.server_port}"],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.surec = serve_baslat(program, self.server_port)
             threading.Thread(target=self.serve_forever, daemon=True).start()
         except Exception:
             self.server_close()
@@ -240,13 +237,7 @@ class MobilSunucu(ThreadingHTTPServer):
         self.eslesme.kapat()
         self.shutdown()
         self.server_close()
-        if self.surec.poll() is None:
-            self.surec.terminate()
-            try:
-                self.surec.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                self.surec.kill()
-                self.surec.wait()
+        surec_bitir(self.surec)
 
 
 class MobilIstek(Istek):
