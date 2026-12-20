@@ -739,7 +739,13 @@ class Merkez(SohbetEk, PlanEk):
                     turlar[etiket] = r["sayi"]
         git = isler.kartlar_olur(kok)
         bos = {"tarih": "", "commitler": [], "acik_dosyalar": []}
-        return {"yol": str(kok), "git": git, "kopyalar": self._kopyalar(kok) if git else [],
+        with self.kilit:
+            son_test = self.db.execute("SELECT durum FROM test_kaydi WHERE yol=? ORDER BY id DESC LIMIT 1",
+                                       (str(kok),)).fetchone()
+            calisiyor = str(kok) in self.testler
+        return {"yol": str(kok), "git": git, "son_test": son_test["durum"] if son_test else None,
+                "dal": cekirdek.git(kok, "branch", "--show-current", hata_yok=True).strip() if git else "",
+                "test_calisiyor": calisiyor, "kopyalar": self._kopyalar(kok) if git else [],
                 "talimat": gelismis.talimat_esitle(kok, uygula=False)["guncellenen"], "profil": cekirdek.proje_profili(kok), "bilgi": self.proje_bilgi_oku(kok),
                 "not": isakisi.ortak_not_oku(kok) if git else "", "bugun": isakisi.bugunku_degisiklikler(kok) if git else bos,
                 "kilitler": isakisi.kilit_rozetleri(kok) if git else [], "eski": isakisi.eski_kartlar(kok) if git else [],

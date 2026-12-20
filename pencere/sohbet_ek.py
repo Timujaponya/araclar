@@ -268,30 +268,36 @@ class SohbetEk:
             threading.Thread(target=self._test_calistir, args=(no, kok, komut), daemon=True).start()
 
     def _test_calistir(self, no, kok, komut):
+        anahtar = no if no is not None else str(kok)
         with self.kilit:
-            if no in self.testler:
+            if anahtar in self.testler:
                 return
-            self.testler[no] = None
-        self.yayinla(tur="test", sohbet=no, calisiyor=True, komut=komut)
+            self.testler[anahtar] = None
+        self.yayinla(tur="test", sohbet=no, yol=str(kok), calisiyor=True, komut=komut)
         try:
-            kod, cikti, sure = kabukta(komut, kok, TEST_SURESI, lambda s: self.testler.__setitem__(no, s))
+            kod, cikti, sure = kabukta(komut, kok, TEST_SURESI, lambda s: self.testler.__setitem__(anahtar, s))
             if kod is None:
                 cikti += f"\n({TEST_SURESI // 60} dakikada bitmedi, durduruldu.)"
         except OSError as hata:
             kod, cikti, sure = -1, str(hata), 0
         finally:
             with self.kilit:
-                self.testler.pop(no, None)
+                self.testler.pop(anahtar, None)
         if self.acik:
             gecti = kod == 0
             self.test_kaydet(kok, komut, "basarili" if gecti else "basarisiz", sure,
                              "" if gecti else cikti.strip() or f"Çıkış kodu {kod}")
-            self.yayinla(tur="test", sohbet=no, calisiyor=False, gecti=gecti, komut=komut, sure=sure)
+            self.yayinla(tur="test", sohbet=no, yol=str(kok), calisiyor=False, gecti=gecti, komut=komut, sure=sure)
 
-    def test_calistir(self, no):
-        """Projenin test komutunu şimdi çalıştırır."""
-        with self.kilit:
-            kok = Path(self._satir(no)["yol"])
+    def test_calistir(self, no=None, yol=None):
+        """Kayıtlı test komutunu sohbetten veya Proje ekranından çalıştırır."""
+        if no is not None:
+            with self.kilit:
+                kok = Path(self._satir(no)["yol"])
+        elif yol and str(Path(yol).resolve()) in {p["yol"] for p in self.projeler()}:
+            kok = Path(yol).resolve()
+        else:
+            raise Hata("Önce bir proje seç.")
         if not self.proje_bilgi_oku(kok).get("test_komutu"):
             raise Hata("Proje ekranında test komutu yazılmamış.")
         self._yanit_testi(no, kok)

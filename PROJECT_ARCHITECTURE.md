@@ -53,6 +53,8 @@ kur.py                 Bilgisayara kurulum, başlatıcılar ve başarısız gün
 
 Sunucu geri döngü adresini dinler. Pencere anahtarlı JSON isteklerini `/islem` yoluna gönderir. `/olaylar` üzerinden satır satır JSON gelir. Yeniden bağlantıda sohbetin olay numarası eski parçaların tekrar eklenmesini önler. Ctrl+K araması pencereye yüklenmiş projeleri, sohbet başlıklarını ve işlemleri kullanır.
 
+Proje ekranı `proje_ekrani` ile dalı ve son test sonucunu okur. `test_calistir` sohbet numarasıyla veya kayıtlı bir projenin yoluyla çağrılır. İki durumda da sunucuda kayıtlı komut çalışır. Test olayındaki yol, proje kartının ilgili sonucu göstermesini sağlar. Ortak not düzenlemeleri `ortak_not_yaz` çağrısıyla sırayla kaydedilir.
+
 Adaptörler ortak olay türleri üretir. İzin gerektiğinde çekirdek kararı bekler. Asistan değişince geçiş katmanı yeni asistanın görmediği metin geçmişini sınırlandırarak aktarır. Her adaptörün kendi oturum kimliği korunur. Ekran görüntüleri otomatik taşınmaz.
 
 `Merkez`, `SohbetEk` ve `PlanEk` sınıflarını birleştirir. Pencerenin çağırabildiği işlemler `Merkez.ISLEMLER` listesindedir. Deneysel adaptör (`DENEYSEL = True`) yalnızca programı kuruluysa görünür.
