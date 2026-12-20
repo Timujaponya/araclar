@@ -267,7 +267,8 @@ def depo_yap(yol: str, dal: str = "main") -> str:
         raise Hata(f"{kok}: ev klasörü ya da sürücü kökü depo yapılmaz; proje klasörünü ver")
     if (kok / ".git").exists():
         raise Hata(f"{kok}: zaten .git var")
-    r = subprocess.run(["git", "-C", str(kok), "init", "-q", "-b", dal], capture_output=True)
+    r = subprocess.run(["git", "-C", str(kok), "init", "-q", "-b", dal], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0:
         raise Hata(f"git init: {r.stderr.decode('utf-8', 'replace').strip() or 'başarısız'}")
     return str(kok)
@@ -333,7 +334,8 @@ def git(kok: Path | str, *args: str, hata_yok: bool = False) -> str:
         # Windows'un açtığı checkout CRLF içerir; Windows git gibi karşılaştır ki her dosya değişmiş görünmesin.
         on += ["-c", "core.autocrlf=input"]
     try:
-        r = subprocess.run([*on, *args], capture_output=True, env=ortam)
+        r = subprocess.run([*on, *args], capture_output=True, env=ortam,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError as e:
         raise Hata("git bulunamadı") from e
     cikti = r.stdout.decode("utf-8", errors="replace")

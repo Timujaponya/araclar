@@ -90,7 +90,8 @@ def git(kok: Path, *args: str) -> str:
     ek = git_ortami(kok)
     ortam = {**os.environ, **ek} if ek else None
     try:
-        r = subprocess.run(["git", "-C", str(kok), *args], capture_output=True, text=True, encoding="utf-8", env=ortam)
+        r = subprocess.run(["git", "-C", str(kok), *args], capture_output=True, text=True, encoding="utf-8", env=ortam,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError as e:
         raise Hata("git bulunamadı") from e
     if r.returncode != 0:
