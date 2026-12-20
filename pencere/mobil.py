@@ -63,6 +63,61 @@ def tailscale_bul():
     return program, ad
 
 
+SERVE_BEKLEME = 10  # sertifika ilk kez alınırken serve geç yanıt verebilir
+ETKINLESTIR = re.compile(r"https://login\.tailscale\.com/\S+")
+
+
+def serve_baslat(program, port, bekleme=SERVE_BEKLEME):
+    """`tailscale serve`i başlatır ve gerçekten yayına geçtiğini çıktısından anlar.
+
+    Serve tailnet'te kapalıysa komut hata vermeden bir etkinleştirme linki yazıp bekler; o zaman süreci kapatıp
+    linki kullanıcıya gösteririz. Çıktı hiç gelmezse süre sonunda çalışıyor sayılır.
+    """
+    surec = subprocess.Popen([program, "serve", "--https=8443", f"http://127.0.0.1:{port}"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, encoding="utf-8", errors="replace",
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    satirlar, bitti = [], threading.Event()
+
+    def oku():
+        try:
+            for satir in surec.stdout:
+                satirlar.append(satir.strip())
+        except (OSError, ValueError):
+            pass
+        finally:
+            bitti.set()
+
+    threading.Thread(target=oku, daemon=True).start()
+    son = time.monotonic() + bekleme
+    while time.monotonic() < son and not bitti.is_set() and surec.poll() is None:
+        metin = "\n".join(satirlar).lower()
+        if "not enabled" in metin or ETKINLESTIR.search(metin) or "available within your tailnet" in metin \
+                or "proxy http" in metin:
+            break
+        time.sleep(0.1)
+    metin = "\n".join(satirlar)
+    if surec.poll() is not None or "not enabled" in metin.lower() or ETKINLESTIR.search(metin):
+        surec_bitir(surec)
+        if link := ETKINLESTIR.search(metin):
+            raise Hata(f"Tailscale hesabında Serve kapalı. Şu sayfada Serve'ü (sorarsa HTTPS'i de) aç: {link.group(0)} "
+                       "Sonra Telefon bağla'ya yeniden bas.")
+        son_satir = next((s for s in reversed(satirlar) if s), "")
+        raise Hata("Tailscale Serve başlamadı." + (f" Tailscale: {son_satir}" if son_satir else "")
+                   + " Tailscale'in açık ve oturumunun açık olduğunu kontrol et.")
+    return surec
+
+
+def surec_bitir(surec):
+    if surec.poll() is None:
+        surec.terminate()
+        try:
+            surec.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            surec.kill()
+            surec.wait()
+
+
 def telefon_islemi(merkez, ad, veri):
     """Telefonun yapabildiği işlemler ve sunucuya iletilecek alanlar sınırlıdır."""
     if ad == "liste":

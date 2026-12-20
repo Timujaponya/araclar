@@ -1876,7 +1876,12 @@ function mobilBolumu() {
     try {
       bilgi = await iste(ad);
     } catch (e) {
-      if (sira === d.mobilSira) kart.replaceChildren(baslik, h('p', { class: 'hata' }, e.message), dugme('Tekrar dene', 'mobil_durum'));
+      if (sira !== d.mobilSira) return;
+      // Tailscale'in etkinleştirme sayfası tıklanabilir olsun; başka adres bağlantıya dönüşmez.
+      const link = e.message.match(/https:\/\/login\.tailscale\.com\/\S+/)?.[0];
+      kart.replaceChildren(baslik, h('p', { class: 'hata' }, e.message),
+        ...(link ? [h('a', { class: 'dugme', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'Tailscale sayfasını aç')] : []),
+        dugme(link ? 'Telefon bağla' : 'Tekrar dene', link ? 'mobil_ac' : 'mobil_durum'));
       return;
     }
     if (sira !== d.mobilSira || !kart.isConnected) return;

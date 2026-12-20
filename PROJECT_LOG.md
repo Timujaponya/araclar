@@ -233,4 +233,10 @@
 
 - Change — Depo ve git geçmişi sır için tarandı (yalnızca maskeleme düzenli ifadeleri çıktı). `REHBER.md` içindeki kişisel kullanıcı yolu genel örnekle değişti. `LICENSE` (MIT), `SECURITY.md`, `.github/dependabot.yml`, `codeql.yml` (depo herkese açılınca çalışır) ve `sir-taramasi.yml` (gitleaks) eklendi, README'ye lisans bölümü girdi.
 - Logic — Herkese açmadan önce asgari koruma: bağımlılık ve action güncellemesi, kod taraması, sır taraması, özel açık bildirimi.
-- Debt — Workflow'lar GitHub'da henüz çalışmadı. Depoda Dependabot alarmları, gizli anahtar koruması ve `main` dal koruması GitHub ayarlarından elle açılmalı. Lisans seçimi (MIT) kullanıcı onayına açık.
+- Debt — Dependabot uyarıları ve `main` dal koruması (testler ve gitleaks zorunlu) açıldı. Özel depoda GitHub sır taraması ve CodeQL yok, depo herkese açılınca açılabilir.
+
+### [2026-12-20] Mobil erişim: Tailscale Serve kapalıyken açık hata
+
+- Change: `pencere/mobil.py` içine `serve_baslat` ve `surec_bitir` eklendi. `tailscale serve` çıktısı okunuyor; Serve tailnet'te kapalıysa süreç kapatılıp etkinleştirme linki hata olarak dönüyor, pencere linki **Tailscale sayfasını aç** düğmesiyle gösteriyor. Serve hemen çıkarsa son satırı gösteriliyor. `test_pencere.py` içine sahte serve süreçleriyle test eklendi.
+- Logic: Kullanıcının bilgisayarında Serve kapalıydı; `tailscale serve` hata vermeden etkinleştirme linki yazıp beklediği ve çıktı atıldığı için pencere çalışmayan adresi gösteriyordu.
+- Debt: Serve açıldıktan sonra gerçek telefonla uçtan uca denenmedi.

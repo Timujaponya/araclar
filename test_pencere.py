@@ -1501,11 +1501,38 @@ class SunucuTestleri(Temel):
         es.son = 0
         self.assertFalse(es.gecerli(oturum))
 
+    def test_serve_kapaliysa_etkinlestirme_linki_gosterilir(self):
+        from pencere import mobil
+        gercek = subprocess.Popen
+
+        def sahte(kod):
+            return lambda _komut, **ayar: gercek([sys.executable, "-c", kod], **ayar)
+
+        kapali = ("import time; print('Serve is not enabled on your tailnet.'); print('To enable, visit:'); "
+                  "print('         https://login.tailscale.com/f/serve?node=abc', flush=True); time.sleep(30)")
+        with patch.object(mobil.subprocess, "Popen", sahte(kapali)):
+            with self.assertRaises(merkez.Hata) as hata:
+                mobil.serve_baslat("tailscale", 1, bekleme=10)
+        self.assertIn("https://login.tailscale.com/f/serve?node=abc", str(hata.exception))
+        with patch.object(mobil.subprocess, "Popen", sahte("import sys; print('serve: access denied'); sys.exit(1)")):
+            with self.assertRaises(merkez.Hata) as hata:
+                mobil.serve_baslat("tailscale", 1, bekleme=10)
+        self.assertIn("access denied", str(hata.exception))
+        acik = ("import time; print('Available within your tailnet:'); print('https://pc.ornek.ts.net:8443/'); "
+                "print('|-- proxy http://127.0.0.1:1', flush=True); time.sleep(30)")
+        with patch.object(mobil.subprocess, "Popen", sahte(acik)):
+            basla = time.monotonic()
+            surec = mobil.serve_baslat("tailscale", 1, bekleme=10)
+            self.assertLess(time.monotonic() - basla, 8)
+            self.assertIsNone(surec.poll())
+            mobil.surec_bitir(surec)
+            self.assertIsNotNone(surec.poll())
+
     def test_mobil_eslesme_denetime_acik_sohbet(self):
         self.m.klasor_ekle(str(self.kok))
         self.s.pencere_say(1)
         with patch.object(sunucu, "tailscale_bul", return_value=("tailscale", "pc.ornek.ts.net")), \
-                patch.object(sunucu.subprocess, "Popen") as surec:
+                patch.object(sunucu, "serve_baslat") as surec:
             surec.return_value.poll.return_value = None
             mobil = self.s.mobil_islem("mobil_ac")
         sun = self.s.mobil
