@@ -142,7 +142,8 @@ def fetch(kok: str) -> str:
     ortam = {**os.environ, **c.git_ortami(Path(kok)), "GIT_TERMINAL_PROMPT": "0"}
     try:
         r = subprocess.run(["git", "-C", kok, "fetch", "--all", "--quiet"], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", env=ortam, timeout=120)
+                           encoding="utf-8", errors="replace", env=ortam, timeout=120,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired as e:
         raise c.Hata("fetch 2 dakikada bitmedi") from e
     if r.returncode != 0:

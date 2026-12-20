@@ -53,6 +53,8 @@ function gorunum(secim) {
   el('mesaj').value = taslaklar.get(no)?.metin || '';
   el('hal').textContent = 'Sor modu';
   el('yolla').textContent = 'Gönder';
+  el('yolla').classList.remove('dur');
+  el('hal').classList.remove('onay-hal');
   document.querySelector('h1').textContent = no === 0 ? 'Yeni sohbet' : 'Araçlar';
 }
 async function calistir(is) {
@@ -87,21 +89,24 @@ async function yeni() {
 }
 function listeCiz(liste) {
   const kutu = el('icerik');
-  kutu.replaceChildren(dugme('+ Yeni sohbet', yeni, 'dugme ana'));
+  const ust = oge('div', '', 'mobil-ust');
+  ust.append(oge('h2', 'Sohbetler'), dugme('+ Yeni sohbet', yeni, 'dugme ana'));
+  kutu.replaceChildren(ust);
   if (!liste.length) kutu.append(oge('p', 'Henüz sohbet yok.', 'soluk'));
   for (const bekleyen of [true, false]) {
     const grup = liste.filter(s => (s.hal === 'bekliyor') === bekleyen);
     if (!grup.length) continue;
-    kutu.append(oge('h2', bekleyen ? 'Onay bekliyor' : 'Sohbetler'));
+    kutu.append(oge('div', (bekleyen ? 'Onay bekliyor' : 'Son sohbetler') + ' · ' + grup.length, 'ust-etiket' + (bekleyen ? ' onay-hal' : '')));
     for (const s of grup) {
       const b = dugme('', () => gorunum(s.no), 'sohbet');
-      b.append(oge('span', s.baslik), oge('span', [s.proje, s.ajan, s.hal].join(' · '), s.hal));
+      b.append(oge('span', s.baslik), oge('span', [s.proje, s.ajan, bekleyen ? 'Onay bekliyor' : s.hal].filter(Boolean).join(' · '), s.hal));
       kutu.append(b);
     }
   }
 }
 function izinKarti(o) {
-  const kart = oge('section', '', 'kart acik');
+  const kart = oge('section', '', o.karar === 'bekliyor' ? 'kart acik' : 'kart');
+  if (o.karar === 'bekliyor') kart.append(oge('div', 'Onay gerekiyor', 'ust-etiket izin-uyari'));
   kart.append(oge('strong', o.baslik, 'kart-ust'));
   if (o.klasor) kart.append(oge('p', o.klasor, 'soluk'));
   if (o.disarida) kart.append(oge('p', 'Proje dışındaki dosya', 'hata'));
@@ -130,7 +135,9 @@ function sohbetCiz(s) {
   canli = s.turlar.some(t => t.canli);
   let bekliyor = false;
   for (const t of s.turlar) {
-    satirlar.push(oge('p', t.mesaj, 'ben'), oge('strong', t.ajan));
+    const kim = oge('div', '', 'mobil-kim');
+    kim.append(oge('span', (t.ajan || '?').slice(0, 1).toLocaleUpperCase('tr'), 'proje-harf'), oge('strong', t.ajan));
+    satirlar.push(oge('p', t.mesaj, 'ben'), kim);
     for (const o of t.ogeler) {
       if (o.tur === 'izin') {
         bekliyor ||= o.karar === 'bekliyor';
@@ -142,6 +149,8 @@ function sohbetCiz(s) {
   kutu.replaceChildren(...satirlar);
   el('hal').textContent = bekliyor ? 'Onay bekliyor' : canli ? 'Çalışıyor' : s.ajan + ' · Sor modu';
   el('yolla').textContent = canli ? 'Durdur' : 'Gönder';
+  el('yolla').classList.toggle('dur', canli);
+  el('hal').classList.toggle('onay-hal', bekliyor);
   if (kaydir) g.scrollTop = g.scrollHeight;
 }
 async function yenile() {
@@ -196,6 +205,13 @@ el('yazma').onsubmit = e => {
     } finally { el('mesaj').readOnly = false; }
   });
 };
+el('kod').addEventListener('paste', e => {
+  const kod = e.clipboardData?.getData('text').replace(/[\s-]/g, '');
+  if (/^[0-9]{8}$/.test(kod)) {
+    e.preventDefault();
+    el('kod').value = kod;
+  }
+});
 el('geri').onclick = () => calistir(() => gorunum(null));
 el('ayril').onclick = () => calistir(async () => {
   try { await iste('ayril'); } finally { cik(); }
