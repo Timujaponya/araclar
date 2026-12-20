@@ -184,6 +184,20 @@ class DepoTestleri(unittest.TestCase):
         self.assertEqual(1, claude.count("devir:basla"))
         self.assertEqual(1, len(c.projeleri_oku(self.ayar)))
 
+    def test_eski_kuruluma_yalnizca_eksik_mimariyi_ekler(self):
+        kod, cikti = self.pano("ekle", str(self.ana))
+        self.assertEqual(kod, 0, cikti)
+        gunluk = self.ana / "PROJECT_LOG.md"
+        gunluk.write_bytes("Özel günlük\r\n".encode())
+        mimari = self.ana / "PROJECT_ARCHITECTURE.md"
+        mimari.unlink()
+        self.assertEqual(c.devir_eksikleri(self.ana), [mimari.name])
+        kod, cikti = self.pano("ekle", str(self.ana))
+        self.assertEqual(kod, 0, cikti)
+        self.assertTrue(mimari.is_file())
+        self.assertEqual(gunluk.read_bytes(), "Özel günlük\r\n".encode())
+        self.assertEqual(c.devir_eksikleri(self.ana), [])
+
     def test_ekle_varsayilan_yerel_paylasilan_ile_commitlenecek(self):
         git(self.ana, "config", "core.autocrlf", "false")
         (self.ana / "CLAUDE.md").write_text("# Ekip\n", encoding="utf-8")

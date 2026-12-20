@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import webbrowser
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -205,20 +206,44 @@ def main(args=None):
     try:
         klasor = ozel_klasor(Path.home() / ".config" / "araclar")
         kayit = klasor / "pencere.json"
-        url = acik_pencere(kayit)
-        if url:
-            print(url) if a.adres else pencere_ac(url, klasor)
-            return 0
-        merkez = Merkez(klasor)
-    except (RuntimeError, OSError, sqlite3.Error) as hata:
+        # Merkez açılışta çalışan turları yarım sayar. Adres denetimi tek
+        # başına yeterli değil. Ayrı dosyadaki kilit süreç ölünce de kalkar.
+        with closing(sqlite3.connect(klasor / "pencere.kilit", timeout=0)) as kilit:
+            try:
+                kilit.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError as hata:
+                if "locked" not in str(hata):
+                    raise
+                son = time.monotonic() + 2
+                while True:
+                    url = acik_pencere(kayit)
+                    if url:
+                        print(url) if a.adres else pencere_ac(url, klasor)
+                        return 0
+                    if time.monotonic() >= son:
+                        break
+                    time.sleep(0.1)
+                print("Sohbet zaten çalışıyor. Birkaç saniye sonra tekrar dene.", file=sys.stderr)
+                return 1
+            # Önceki sürümler kilit kullanmadan çalışıyor olabilir.
+            url = acik_pencere(kayit)
+            if url:
+                print(url) if a.adres else pencere_ac(url, klasor)
+                return 0
+            return calistir(klasor, kayit, a.adres)
+    except (RuntimeError, OSError, sqlite3.Error, ValueError) as hata:
         print(f"Sohbet açılamadı. {hata}", file=sys.stderr)
         return 1
+
+
+def calistir(klasor, kayit, adres):
+    merkez = Merkez(klasor)
     sunucu = Sunucu(merkez)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     kayit_yaz(kayit, {"port": sunucu.server_port, "anahtar": sunucu.anahtar})
     url = f"http://{sunucu.adres}/#{sunucu.anahtar}"
     try:
-        if a.adres or not pencere_ac(url, klasor):
+        if adres or not pencere_ac(url, klasor):
             print(f"Sohbet bu adreste açık: {url}", flush=True)
         else:
             print("Sohbet penceresi açıldı. Pencereyi kapatınca bu komut da biter.", flush=True)

@@ -62,6 +62,14 @@ class AcpOturumu(Oturum):
                 self.yaz({"jsonrpc": "2.0", "id": olay["id"], "error": {"code": -32601, "message": "Desteklenmeyen istek"}})
             elif ad == "session/update":
                 self.komutlari_al(p["update"])
+                u = p["update"]
+                if u.get("sessionUpdate") in ("tool_call", "tool_call_update"):
+                    komut = (u.get("rawInput") or {}).get("command") if isinstance(u.get("rawInput"), dict) else None
+                    if u.get("kind") == "execute" and not komut:
+                        komut = u.get("title")
+                    durum = {"completed": "başarılı", "failed": "başarısız"}.get(u.get("status"), "başladı")
+                    if komut or durum != "başladı":
+                        yield "komut", (u.get("toolCallId"), komut, durum)
                 if p["update"].get("sessionUpdate") == "agent_message_chunk":
                     yield "metin", p["update"]["content"].get("text", "")
 
@@ -90,7 +98,7 @@ class AcpOturumu(Oturum):
         baslik = arac.get("title") or arac.get("name") or "Araç"
         metin = json.dumps(girdi, ensure_ascii=False, indent=1)
         if arac.get("kind") == "execute":
-            return Izin("komut", str(girdi.get("command") or baslik), metin, ham)
+            return Izin("komut", str(girdi.get("command") or baslik), metin, ham, klasor=girdi.get("cwd"))
         if arac.get("kind") in ("edit", "delete", "move"):
             farklar = [i for i in arac.get("content") or [] if i.get("type") == "diff"]
             yollar = [i["path"] for i in farklar] or [y["path"] for y in arac.get("locations") or []]

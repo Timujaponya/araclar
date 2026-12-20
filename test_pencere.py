@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from asistanlar.temel import Izin, Kota, KotaBitti, Oturum
-from pencere import gerial, isler, merkez
+from pencere import kayit, gerial, isler, merkez, sunucu
 from pencere.sunucu import Sunucu, acik_pencere
 
 
@@ -101,7 +101,70 @@ class Temel(unittest.TestCase):
                                         if o.get("karar") == "bekliyor"), None))
 
 
+class KayitTestleri(Temel):
+    def test_tek_istek_taslak_ve_secili_silme(self):
+        m = self.ac()
+        yol = str(self.kok)
+        m.taslak_yaz(yol, "ilk", "a")
+        m.kapat()
+        m = self.ac()
+        self.assertEqual(m.acilis()["taslaklar"][yol]["metin"], "ilk")
+        sonuc = m.gonder("ilk", yol=yol, ajan="sahte", istek="a")
+        self.assertEqual(m.gonder("ilk", yol=yol, ajan="sahte", istek="a"), sonuc)
+        self.bitir(m)
+        self.assertNotIn(yol, m.acilis()["taslaklar"])
+        m.kapat()
+        m = self.ac()
+        self.assertEqual(m.gonder("ilk", yol=yol, ajan="sahte", istek="a"), sonuc)
+        self.assertEqual(len(Sahte.gelen), 1)
+        m.taslak_yaz(str(sonuc["no"]), "devam", "b")
+        diger = m.gonder("yeni", yol=yol, ajan="sahte", istek="c")
+        self.bitir(m)
+        m.hepsini_sil([sonuc["no"]])
+        self.assertEqual([s["no"] for s in m.liste()["sohbetler"]], [diger["no"]])
+        self.assertFalse(m.acilis()["taslaklar"])
+
+    def test_disk_yazilamazsa_yanit_bellekte(self):
+        m = self.ac()
+        m.db.execute("""CREATE TRIGGER dolu BEFORE UPDATE OF yanit ON tur
+            BEGIN SELECT RAISE(ABORT, 'disk full'); END""")
+        no = m.gonder("merhaba", yol=str(self.kok), ajan="sahte")["no"]
+        self.bitir(m)
+        self.assertEqual(m.sohbet(no)["turlar"][0]["kurtarma"], "bir iki")
+
+    def test_kurtarma_salt_okunur(self):
+        db = self.kayit / "eski.sqlite3"
+        with sqlite3.connect(db) as bag:
+            bag.executescript("""CREATE TABLE sohbet(id INTEGER PRIMARY KEY, yol TEXT, baslik TEXT);
+                CREATE TABLE tur(id INTEGER PRIMARY KEY, sohbet INTEGER, mesaj TEXT, yanit TEXT, ajan TEXT, durum TEXT);
+                INSERT INTO sohbet VALUES(1,'a','ilk'),(2,'b','bozuk'),(3,'c','son');
+                INSERT INTO tur VALUES(1,2,'x',CAST(X'FF' AS TEXT),'a','tamam');""")
+        bag.close()
+        once = db.read_bytes()
+        hedef = self.kayit / "sonuc.jsonl"
+        self.assertEqual(kayit.kurtar(db, hedef), (2, 1))
+        self.assertEqual(db.read_bytes(), once)
+        with self.assertRaises(FileExistsError):
+            kayit.kurtar(db, hedef)
+        with self.assertRaises(sqlite3.Error):
+            kayit.sina(hedef)
+
+
 class MerkezTestleri(Temel):
+    def test_durum_olcut_ve_komut_klasoru(self):
+        m = self.ac()
+        no = m.gonder("selam", yol=str(self.kok), ajan="sahte")["no"]
+        self.bitir(m)
+        bilgi = m.durum_satiri(no)
+        self.assertTrue(bilgi["dal"])
+        self.assertEqual(bilgi["sayi"], 0)
+        m.incele(no, "ikinci", "Test kapsamı")
+        self.bitir(m)
+        self.assertIn("Test kapsamı", Ikinci.gelen[-1])
+        izin = Izin("komut", "ls", klasor="alt")
+        self.assertEqual(merkez.izin_ogesi("1", izin, self.kok)["klasor"], "alt")
+        self.assertTrue(merkez.izin_ogesi("2", Izin("komut", "ls"), self.kok)["varsayilan"])
+
     def test_onay_fark_ve_geri_alma(self):
         m = self.ac()
         no = m.gonder("yaz", yol=str(self.kok), ajan="sahte")["no"]
@@ -188,6 +251,10 @@ class MerkezTestleri(Temel):
         self.bitir(m)
         self.assertIn("kotası doldu", m.sohbet(no)["turlar"][0]["durum"])
         self.assertEqual(m.sohbet(no)["kota"][0]["kullanilan"], 100)
+        son = m.sohbet(no)["kota"]
+        self.assertGreater(son[0]["okundu"], 0)
+        m._kota("sahte", [])
+        self.assertEqual(m.acilis()["kotalar"]["sahte"], son)
         no = m.gonder("plan", yol=str(self.kok), ajan="sahte", mod="planla")["no"]
         self.bitir(m)
         self.assertEqual(m.liste()["sohbetler"][0]["hal"], "plan")
@@ -203,6 +270,8 @@ class MerkezTestleri(Temel):
             INSERT INTO tur VALUES (1, 1, 'İkinci', 'Varsayılan', 'soru', 'yanıt', 'tamam', NULL);""")
         db.close()
         m = self.ac()
+        yedek, = self.kayit.glob("sohbet-yedek-*.sqlite3")
+        self.assertEqual(kayit.sina(yedek), 1)
         s = m.sohbet(1)
         self.assertEqual((s["ajan"], s["turlar"][0]["ogeler"]), ("ikinci", [{"tur": "metin", "metin": "yanıt"}]))
         self.assertEqual(m.acilis()["projeler"][0]["yol"], str(self.kok))
@@ -212,6 +281,57 @@ class MerkezTestleri(Temel):
 
 
 class DevirTestleri(Temel):
+    def test_diger_kopyada_devral_ve_sonradan_degisenleri_goster(self):
+        m = self.ac()
+        m.klasor_ekle(str(self.kok))
+        kopya = Path(isler.kopya_ac(self.kok, "test"))
+        isler.kart_yaz(kopya, "test", "ikinci", "beklemede", gorev="diğer dal")
+        is_, = m.bekleyenler()["isler"]
+        self.assertEqual(Path(is_["yol"]), kopya)
+        no = m.devral(is_["yol"], is_["kart"], "sahte")["no"]
+        self.bitir(m)
+        self.assertEqual(Path(m.sohbet(no)["yol"]), kopya)
+        (kopya / "a.txt").write_text("yeni", encoding="utf-8")
+        self.assertIn("a.txt", " ".join(m.gecis_ozeti(no)["satirlar"]))
+
+    def test_devral_yarisi(self):
+        from concurrent.futures import ThreadPoolExecutor
+        d = isler.devir
+        d.kart_yaz(d.kayit_klasoru(self.kok), "ilk", dict(d.git_bilgisi(self.kok), zaman=d.simdi(), durum="aktif"))
+        basla = threading.Barrier(2)
+
+        def dene(ad):
+            basla.wait(timeout=5)
+            try:
+                d.devral(self.kok, ad, "ilk")
+                return True
+            except d.Hata:
+                return False
+
+        with ThreadPoolExecutor(2) as havuz:
+            self.assertEqual(sum(havuz.map(dene, ["codex", "claude"])), 1)
+        self.assertEqual(self.kartlar()["ilk"]["durum"], "devredildi")
+
+    def test_ozet_komut_surum_degisim_ve_gizleme(self):
+        m = self.ac()
+        c = merkez.Canli(1, self.kok, "ikinci", "sor")
+        c.komut("a", "python -m unittest", "başladı")
+        c.komut("a", None, "başarılı")
+        c.komut("b", "npm run build", "başladı")
+        merkez.Merkez._kart_bitir(c, "xyz", "Durduruldu", "dene", [], c.test, gerial.goruntu(self.kok))
+        (self.kok / "a.txt").write_text("son", encoding="utf-8")
+        yol = str(self.kok)
+        o = m.devral_onizle(yol, "ikinci-xyz")
+        self.assertIn("a.txt", o["yollar"])
+        self.assertRegex(o["metin"], r"unittest @ [a-f0-9]+")
+        self.assertIn("Son başarılı komut: python", o["metin"])
+        self.assertIn("Sonucu alınamayan komut: npm", o["metin"])
+        with self.assertRaises(merkez.Hata):
+            m.devral(yol, "ikinci-xyz", "sahte", onizleme="eski")
+        m.devral(yol, "ikinci-xyz", "sahte", gizle=["a.txt"], onizleme=o["metin"])
+        self.bitir(m)
+        self.assertNotIn("a.txt", Sahte.gelen[-1])
+
     def kartlar(self):
         return isler.kartlar(self.kok)
 
@@ -429,6 +549,27 @@ class GeriAlTestleri(Temel):
             self.assertEqual((self.kok / "a.txt").read_bytes(), once_ki)
 
 
+class AcilisTestleri(unittest.TestCase):
+    def test_ikinci_acilis_calisan_turlara_dokunmaz(self):
+        with tempfile.TemporaryDirectory() as dizin, patch.object(
+                sunucu, "ozel_klasor", return_value=Path(dizin)), patch.object(
+                sunucu, "calistir", return_value=0) as baslat, patch("sys.stderr"):
+            kilit = sqlite3.connect(Path(dizin) / "pencere.kilit")
+            try:
+                kilit.execute("BEGIN EXCLUSIVE")
+                with patch.object(sunucu, "acik_pencere", side_effect=[None, "adres"]), patch.object(
+                        sunucu, "pencere_ac") as ac:
+                    self.assertEqual(sunucu.main([]), 0)
+                    ac.assert_called_once_with("adres", Path(dizin))
+                (Path(dizin) / "pencere.json").write_text("{}", encoding="utf-8")
+                self.assertEqual(sunucu.main([]), 1)
+                baslat.assert_not_called()
+            finally:
+                kilit.close()
+            self.assertEqual(sunucu.main([]), 0)
+            baslat.assert_called_once()
+
+
 class SunucuTestleri(Temel):
     def setUp(self):
         super().setUp()
@@ -475,7 +616,13 @@ class SunucuTestleri(Temel):
         while [o["tur"] for o in gelen][-2:] != ["sohbet", "liste"] or len(gelen) < 4:
             if (satir := akis.readline().strip()):
                 gelen.append(json.loads(satir))
-        self.assertIn({"tur": "metin", "sohbet": no, "sira": 0, "bas": 4, "metin": "iki"}, gelen)
+        numaralar = [o["olayNo"] for o in gelen]
+        self.assertEqual(numaralar, sorted(set(numaralar)))
+        sohbet = self.m.sohbet(no)
+        self.assertGreaterEqual(sohbet["olayNo"], max(numaralar))
+        self.assertEqual(sohbet["turlar"][-1]["ogeler"][0]["metin"], "bir iki")
+        self.assertIn({"tur": "metin", "sohbet": no, "sira": 0, "bas": 4, "metin": "iki"},
+                      [{k: v for k, v in o.items() if k != "olayNo"} for o in gelen])
 
 
 if __name__ == "__main__":

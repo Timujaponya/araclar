@@ -121,6 +121,29 @@ def acik_isler(yollar, etiketler):
     return sorted(sonuc, key=lambda i: i["zaman"], reverse=True)
 
 
+def sonradan(kok, kart, simdi):
+    """Eski terminal kartlarında değişiklik saati ve commit farkını kullan."""
+    from .gerial import degisenler
+    if not simdi:
+        return []
+    once = kart.get("goruntu")
+    if once and isinstance(once, dict) and re.fullmatch("[0-9a-f]{7,64}", str(once.get("head"))) and isinstance(once.get("dosyalar"), dict):
+        return degisenler(kok, once, simdi)[0]
+    yollar = set(simdi["dosyalar"]) - set(kart.get("degisen", []))
+    head = kart.get("head", "")
+    if re.fullmatch("[0-9a-f]{7,64}", head) and not simdi["head"].startswith(head):
+        yollar.update(degisenler(kok, {"head": head, "dosyalar": {}}, simdi)[0])
+    try:
+        zaman = datetime.fromisoformat(kart["zaman"]).timestamp()
+        for yol in simdi["dosyalar"]:
+            dosya = Path(kok) / yol
+            if dosya.exists() and dosya.stat().st_mtime > zaman:
+                yollar.add(yol)
+    except (OSError, ValueError, KeyError):
+        pass
+    return sorted(yollar)
+
+
 def devir_metni(ad, kart):
     """Devralan asistana giden ilk mesaj. Kullanıcı göndermeden önce görür."""
     parcalar = [f"“{ad}” kartındaki işi devralıyorsun.", f"Görev: {kart.get('gorev') or '(yazılmamış)'}"]
@@ -128,6 +151,10 @@ def devir_metni(ad, kart):
         if kart.get(alan):
             parcalar.append(f"{etiket}: {kart[alan]}")
     parcalar.append(f"Dal: {kart.get('dal', '?')} @ {kart.get('head', '?')}")
+    for alan, baslik in (("basarili", "Son başarılı komut"), ("yarim", "Sonucu alınamayan komut"),
+                         ("basarisiz", "Son başarısız komut")):
+        if kart.get(alan):
+            parcalar.append(f"{baslik}: {kart[alan]}")
     if kart.get("degisen_sayisi"):
         ek = " …" if kart["degisen_sayisi"] > 15 else ""
         parcalar.append(f"Commit edilmemiş dosyalar ({kart['degisen_sayisi']}): " + ", ".join(kart.get("degisen", [])[:15]) + ek)

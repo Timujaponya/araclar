@@ -32,6 +32,7 @@ class Izin:
     ham: dict = field(default_factory=dict, repr=False)
     yanitlandi: bool = False
     yeni: str | None = None  # tek dosyanın bilinen tam yeni içeriği; pencere farkı bundan çıkarır
+    klasor: str | None = None
 
 
 @dataclass

@@ -24,6 +24,8 @@ pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
 
 - İstediğin klasörü ver; worktree verirsen ana depo eklenir.
 - `pano ekle` üç asistanın kullanacağı devir aracını ve yönergeleri projeye kurar. Mevcut paylaşılan talimat dosyalarını korur.
+- **Proje belgeleri** de bu kurulumun parçasıdır. `PROJECT_LOG.md` ilk proje haritasını ve varsa son on commit'in tarih ve kısa kimliklerini içerir. `PROJECT_ARCHITECTURE.md` kök yapısını ve Git'in izlediği paket dosyalarından anlaşılabilen teknolojileri gösterir. Asistanlar sonraki kod değişikliklerinde haritayı, günlüğü ve gerekiyorsa mimariyi günceller. Kurucu önceki günlükleri veya elle yazılmış belgeleri değiştirmez.
+- Eski projeyi seçip **i** ile eksikleri tamamlayabilirsin. Yerel kurulum yalnızca yeni üretilen proje belgelerini Git dışında tutar. Mevcut belgelerin izlenme durumuna dokunmaz. `--devirsiz` belge oluşturmaz.
 - Bu dosyalar **yalnızca senin bilgisayarında** kalır, push'lanmaz: hepsi deponun yerel dışlama listesine (`.git/info/exclude`) eklenir. `.gitignore`'a dokunulmaz, `exclude`'da önceden ne varsa kalır. Arkadaşlarınla paylaştığın `CLAUDE.md` depoda zaten varsa ona dokunulmaz, devir bloğu senin kişisel `CLAUDE.local.md` dosyana yazılır. `git status` temiz kalır.
 - Kendi projende devir'i depoya koymak istersen: `pano ekle --paylasilan`, sonra dosyaları commit'le. Hiç istemiyorsan: `pano ekle --devirsiz`.
 - Zaten kayıtlı bir projede `pano ekle` (yol ya da ad ile) yalnızca eksik devir dosyalarını tamamlar. Panoda eksikleri olan projenin Ne yapmalı? sütununda "devir dosyaları eksik: i ile kur" yazar; `i` onay sorup kurar.
@@ -179,6 +181,10 @@ Ana menüde **3** ile Bakım ve temizliği aç. Bir araç seçip Enter ile işle
 
 Başlat menüsünden **Araçlar**'ı aç ya da terminalde `araclar sohbet` çalıştır. Edge içinde ayrı bir uygulama penceresi açılır. İlk açılışta projeyi seç ya da **Klasör ekle** ile güvendiğin bir klasörü ekle.
 
+Aynı kayıt klasöründe tek sohbet sunucusu çalışır. Yeniden açtığında mevcut sunucuya bağlanırsın. İlk pencere henüz hazır değilse veya geç yanıt veriyorsa birkaç saniye bekleyip tekrar dene. Devam eden yanıt korunur.
+
+Pencerenin yerel sunucuyla bağlantısı kısa süreliğine kesilirse isteği yeniden gönderme. Sunucu çalışmaya devam ettiği sürece pencere tekrar bağlanır, güncel yanıtı alır ve yeni parçaları sonuna ekler.
+
 Açılış ekranında iki liste vardır. **Yarım kalan işler** onay bekleyen, kesilen ya da planı hazır sohbetleri ve terminalde başlamış açık devir kartlarını gösterir. **Projeler** Pano'nun her proje için söylediğini özetler.
 
 **Enter** gönderir, **Shift+Enter** yeni satır açar. Yanıt sürerken gönder düğmesi **Durdur** olur.
@@ -219,6 +225,34 @@ Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. K
 **Ayarlar** ekranında asistanların sürümü, modeli, düşünme düzeyi ve yeni sohbetin modu var. "İzinler … sürümünde denendi" yazısı, kurulu sürümün onay davranışının henüz denenmediğini söyler.
 
 Sohbetler ve ekran görüntüleri `~/.config/araclar` içinde şifrelenmeden saklanır. Çöp kutusu düğmesi bir sohbeti, Ayarlar'daki düğme hepsini kalıcı olarak siler. Pencereyi kapatırsan süren yanıt bitene kadar Araçlar arka planda açık kalır, en çok bir saat bekler. Onay bekleyen iş için pencereyi yeniden aç.
+
+**Hızlı arama.** Ctrl+K veya büyüteçle işlem, proje yolu ya da tüm projelerdeki sohbet başlıklarını ara. Örneğin `proje ikinci` veya `kayit islem` yaz. Ok tuşlarıyla seç, Enter ile aç, Esc ile taslağına dön. Arama mesaj içeriğini taramaz.
+
+**Günlük kullanım.** Proje menüsünde son sohbetin başlığı görünür. Aynı adlı projeleri klasör yolundan ayırt edebilirsin. Dar pencerede **Proje** düğmesi listeyi doğrudan açar. Geniş ekranda **Odak** yan listeyi gizler. Pano özetinde **Devral** kartın önizlemesini açar.
+
+- İlk sohbet için örnek isteğe tıklayıp düzenle. Yanıttan metin seçip **Seçimi alıntıla** ile yazdıklarının sonuna ekle. Yukarı kaydırdığında yanıt akışı okuduğun konumu korur.
+- En az 800 karakterlik son yanıtın altındaki **Kısaca** aynı asistana üç satırlık özet için yeni bir istek gönderir ve kota kullanır.
+- **İndir** konuşmayı kod blokları ve görüntülenen farklarla Markdown olarak kaydeder. Ekran görüntüleri dosyaya eklenmez. Paylaşmadan önce içeriği gözden geçir.
+- **Ayarlar** içinde **Modelleri göster** ile listeyi al. Model adının bir bölümünü yazabilir ve **Modelleri yenile** ile listeyi tekrar sorgulayabilirsin.
+- Asistan menüsü oturumdaki son kota ölçümünü, yerel yenilenme saatini ve kalan süreyi gösterir. Güncel veri alınamazsa son bilgi tarihine bak. Sohbet başlığının altında varsa dal, değişen dosya sayısı, son test ve kalan kota görünür. Uzun satırın tamamını görmek için imleci üzerine getir.
+- Komut kartında asistan çalışma klasörünü bildirmediyse proje klasörü gösterilir. Dosya değişikliklerinde ikinci görüş isterken hata riski, test kapsamı, performans veya erişilebilirlik seçebilirsin.
+
+**Kurulum denetimi.** Terminalde `araclar doktor` Python, Git ve asistanların komut yollarını ve sürümlerini kontrol eder. Windows’ta ayrıca WSL durumunu sorgular. Asistanlara mesaj göndermez. Eksik bileşen varsa sonuç kodu 1 olur.
+
+**Kesintiden devam etme.** Mesaj kutusundaki metin sohbet veya yeni sohbetin proje klasörü için yerel olarak saklanır. Yazarken son değişiklik diske ulaşmadan kapanırsa o değişiklik kaybolabilir. Aynı gönderim yeniden denendiğinde sunucu istek kimliğini kontrol eder. Disk yazımı başarısız olursa **Kaydedilemeyen yanıtı kopyala** ile metni pencereyi kapatmadan al. Ayarlar’daki toplu silme onayı, çalışanlar hariç kaç proje ve sohbetin etkileneceğini gösterir.
+
+Kota dolarsa yanıtın altından başka bir kurulu asistan seç. Bilinen kotası dolu olanlar önerilmez. Seçimden sonra mesajı gözden geçirip gönder. Ekran görüntüleri kendiliğinden taşınmaz. **Devir geçmişi** sohbet içindeki geçişleri istek sırasıyla gösterir.
+
+**Devir özeti.** Asistanın bildirdiği başarılı, başarısız ve sonucu alınamayan komutlar ayrı görünür. Test komutunun yanındaki kısa Git kimliği çalışma dalının o sıradaki commit’idir. Kaydedilmemiş farklar bu kimliğe dahil değildir. Eski terminal kartları için değişiklikler Git bilgisi ve dosya zamanından tahmin edilir. **Klasörde devral** ilgili çalışma kopyasındaki kartı açar. **Özetten dosya yolu çıkar** gösterilen yolları ilk mesajda maskeler. Bu seçim proje erişimini kısıtlamaz.
+
+**Kayıt yedeği ve kurtarma.** Kayıt yapısı değişirken önce aynı klasöre doğrulanmış `sohbet-yedek-*.sqlite3` dosyası yazılır. Yedek metinleri ve taslakları içerebilir. Yedekler şifrelenmez ve sohbetleri sildiğinde ayrıca kalır. Proje dosyalarını veya ekran görüntülerini içermez. Aşağıdaki komutları kaynak klasöründe gerçek dosya yollarıyla çalıştır. WSL’de `python3` kullan.
+
+```text
+python -m pencere.kayit "yedek.sqlite3"
+python -m pencere.kayit "sohbetler.sqlite3" --kurtar "kurtarilan.jsonl"
+```
+
+İlk komut geçici klasöre geri yükleyip bütünlüğü sınar. İkincisi okunabilen konuşma metinlerini yeni dosyaya çıkarır. İkisi de asıl kaydı değiştirmez. Tablo dizini veya dosya başlığı okunamıyorsa kurtarma mümkün olmayabilir.
 
 Pencere yalnızca bu bilgisayardan ve her açılışta değişen bir anahtarla erişilebilen yerel bir adres kullanır. Edge bulunamazsa başka tarayıcı açılır. `araclar sohbet --adres` pencere açmadan adresi yazar. Bu adresi paylaşma.
 

@@ -1,5 +1,13 @@
 # araclar
 
+[Proje günlüğü](PROJECT_LOG.md) · [Mimari ve klasör yapısı](PROJECT_ARCHITECTURE.md)
+
+Sohbette **Ctrl+K** ile işlem, proje veya sohbet ara. Pano'da **Devir kur** seçildiğinde eksik günlük ve mimari belgeleri projeye göre oluşturulur. Daha önce yazılmış belgeler korunur.
+
+[Ortak yol haritası ve zorluk sırası](YOL_HARITASI.md) · Sohbeti art arda açtığında aynı sunucu kullanılır. Pencere tekrar bağlandığında yanıt otomatik güncellenir. [Taslaklar, kota kesintisi, devir özeti ve yedekler](REHBER.md#sohbet-penceresi) · [Claude’un fikirleriyle karşılaştırma](CLAUDE_FIKIRLERI.md)
+
+Yerel kurulum sorunlarını kontrol etmek için `araclar doktor` çalıştır. Sohbette **Odak** ile listeyi gizleyebilir, **İndir** ile konuşmayı Markdown dosyasına kaydedebilirsin.
+
 Terminalde `araclar` proje özetini ve ana menüyü açar. Ok tuşları ve Enter, fare veya 1–5 ile bir araç aç. Ana menüde **F2** ile araçları gizle veya göster. Alt araçta **F9** ile araç değiştir, **F10** ile ana menüye dön. Basit numaralı menü için `araclar --metin`, kaynaktan çalıştırmak için `python araclar.py` kullan.
 
 Windows (PowerShell, cmd, Git Bash) ve WSL'de aynı şekilde çalışan geliştirici araçları:

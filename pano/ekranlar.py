@@ -28,7 +28,7 @@ EkleEkrani, OnayEkrani, GirdiEkrani, RehberEkrani, TaramaEkrani, TemizlikEkrani 
 """
 
 
-DEVIR_KUTUSU = "devir dosyalarını da kur (CLAUDE.md, AGENTS.md, skill'ler, tools/devir; var olan içerik korunur)"
+DEVIR_KUTUSU = "Devir, proje günlüğü ve mimariyi kur (mevcut belgeler korunur)"
 YEREL_KUTUSU = ("  yalnızca bu bilgisayarda: git dışı bırak, push'lanmasın (.git/info/exclude; "
                 "paylaşılan CLAUDE.md/AGENTS.md'ye dokunmaz)")
 

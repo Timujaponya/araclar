@@ -522,7 +522,7 @@ def devir_oku(kok: str | Path) -> DevirOzeti:
 # --- devir'in projeye kurulumu ---------------------------------------------
 
 DEVIR_PARCALARI = ("tools/devir/devir.py", ".claude/skills/devir/SKILL.md", ".agents/skills/devir/SKILL.md",
-                   "CLAUDE.md", "AGENTS.md")
+                   "CLAUDE.md", "AGENTS.md", *devir.PROJE_BELGELERI)
 
 
 def devir_eksikleri(kok: str | Path, yerel: bool | None = None) -> list[str]:

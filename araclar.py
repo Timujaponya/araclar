@@ -75,10 +75,43 @@ def konsolsuz():
     return r.returncode
 
 
+def doktor():
+    """Kurulumu yerel olarak denetler, hiçbir asistana mesaj göndermez."""
+    import shutil
+    from asistanlar import ADAPTORLER
+
+    print(f"Python {sys.version.split()[0]} · {sys.executable}")
+    hatalar = []
+    komutlar = [("Git", "git")] + [(s.BASLIK, s.KOMUT) for s in ADAPTORLER.values()]
+    if os.name == "nt":
+        komutlar.append(("WSL", "wsl.exe"))
+    elif os.environ.get("WSL_DISTRO_NAME"):
+        print("WSL · " + os.environ["WSL_DISTRO_NAME"])
+    for ad, komut in komutlar:
+        yol = shutil.which(komut)
+        if not yol:
+            print(f"{ad} · {komut} PATH içinde bulunamadı.")
+            hatalar.append(ad)
+            continue
+        try:
+            r = subprocess.run([yol, "--status" if ad == "WSL" else "--version"],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=8)
+            metin = (r.stdout or r.stderr).decode("utf-16-le" if ad == "WSL" and b"\0" in r.stdout else "utf-8", "replace")
+            if r.returncode or not metin.strip():
+                raise ValueError()
+            print(f"{ad} · {metin.strip().splitlines()[0]} · {yol}")
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            hatalar.append(ad)
+            print(f"{ad} · Denetim başarısız. Kurulumu kontrol et. {yol}")
+    return int(bool(hatalar))
+
+
 def main():
     if sys.stdout is None:  # Başlat menüsü kısayolu pythonw ile açar
         return konsolsuz()
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] == ["doktor"]:
+        return doktor()
     if sys.argv[1:2] == ["sohbet"]:
         from pencere import sunucu
         return sunucu.main(sys.argv[2:])
@@ -104,6 +137,7 @@ def main():
         if "--help" in sys.argv:
             print("  araclar --metin   Basit menü")
             print("  araclar sohbet    Sohbet penceresi")
+            print("  araclar doktor    Yerel kurulum denetimi")
             print("  araclar baglanti   Asistan durumları ve canlı sohbet denemesi")
             return 0
         try:

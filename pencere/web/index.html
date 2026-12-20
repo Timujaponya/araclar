@@ -19,6 +19,7 @@
 <symbol id="i-kutu" viewBox="0 0 24 24"><path d="M4 8h16v11H4z"/><path d="M9 8V5h6v3M4 13h16"/></symbol>
 <symbol id="i-ayar" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
 <symbol id="i-liste" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-ara" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
 <symbol id="i-sil" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
 </svg>
 <nav id="yan" aria-label="Sohbetler">
@@ -32,7 +33,11 @@
 <header>
 <button type="button" id="yan-ac" class="simge" aria-label="Sohbet listesi" aria-expanded="false"><svg aria-hidden="true"><use href="#i-liste"/></svg></button>
 <div class="baslik"><h1 id="baslik"></h1><span id="alt"></span></div>
+<button type="button" id="ara" class="simge" aria-label="Ara ve çalıştır" aria-haspopup="dialog" aria-keyshortcuts="Control+k" title="Ara ve çalıştır (Ctrl+K)"><svg aria-hidden="true"><use href="#i-ara"/></svg></button>
+<button type="button" id="odak" class="dugme" aria-pressed="false" title="Sohbet listelerini gizle">Odak</button>
+<button type="button" id="mobil-proje" class="dugme" aria-haspopup="true">Proje</button>
 <button type="button" id="bitir" class="dugme" hidden>Bitti</button>
+<button type="button" id="aktar" class="dugme" title="Markdown dosyası olarak indir" hidden>İndir</button>
 <button type="button" id="sil" class="simge" aria-label="Sohbeti sil" title="Sohbeti sil" hidden><svg aria-hidden="true"><use href="#i-sil"/></svg></button>
 </header>
 <p id="uyari" role="alert" hidden></p>
@@ -43,6 +48,7 @@
 <div id="skill-menu" class="menu" hidden></div>
 <div id="ajan-menu" class="menu" hidden></div><div id="mod-menu" class="menu" hidden></div>
 <p id="bilgi" role="status" hidden></p>
+<button type="button" id="alinti" class="dugme" hidden>Seçimi alıntıla</button>
 <label for="mesaj" class="gizli">Mesaj</label>
 <textarea id="mesaj" rows="1"></textarea>
 <div class="alt">
@@ -53,5 +59,14 @@
 </div>
 </form>
 </main>
+<dialog id="komutlar" aria-label="Ara ve çalıştır">
+<div class="arama-satiri">
+<svg aria-hidden="true"><use href="#i-ara"/></svg>
+<input id="arama" autofocus autocomplete="off" role="combobox" aria-label="İşlem, proje veya sohbet ara" placeholder="İşlem, proje veya sohbet ara" aria-controls="sonuclar" aria-expanded="true" aria-autocomplete="list">
+<button type="button" id="ara-kapat" class="dugme" aria-label="Aramayı kapat">Esc</button>
+</div>
+<div id="sonuclar" role="listbox" aria-label="Arama sonuçları"></div>
+<p id="bulunamadi" role="status" hidden>Sonuç bulunamadı. Daha kısa bir ifade dene.</p>
+</dialog>
 </body>
 </html>

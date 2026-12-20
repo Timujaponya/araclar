@@ -1,3 +1,10 @@
+## Proje günlüğü ve mimari
+
+- İşe başlarken `PROJECT_LOG.md` içindeki proje haritasını, son kayıtları ve `PROJECT_ARCHITECTURE.md` içindeki ilgili bölümü oku.
+- Her kod değişikliğinden sonra `PROJECT_LOG.md` içindeki **Project Map** bölümünde yalnızca etkilenen satırları güncelle. **Activity Log** sonuna tarihli bir kayıt ekle. **Change:** değişiklik ve test sonucu, **Logic:** gerekçe, **Debt:** kalan iş veya bilinen sınır. Önceki kayıtları koru.
+- Dizinler, bileşen sorumlulukları, veri akışı, bağımlılıklar veya çalıştırma biçimi değiştiğinde `PROJECT_ARCHITECTURE.md` içindeki ilgili bölümleri güncelle. Sırları, kişisel yolları ve ham sohbetleri belgelere yazma.
+- Mevcut belgelere ve projenin diline uy. Geçmişi geriye dönük yazarken Git kayıtlarını kaynak göster ve doğrulanmamış karar veya test sonucu ekleme. Günlük ve mimari, asistanlar arası devir kartından ayrı tutulur.
+
 ## Asistanlar arası devir
 
 Bu depoda birden fazla asistan (Claude Code, Codex, Antigravity, ...) sırayla ya da aynı anda çalışabilir. Ortak kayıt deponun git klasöründedir ve `tools/devir/devir.py` ile yönetilir; ayrıntılı akış `devir` skill'inde (`.claude/skills/devir/SKILL.md`, `.agents/skills/devir/SKILL.md`). Claude Code'da `/devir`, Codex'te `$devir`, Antigravity'de `/devir` (ya da skill kendiliğinden).

@@ -10,6 +10,17 @@ from pathlib import Path
 KOK = Path(__file__).resolve().parent
 
 
+class DoktorTesti(unittest.TestCase):
+    def test_eksik_kurulum_ve_surum(self):
+        import araclar
+        from unittest.mock import patch
+        with patch("builtins.print"), patch("shutil.which", return_value=None):
+            self.assertEqual(araclar.doktor(), 1)
+        with patch("builtins.print"), patch("shutil.which", return_value="ornek"), patch(
+                "subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"1.0")):
+            self.assertEqual(araclar.doktor(), 0)
+
+
 class BaglantiTestleri(unittest.TestCase):
     def test_kayit_klasoru(self):
         from baglanti import ozel_klasor

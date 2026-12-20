@@ -73,6 +73,14 @@ class ClaudeOturumu(Oturum):
                 if fark.get("type") == "text_delta":
                     akti = True
                     yield "metin", fark["text"]
+            elif tur in ("assistant", "user"):
+                for oge in (olay.get("message") or {}).get("content") or []:
+                    if not isinstance(oge, dict):
+                        continue
+                    if oge.get("type") == "tool_use" and oge.get("name") in ("Bash", "PowerShell"):
+                        yield "komut", (oge.get("id"), (oge.get("input") or {}).get("command"), "başladı")
+                    elif oge.get("type") == "tool_result":
+                        yield "komut", (oge.get("tool_use_id"), None, "başarısız" if oge.get("is_error") else "başarılı")
             elif tur == "rate_limit_event":
                 bilgi = olay.get("rate_limit_info", {})
                 doldu = bilgi.get("status") == "rejected"
@@ -112,7 +120,7 @@ class ClaudeOturumu(Oturum):
         ad, girdi = istek["tool_name"], istek.get("input") or {}
         ham = {"no": no, "girdi": girdi}
         if ad in ("Bash", "PowerShell"):
-            return Izin("komut", girdi.get("command", ""), girdi.get("description", ""), ham)
+            return Izin("komut", girdi.get("command", ""), girdi.get("description", ""), ham, klasor=girdi.get("cwd"))
         if ad in ("Write", "Edit", "NotebookEdit"):
             ayrinti = girdi.get("content", girdi.get("new_source", ""))
             if ad == "Edit":

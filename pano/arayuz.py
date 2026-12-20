@@ -824,7 +824,8 @@ class PanoUygulamasi(AracApp):
 
         self.push_screen(OnayEkrani(
             f"{oz.proje.ad} ana klasörüne devir kurulsun mu?\nEksik: {', '.join(eksik)}\n\n"
-            "Yalnızca bu bilgisayara kurulur: tools/devir/, iki skill ve devir bloğu yazılır, hepsi "
+            "Eksik PROJECT_LOG.md ve PROJECT_ARCHITECTURE.md oluşturulur. Mevcut belgeler korunur. "
+            "Yerel araç, iki skill ve yönergeler "
             ".git/info/exclude ile git dışı bırakılır (push'lanmaz; .gitignore'a dokunulmaz). Depoda paylaşılan "
             "CLAUDE.md'ye dokunulmaz, blok CLAUDE.local.md'ye yazılır. Commit'lenecek kurulum için: "
             "pano ekle --paylasilan", "Kur (e)"), sonuc)

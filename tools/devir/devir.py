@@ -491,6 +491,61 @@ DISLAMA_BAS = "# devir:basla - yalnızca bu bilgisayar (devir kur --yerel / pano
 DISLAMA_SON = "# devir:bitti"
 # Önce ortak dosyayı hazırla, sonra Claude'un aktarımını denetle.
 YEREL_DOSYALAR = {"AGENTS.md": None, "CLAUDE.md": "CLAUDE.local.md"}
+PROJE_BELGELERI = ("PROJECT_LOG.md", "PROJECT_ARCHITECTURE.md")
+
+
+def proje_belgeleri(hedef: Path) -> list[str]:
+    """Eksik belgeleri depoya göre başlat. Var olan bir belgenin içeriğini değiştirme."""
+    eksik = [ad for ad in PROJE_BELGELERI if not (hedef / ad).is_file()]
+    for ad in PROJE_BELGELERI:
+        dosya = hedef / ad
+        if dosya.is_symlink() or (dosya.exists() and not dosya.is_file()):
+            raise Hata(f"{ad} normal bir dosya değil. Kurulum durduruldu.")
+    if not eksik:
+        return []
+    yollar = set(git(hedef, "ls-files", "-z").split("\0"))
+    if any(ad in yollar for ad in eksik):
+        raise Hata("İzlenen bir proje belgesi silinmiş. Önce Git değişikliklerini kontrol et.")
+    # Dosya içeriklerini veya yerel yolları kopyalama. Yalnızca güvenli adları listele.
+    def uygun(ad):
+        return bool(re.fullmatch(r"[\w][\w .+-]{0,79}", ad)) and not ad.lower().endswith((".key", ".pem", ".pfx"))
+
+    gizli = {"node_modules", "vendor", "dist", "build", "__pycache__", "target", "venv"}
+    adlar = {p.name + ("/" if p.is_dir() else "") for p in hedef.iterdir()
+             if uygun(p.name) and p.name not in gizli and not p.is_symlink()
+             and p.name not in PROJE_BELGELERI and (p.is_dir() or p.name in yollar)}
+    kok = hedef.name if uygun(hedef.name) else "Proje"
+    harita = "\n".join(f"- `{ad}`" for ad in sorted(adlar)[:60]) or "Henüz listelenecek bileşen yok."
+    if len(adlar) > 60:
+        harita += f"\n\nİlk 60 öğe gösterildi. {len(adlar) - 60} öğe daha var."
+    teknolojiler = {"package.json": "Node.js", "pyproject.toml": "Python", "requirements.txt": "Python",
+                    "Cargo.toml": "Rust", "go.mod": "Go", "pom.xml": "Java", "Dockerfile": "Docker",
+                    "composer.json": "PHP", "project.godot": "Godot"}
+    bulunan = sorted({teknolojiler[p.split("/")[-1]] for p in yollar if p.split("/")[-1] in teknolojiler})
+    tarih = datetime.now().date().isoformat()
+    try:
+        gecmis = git(hedef, "log", "-10", "--format=%as %h", "--reverse")
+    except Hata:
+        gecmis = ""  # Henüz commit bulunmayan depolar.
+    belgeler = {
+        "PROJECT_LOG.md": (
+            f"# {kok} · Proje günlüğü\n\n## Project Map\n\n{harita}\n\n"
+            "## Activity Log\n\n"
+            f"### [{tarih}] İlk proje haritası\n\n"
+            "- Change: Harita ve [mimari bağlantısı](PROJECT_ARCHITECTURE.md) oluşturuldu. Kurulum test çalıştırmadı.\n"
+            "- Logic: Sonraki çalışmalarda proje geçmişi ortak bir yerde izlenir.\n"
+            "- Debt: İlk incelemede bileşenlerin görevlerini ve test komutlarını doğrula.\n\n"
+            + ("Son Git kayıtları (eskiden yeniye)\n\n" + "\n".join(f"- `{s}`" for s in gecmis.splitlines()) + "\n" if gecmis else "")),
+        "PROJECT_ARCHITECTURE.md": (
+            f"# {kok} · Proje mimarisi\n\n## Proje yapısı\n\n{harita}\n\n"
+            "## Teknolojiler\n\n" + (", ".join(bulunan) if bulunan else "İzlenen dosyalardan belirlenemedi.") +
+            "\n\n## Veri akışı\n\nİlk incelemede giriş noktalarını, bileşenleri ve veri depolarını doğrula.\n\n"
+            "## Çalıştırma ve test\n\nProjenin belgelerinden doğrulanan komutları buraya ekle.\n\n"
+            "[Proje günlüğü](PROJECT_LOG.md)\n")}
+    for ad in eksik:
+        with (hedef / ad).open("x", encoding="utf-8", newline="\n") as f:
+            f.write(belgeler[ad])
+    return eksik
 
 
 def dislama_dosyasi(kok: Path) -> Path:
@@ -543,6 +598,7 @@ def komut_kur(hedef: Path, yerel: bool = False) -> int:
         raise Hata(f"{hedef} bir git deposu değil; önce 'git init' ({e})") from e
     if yerel:
         return yerel_kur(hedef)
+    proje_belgeleri(hedef)
     arac_ve_skill_yaz(hedef)
     blok = (BURASI / "yonerge.md").read_text("utf-8")
     blok_ekle(hedef / "AGENTS.md", blok, "AGENTS.md")
@@ -553,6 +609,7 @@ def komut_kur(hedef: Path, yerel: bool = False) -> int:
         blok_ekle(hedef / "CLAUDE.md", blok, "CLAUDE.md")
         claude = "CLAUDE.md devir bloğu"
     print(f"devir kuruldu: {hedef}")
+    print("  Proje belgeleri: " + ", ".join(PROJE_BELGELERI) + " (mevcut içerik korundu)")
     print(f"  tools/devir/, .claude/skills/devir/, .agents/skills/devir/ (Codex, Antigravity), AGENTS.md devir bloğu, {claude}")
     return 0
 
@@ -574,9 +631,17 @@ def yerel_kur(hedef: Path) -> int:
     Depoda izlenen (arkadaşlarınla paylaşılan) CLAUDE.md/AGENTS.md değiştirilmez: Claude için blok
     CLAUDE.local.md'ye yazılır; AGENTS.md izleniyorsa Codex devir'i .agents/skills/devir skill'inden bulur.
     Daha önce izlenen dosyaya eklenip commit'lenmemiş blok oradan alınır."""
+    onceki = dislama_dosyasi(hedef)
+    dislanan = set()
+    if onceki.is_file():
+        dislanan = set(onceki.read_text("utf-8").partition(DISLAMA_BAS)[2].partition(DISLAMA_SON)[0].splitlines())
+    proje_belgeleri(hedef)
     arac_ve_skill_yaz(hedef)
     blok = (BURASI / "yonerge.md").read_text("utf-8")
     desenler = ["/tools/devir/", "/.claude/skills/devir/", "/.agents/skills/devir/"]
+    # Depoda izlenmeyen belgeler (yeni yazılan ya da eski paylaşılan kurulumdan kalan) yerel kalır.
+    desenler.extend("/" + ad for ad in PROJE_BELGELERI
+                    if "/" + ad in dislanan or ((hedef / ad).is_file() and not izleniyor(hedef, ad)))
     notlar = []
     for ad, yedek in YEREL_DOSYALAR.items():
         if ad == "CLAUDE.md" and agents_aktarir(hedef / ad) and blok_var(hedef, "AGENTS.md"):
@@ -625,6 +690,7 @@ def yerel_eksikler(hedef: Path) -> list[str]:
         dosya = hedef / ad
         if not (dosya.is_file() and BLOK_BAS in dosya.read_text("utf-8", errors="replace")):
             eksik.append(ad)
+    eksik.extend(ad for ad in PROJE_BELGELERI if not (hedef / ad).is_file())
     if not dislama_var(hedef):
         eksik.append(".git/info/exclude")
     return eksik

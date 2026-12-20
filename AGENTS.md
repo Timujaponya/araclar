@@ -2,20 +2,13 @@
 
 Bu dosya bu depoda çalışan bütün asistanların (Claude Code, Codex, Antigravity, ...) ortak talimatıdır. Codex ve Antigravity bu dosyayı doğrudan okur; Claude Code `CLAUDE.md` içindeki `@AGENTS.md` satırıyla okur. Ortak kuralı yalnızca burada değiştir; asistana özel not o asistanın dosyasına (`CLAUDE.md`, `.agents/rules/`) gider.
 
-## Temel ilke — Kullanım kolaylığı
+## Uygulama planı
 
-Her tasarım kararında arayüzün anlaşılır, net ve sade olmasını önceliklendir. Özellik sayısı ile kullanım kolaylığı çatıştığında daha sade çözümü seç.
-
-Sohbet ayrı bir penceredir: Claude Code, Codex ve Antigravity uygulamalarına benzeyen ama daha sade bir düzen kullanır ve devir amacına hizmet eder. Bütün araçlar uzun vadede bu pencereden kullanılacak. 1.0'da pencerede yalnızca Skill'lerin açılıp kapatılması ve Pano özeti var; Bakım ve geri kalan işler terminalde kalır. Hiçbir araç için ayrı bir pencere geliştirme. Terminal ekranlarını modern, sade ve kolay taranabilir tasarla. Başlık, seçili öğe ve ana işlemi tutarlı hizalama, boşluk ve ölçülü vurguyla ayır. Durumu yalnızca renkle anlatma. Gereksiz çerçeve, simge ve sürekli görünen kısayol listelerinden kaçın.
-
-- Kullanıcı ilk bakışta nerede olduğunu, hangi proje veya öğe üzerinde çalıştığını ve sırada ne yapabileceğini görebilsin.
-- Her ekranda ana işlemi öne çıkar. Seyrek kullanılan ayarları ihtiyaç anında göster. Her yeni özellik için ayrı menü açma.
-- Kısa, somut Türkçe etiketler kullan. Aynı işlem her araçta aynı adla, benzer yerde ve aynı kısayolla sunulsun. Temel işler için komut ezberlemek gerekmesin.
-- Sık yapılan işleri güvenli varsayılanlarla kısalt. Geri dönüş ve vazgeçme yolları görünür olsun. Riskli işlemlerde onaydan önce neyin etkileneceğini göster.
-- Sonucu açıkça bildir. Hata olursa kullanıcının ne yapabileceğini söyle. Ayrıntılı teknik çıktıyı isteğe bağlı göster.
-- Arayüzü teslim etmeden önce dar terminalde de kontrol et. İlk kez kullanan biri rehberi açmadan ana işi bulup tamamlayabiliyor ve geri dönebiliyor mu?
+Bütün araçlar uzun vadede aynı sohbet penceresinden kullanılacak. Hiçbir araç için ayrı bir pencere geliştirme. 1.0 sonrası planı `YOL_HARITASI.md` dosyasında takip et.
 
 ## Proje
+
+[Proje haritası ve geçmiş](PROJECT_LOG.md) · [Mimari ve veri akışı](PROJECT_ARCHITECTURE.md). Kurulumla dağıtılan günlük kuralının kaynağı `devir/yonerge.md` dosyasıdır.
 
 `araclar`: Windows (PowerShell, cmd, Git Bash) ve WSL'de aynı çalışan geliştirici araçları. Kullanıcı belgesi `README.md` ve `REHBER.md`.
 
@@ -46,6 +39,13 @@ WSL'de `python3`. Arayüz testleri Textual yoksa atlanır.
 - Commit, push, birleştirme ve dal silme kullanıcının isteğiyle yapılır.
 
 <!-- devir:basla -->
+## Proje günlüğü ve mimari
+
+- İşe başlarken `PROJECT_LOG.md` içindeki proje haritasını, son kayıtları ve `PROJECT_ARCHITECTURE.md` içindeki ilgili bölümü oku.
+- Her kod değişikliğinden sonra `PROJECT_LOG.md` içindeki **Project Map** bölümünde yalnızca etkilenen satırları güncelle. **Activity Log** sonuna tarihli bir kayıt ekle. **Change:** değişiklik ve test sonucu, **Logic:** gerekçe, **Debt:** kalan iş veya bilinen sınır. Önceki kayıtları koru.
+- Dizinler, bileşen sorumlulukları, veri akışı, bağımlılıklar veya çalıştırma biçimi değiştiğinde `PROJECT_ARCHITECTURE.md` içindeki ilgili bölümleri güncelle. Sırları, kişisel yolları ve ham sohbetleri belgelere yazma.
+- Mevcut belgelere ve projenin diline uy. Geçmişi geriye dönük yazarken Git kayıtlarını kaynak göster ve doğrulanmamış karar veya test sonucu ekleme. Günlük ve mimari, asistanlar arası devir kartından ayrı tutulur.
+
 ## Asistanlar arası devir
 
 Bu depoda birden fazla asistan (Claude Code, Codex, Antigravity, ...) sırayla ya da aynı anda çalışabilir. Ortak kayıt deponun git klasöründedir ve `tools/devir/devir.py` ile yönetilir; ayrıntılı akış `devir` skill'inde (`.claude/skills/devir/SKILL.md`, `.agents/skills/devir/SKILL.md`). Claude Code'da `/devir`, Codex'te `$devir`, Antigravity'de `/devir` (ya da skill kendiliğinden).

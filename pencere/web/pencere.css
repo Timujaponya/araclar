@@ -47,6 +47,17 @@ h1 { margin: 0; font-size: 18px; font-weight: 700; overflow: hidden; text-overfl
 #alt { font-size: 14px; color: var(--soluk); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .simge { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: none; color: var(--soluk); }
 #yan-ac { display: none; }
+#komutlar { width: min(580px, 94vw); border: 1px solid var(--kenar); border-radius: 16px; padding: 0; color: var(--yazi); background: var(--zemin); box-shadow: var(--golge); }
+#komutlar::backdrop { background: rgb(12 18 30 / 40%); }
+.arama-satiri { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--cizgi); }
+#arama { min-width: 0; flex: 1; background: transparent; border: 0; padding: 8px 0; font-size: 16px; }
+#ara-kapat { min-height: 34px; padding: 0 9px; font-size: 13px; }
+#sonuclar { max-height: min(56vh, 440px); overflow-y: auto; padding: 6px; }
+#sonuclar [role=option] { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 9px; cursor: pointer; overflow-wrap: anywhere; }
+#sonuclar small { display: block; color: var(--soluk); }
+#sonuclar [aria-selected=true] { background: var(--secili); box-shadow: inset 3px 0 var(--vurgu); outline: 1px solid transparent; }
+#sonuclar [aria-selected=true] strong::before { content: '› '; color: var(--vurgu); }
+#bulunamadi { padding: 12px 20px 24px; }
 #uyari { margin: 12px 28px 0; padding: 10px 14px; border: 1px solid var(--hata); border-radius: 10px; color: var(--hata); }
 #govde { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 28px 8px; outline: none; }
 #icerik { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
@@ -75,6 +86,11 @@ pre code { background: none; padding: 0; }
 .kart-ust span { overflow-wrap: anywhere; }
 .kart pre { border-radius: 0; background: none; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kart-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; }
+.konum { flex: 1 1 180px; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .kart-alt .dugme.ana { border: 3px double ButtonText; }
+  .kart-alt .dugme:focus-visible { outline: 3px solid Highlight; }
+}
 .kart > .metin { padding: 14px; }
 .durum { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .fark { overflow: auto; max-height: 380px; padding: 8px 0; font: 13px/1.7 "Cascadia Code", Consolas, monospace; }
@@ -112,7 +128,8 @@ textarea { border: 0; outline: none; resize: none; background: none; font-size: 
 .resim.buyuk img { max-height: none; }
 .liste { border: 1px solid var(--cizgi); border-radius: 12px; overflow: hidden; }
 .liste > * + * { border-top: 1px solid var(--cizgi); }
-.is { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.is { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; }
+.is > button { max-width: 100%; overflow-wrap: anywhere; }
 .is > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .is > div > * { overflow-wrap: anywhere; }
 .is .soluk, .kucuk { font-size: 14px; }
@@ -141,7 +158,16 @@ tbody th { width: 46%; overflow-wrap: anywhere; }
 .aciklama { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; color: var(--soluk); }
 section > h2 { margin: 0 0 10px; font-size: 17px; }
 
+@media (min-width: 761px) {
+  body.odak #yan { display: none; }
+  #mobil-proje { display: none; }
+}
+.model-secimi { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.model-secimi > * { min-width: 0; max-width: 100%; }
+.menu strong, .kart-ust .hata { overflow-wrap: anywhere; }
 @media (max-width: 760px) {
+  #odak { display: none; }
+  header { flex-wrap: wrap; }
   #yan { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); z-index: 10; box-shadow: var(--golge); display: none; }
   body.yan-acik #yan { display: flex; }
   .menu.asagi { width: 100%; }
@@ -157,4 +183,13 @@ section > h2 { margin: 0 0 10px; font-size: 17px; }
 @media (prefers-reduced-motion: no-preference) {
   .calisiyor { animation: solma 1.6s ease-in-out infinite; }
   @keyframes solma { 50% { opacity: .5; } }
+}
+@media (max-width: 540px), (max-height: 480px) {
+  header, .alt { gap: 4px; flex-wrap: wrap; }
+  header .dugme, .alt .secici { padding-inline: 7px; }
+  #yazma { padding: 4px 8px; min-height: 0; max-height: 62vh; overflow-y: auto; }
+  #mesaj { max-height: 16vh; }
+  #bilgi, #soru, #uyari { max-height: 12vh; overflow-y: auto; }
+  .kutu { padding: 5px; gap: 3px; }
+  .kutu .menu { position: fixed; bottom: 60px; max-height: 65vh; }
 }

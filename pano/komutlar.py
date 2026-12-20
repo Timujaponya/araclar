@@ -232,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     sk.add_argument("--onizle", action="store_true", help="dosya yazmadan planı göster")
     ls = alt.add_parser("skills", help="skill envanteri ve presetler")
     ls.add_argument("--ajan", choices=skill.AJANLAR)
-    e = alt.add_parser("ekle", help="projeyi ekle ve devir dosyalarını yaz (CLAUDE.md, AGENTS.md, skill'ler, tools/devir)")
+    e = alt.add_parser("ekle", help="projeyi ekle, devir, proje günlüğü ve mimari belgelerini kur")
     e.add_argument("yol", nargs="?", default=".", help="depo yolu ya da kayıtlı proje adı (varsayılan: bulunulan klasör)")
     e.add_argument("--ad")
     e.add_argument("--devirsiz", action="store_true", help="devir dosyalarını yazma, yalnızca panoya ekle")

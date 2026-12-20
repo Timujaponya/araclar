@@ -58,7 +58,7 @@ class AntigravityOturumu(AcpOturumu):
         ad, girdi = arac.get("name", ""), arac.get("args") or arac.get("rawInput") or {}
         ham = super().izin(no, p).ham
         if "CommandLine" in girdi:
-            return Izin("komut", girdi["CommandLine"], girdi.get("toolSummary", ""), ham)
+            return Izin("komut", girdi["CommandLine"], girdi.get("toolSummary", ""), ham, klasor=girdi.get("Cwd") or girdi.get("cwd"))
         if "ServerName" in girdi and "ToolName" in girdi:
             return Izin("arac", f"{girdi['ServerName']} · {girdi['ToolName']}",
                         json.dumps(girdi.get("Arguments") or {}, ensure_ascii=False, indent=1), ham)
