@@ -34,6 +34,7 @@ class Izin:
     yanitlandi: bool = False
     yeni: str | None = None  # tek dosyanın bilinen tam yeni içeriği; pencere farkı bundan çıkarır
     klasor: str | None = None
+    silme: bool = False  # değişiklik bir dosyayı siliyor; otomatik onayda her zaman sorulur
 
 
 @dataclass

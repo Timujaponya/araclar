@@ -10,7 +10,7 @@
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `web/` (`en.js` İngilizce metinler) |
+| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `telefon.py`, `web/` (`telefon.*` telefon sayfası) (`en.js` İngilizce metinler) |
 | Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
@@ -114,3 +114,9 @@
 - Change: `araclar doktor` kurulu olmayan Gemini CLI ve OpenCode için hata vermiyor. `test_kur.py` geçti.
 - Logic: İsteğe bağlı deneysel asistan yüzünden sağlam kurulum hep 1 koduyla bitiyordu.
 - Debt: Yok.
+
+### [2026-12-20] Otomatik onay ve telefondan kontrol
+
+- Change: Ayarlar'a **Otomatik onay** ve **Telefondan kontrol** eklendi (`pencere/telefon.py`, `web/telefon.*`, `yardimci.oto_onay_engeli`, `Merkez._izin`). Codex dosya izni silmeyi `Izin.silme` ile bildiriyor. Yıkıcı komut deseni `unlink`, `-delete`, `git branch -D`, `git restore` gibi komutları da kapsıyor. `test_pencere.py` içine otomatik onay ve telefon testleri eklendi; Linux'ta devir 34, pano 101 (24 atlandı), bakım 31 (7 atlandı), kök 109 (2 atlandı) geçti. Telefon sayfası 390 px genişlikte Chromium'da denendi.
+- Logic: Kullanıcı bilgisayarı bırakıp gidebilmek ve telefondan onay verip durum izlemek istedi. Codex'in yerleşik otomatik modu sormadan dosya sildiği için kural asistana bırakılmadı; asistanlar sorulu modda çalışıyor, karar pencerede veriliyor. Yerel sunucu açığı büyümesin diye pencerenin sunucusu 127.0.0.1'de kaldı, telefon için ayrı ve kısıtlı dinleyici açıldı.
+- Debt: Ev ağı bağlantısı HTTP'dir, şifreli bağlantı için Tailscale öneriliyor. Komutun içindeki betiğin ne yaptığı görülemez. Gerçek telefon, Windows güvenlik duvarı ve gerçek asistanlarla denenmedi. Telefon sayfası yalnızca Türkçe.

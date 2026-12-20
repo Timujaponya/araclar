@@ -63,6 +63,10 @@ Panel eklentisi `/eklenti/<id>` adresinden `allow-scripts` yalıtımlı çerçev
 
 Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `test` olayı yayılır. Ayrı çalışma kopyası kendi bilgisi yazılana kadar ana klasörün proje bilgisini kullanır. Test sınama sonucu `sinama` olayıyla gelir.
 
+**Otomatik onay.** `ayar.oto_onay` açıkken `Merkez._izin`, `yardimci.oto_onay_engeli` engel bulmazsa izni beklemeden verir ve denetim kaydına `otomatik` yazar. Engel bulursa nedeni ögeye `engel` olarak ekler ve kullanıcıyı bekler. Kural adaptörden bağımsızdır; asistanlar her zamanki sorulu modlarında çalışır. Planla modunda devre dışıdır.
+
+**Telefondan kontrol.** `pencere/telefon.py` ikinci, kısıtlı bir dinleyicidir. Pencerenin sunucusu yine yalnızca 127.0.0.1'dedir. Telefon dinleyicisi kullanıcının seçtiği tek özel adreste (ev ağı ya da Tailscale `100.64.0.0/10`) açılır, `telefon.html/js/css` dosyalarını sunar ve `/eslestir` ile `/islem` dışında yol kabul etmez. Eşleşme 6 haneli, 3 dakikalık, 5 denemelik kodla olur; telefon uzun bir anahtar alır, ayarda yalnızca SHA-256 özeti tutulur. `/islem` yalnızca `telefon.ISLEMLER` listesindekileri (özet, sohbet, yanıtla, durdur, gönder, yeni, otomatik onay) çağırır. Host ve Origin denetimi yerel sunucudaki gibidir. Telefon olay akışı yerine 3 saniyede bir özet ister; bu yüzden pencerenin kapanma sayacını etkilemez.
+
 ### Kalıcı kayıtlar ve güvenlik
 
 | Kayıt | Kapsam ve sorumlu |
@@ -73,6 +77,7 @@ Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `tes
 | `~/.config/araclar/` altındaki ekler, görüntüler ve `eklentiler/` | Mesaj ekleri, ekran görüntüleri ve panel eklentileri. Şifrelenmez. |
 | Taşınabilir yedek (zip) | Sohbetler, ayarlar, proje listesi ve devir kartları. Yükleme hazırlanır, sonraki açılışta eski kaydın yedeği alınarak uygulanır. |
 | `pencere.kilit` ve `pencere.json` | Tek sunucu kilidi ve yerel bağlantı bilgisi. Anahtarı paylaşma. |
+| `ayar` tablosundaki `telefon` | Telefon dinleyicisinin adresi, portu ve eşleşen telefonların adı ile anahtar özeti. |
 | Git nesneleri | Geri alma için uygun dosyaların önceki ve sonraki içerikleri. Araya başka değişiklik girdiyse geri alma durur. |
 
 ### Bakım ve Git

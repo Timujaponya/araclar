@@ -29,7 +29,7 @@ from asistanlar import ADAPTORLER, MODLAR, BaglantiKoptu, KotaBitti, modlar, otu
 from asistanlar.gecis import Sohbet
 from pano import cekirdek
 
-from . import gelismis, gerial, ileri, isakisi, isler, kayit, sifrele, temizlik, vscode_kopru, yardimci
+from . import gelismis, gerial, ileri, isakisi, isler, kayit, sifrele, telefon, temizlik, vscode_kopru, yardimci
 from .isplani import PlanEk
 from .sohbet_ek import EK_SAYISI, Hata, SohbetEk, sureci_bitir
 from .tarayici import AD as TARAYICI
@@ -43,7 +43,8 @@ FARK_SATIRI = 400
 ARAC_SURESI = 600  # skill ve MCP listeleri bu kadar süre yeniden sorulmaz
 VARSAYILAN_AYAR = {"mod": "sor", "tarayici": False, "asistan": {}, "mcp": {}, "kota": {},
                    "gorunum": {"yazi": "normal", "satir": "normal", "karsitlik": False},
-                   "bildirim": False, "saklama_gun": 0, "istemler": [], "dil": "tr", "kota_bildirim": False, "tepsi": False}
+                   "bildirim": False, "saklama_gun": 0, "istemler": [], "dil": "tr", "kota_bildirim": False, "tepsi": False,
+                   "oto_onay": False, "telefon": {"acik": False, "ip": "", "port": 0, "cihazlar": []}}
 KOTA_ESIK_VARSAYILAN = 20
 KOTA_DAVRANISLARI = ("uyar", "oner", "dur")
 YAZI_BOYLARI = ("kucuk", "normal", "buyuk")
@@ -274,7 +275,8 @@ class Merkez(SohbetEk, PlanEk):
                 "proje_ekrani", "kayip_projeler", "rol_sec", "vscode_ac", "coklu_sor", "ek_yukle", "ek_sil", "ek_oku", "taslak_bilgi", "test_calistir",
                 "gorsel_fark", "yedek_al", "yedek_yukle", "yedek_vazgec", "is_planlari", "is_bol", "is_plani_kaydet",
                 "is_parcasi_basla", "is_parcasi_bitti", "is_plani_sil", "kapsam", "sinanabilir", "testi_sina", "sinamayi_durdur",
-                "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum")
+                "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum",
+                "telefon_durum", "telefon_ac", "telefon_kapat", "telefon_kod", "telefon_unut")
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
@@ -297,6 +299,7 @@ class Merkez(SohbetEk, PlanEk):
         self.canlilar, self.oturumlar, self.kotalar = {}, {}, {}
         self.coklular, self.testler, self.sinamalar = {}, {}, {}  # birkaç asistana sorulan sohbetler; çalışan test süreçleri
         self.gecici_izinler = {}
+        self.telefon = telefon.Telefon(self)
         self.temizlik_iptal, self.temizlik_adaylari = threading.Event(), {}
         self.kurtarilan = {}
         self.aboneler = []
@@ -328,6 +331,7 @@ class Merkez(SohbetEk, PlanEk):
         return bool(self.canlilar or self.coklular or self.testler)
 
     def kapat(self):
+        self.telefon.kapat(kalici=False)
         for c in list(self.canlilar.values()):
             self._durdur(c)
         for no in list(self.coklular):
@@ -1293,8 +1297,14 @@ class Merkez(SohbetEk, PlanEk):
         oge = izin_ogesi(izin_no, izin, c.kok)
         if izin.tur == "dosya" and not oge.get("disarida"):
             oge["cakisma"] = isler.dosyada_calisan(isler.kartlar(c.kok), oge["baslik"], self._durumu(no)["etiket"])
+        otomatik = self.ayar_oku()["oto_onay"] and c.mod != "planla"
+        if otomatik and (engel := yardimci.oto_onay_engeli(izin, oge, c.kok)):
+            oge["engel"], otomatik = engel, False  # telefonda ve pencerede neden beklediği görünür
         with self.kilit:
             c.kabul, c.bekleyen = False, (izin_no, olay)
+            if otomatik:
+                oge["otomatik"], c.kabul = True, not c.iptal
+                olay.set()
             sira = self._oge(no, c, oge)
             self.yayinla(tur="liste")
             if c.iptal:
@@ -1308,7 +1318,8 @@ class Merkez(SohbetEk, PlanEk):
             with self.db:
                 self.db.execute(
                     "INSERT INTO denetim_kaydi(sohbet, ajan, tur, baslik, karar, zaman) VALUES (?,?,?,?,?,?)",
-                    (no, c.ajan, izin.tur, isler.kisalt(izin.baslik, 200), oge["karar"], time.time()),
+                    (no, c.ajan, izin.tur, isler.kisalt(izin.baslik, 200),
+                     "otomatik" if oge.get("otomatik") and c.kabul else oge["karar"], time.time()),
                 )
             if c.kabul:
                 self.gecici_izinler.setdefault(no, []).append({"tur": izin.tur, "baslik": izin.baslik, "zaman": time.time()})
@@ -1717,6 +1728,22 @@ class Merkez(SohbetEk, PlanEk):
             durumlar = list(havuz.map(lambda p: isler.proje_durumu(p["ad"], p["yol"]), projeler))
         return {"isler": isler.acik_isler([p["yol"] for p in projeler], etiketler), "projeler": durumlar}
 
+    # --- telefondan kontrol ---
+    def telefon_durum(self):
+        return self.telefon.durum()
+
+    def telefon_ac(self, ip=None):
+        return self.telefon.ac(ip)
+
+    def telefon_kapat(self):
+        return self.telefon.kapat()
+
+    def telefon_kod(self):
+        return self.telefon.yeni_kod()
+
+    def telefon_unut(self):
+        return self.telefon.unut()
+
     # --- ayarlar ---
     def ayar_oku(self):
         with self.kilit:
@@ -1796,7 +1823,10 @@ class Merkez(SohbetEk, PlanEk):
         yol = vscode_kopru.vscode_bul()
         return {"kurulu": bool(yol), "yol": yol or ""}
 
-    def ayar_yaz(self, mod=None, tarayici=None, ajan=None, model=None, efor=None, kota_esik=None, kota_davranis=None, gorunum=None, bildirim=None, saklama_gun=None, dil=None, kota_bildirim=None, tepsi=None):
+    def ayar_yaz(self, mod=None, tarayici=None, ajan=None, model=None, efor=None, kota_esik=None, kota_davranis=None, gorunum=None, bildirim=None, saklama_gun=None, dil=None, kota_bildirim=None, tepsi=None, oto_onay=None):
+        if oto_onay is not None:
+            self._ayar("oto_onay", oto_onay is True)
+            self.yayinla(tur="ayar")
         if mod is not None:
             if mod not in MODLAR or mod == "otomatik":
                 raise Hata("Bu mod varsayılan olamaz.")

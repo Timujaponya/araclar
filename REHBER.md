@@ -260,6 +260,15 @@ Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. K
 
 **Simge olarak çalışma (Windows).** Açarsan pencereyi kapatınca Araçlar saatin yanındaki simgede kalır. Sola tıklama pencereyi, sağa tıklama menüyü açar.
 
+**Ben yokken: otomatik onay.** Ayarlar'daki **Otomatik onay** açıkken proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer; bütün sohbetlerde ve bütün asistanlarda (Codex dahil) aynı kural geçerlidir. Şunlar yine onayını bekler ve kartta nedeni yazar: silme komutları ve dosya silme, `git push` ve yayın komutları, proje dışındaki dosya ya da klasör, `.env` gibi sır taşıyabilen dosyalar ve `.git` içi, başka bir işin üstünde çalıştığı dosya, adında silme ya da gönderme geçen MCP araçları. Planla modunda otomatik onay işlemez. Kendiliğinden verilen her izin **İzin geçmişi**'nde "otomatik" diye görünür ve **Geri al** ile her zamanki gibi geri alınabilir. Bir komut ya da betik kendi içinde dosya silebilir; pencere yalnızca komut satırını görür, bu yüzden güvenmediğin projede açma.
+
+**Telefondan kontrol.** Ayarlar'da **Telefondan kontrol**'ü aç. Görünen adresi telefonun tarayıcısında aç ve 6 haneli kodu yaz (kod 3 dakika geçerli, 5 yanlış denemede iptal olur). Telefon bir kez eşleşir; sonra bu adresi ana ekrana ekleyebilirsin. Telefondan sohbetlerin durumunu görür, bekleyen onaylara **İzin ver** ya da **Reddet** der, devam mesajı gönderir, projede yeni sohbet başlatır, çalışan yanıtı durdurur ve otomatik onayı açıp kapatırsın. Dosya silme, ayarlar ve kurulum gibi işler yalnızca bilgisayardan yapılır.
+
+- Telefon yalnızca Araçlar bilgisayarda açıkken çalışır; bilgisayar uyursa bağlantı da kesilir. Pencereyi kapatıp bırakacaksan Windows'ta **Pencere kapanınca simge olarak çalış**'ı aç.
+- Telefon ve bilgisayar aynı Wi-Fi'de olmalı. Ev ağı bağlantısı şifrelenmez, yalnızca güvendiğin ağda aç. Evin dışından erişmek için iki cihaza da [Tailscale](https://tailscale.com) kur; Araçlar Tailscale adresini kendisi bulur ve önce onu seçer, bu bağlantı şifrelidir.
+- Windows ilk açılışta Python için güvenlik duvarı izni sorar; **Özel ağlar**'a izin ver. WSL'de çalışıyorsan telefon WSL'in iç adresine ulaşamayabilir, Araçlar'ı Windows'ta aç.
+- Telefonu kaybedersen **Telefonları çıkar** bütün eşleşmeleri siler.
+
 **Kota ve izin geçmişi.** Denetim bölümündedir. Kota yenilenince bildirim isteyebilir, verdiğin izinleri tek düğmeyle iptal edebilirsin.
 
 **Gemini CLI ve OpenCode.** Bilgisayarda kuruluysa listede çıkar. İkisi de deneyseldir, gerçek sürümleriyle denenmedi.

@@ -272,6 +272,7 @@ def calistir(klasor, kayit, adres, guvenli=False):
     kayit_yaz(kayit, {"port": sunucu.server_port, "anahtar": sunucu.anahtar})
     url = f"http://{sunucu.adres}/#{sunucu.anahtar}"
     sunucu.ac = lambda: pencere_ac(url, klasor)
+    merkez.telefon.acilista()
     try:
         if adres or not pencere_ac(url, klasor):
             print(f"Sohbet bu adreste açık: {url}", flush=True)

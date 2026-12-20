@@ -5,7 +5,11 @@ from pathlib import Path
 import re
 
 
-_YIKICI = re.compile(r"(?i)\b(rm\b|rmdir|del\b|erase\b|remove-item|format\b|git\s+reset\s+--hard|git\s+clean|git\s+push\s+.*--force|drop\s+table|truncate\s+table)")
+_YIKICI = re.compile(r"(?i)(\b(rm\b|rmdir|rd\b|del\b|erase\b|unlink\b|shred\b|remove-item|format\b|git\s+reset\s+--hard|git\s+clean|"
+                     r"git\s+push\s+.*(--force|\s-f\b)|git\s+branch\s+-D\b|git\s+checkout\s+--\s|git\s+restore\b|git\s+stash\s+(drop|clear)\b|"
+                     r"drop\s+table|truncate\s+table)|\s-delete\b)")
+_DISARI = re.compile(r"(?i)\b(git\s+push|gh\s+(pr|release|repo|issue)\b|npm\s+publish|twine\s+upload|docker\s+push|scp\b|rsync\b|ssh\b)")
+_RISKLI_ARAC = re.compile(r"(?i)(delete|remove|drop|destroy|send|publish|push|merge|deploy|purchase|pay|sil\b|gönder)")
 _AG = re.compile(r"(?i)\b(curl|wget|invoke-webrequest|invoke-restmethod|pip\s+install|npm\s+install|yarn\s+add|git\s+push|git\s+fetch|git\s+pull|gh\s+|ssh\b|scp\b)")
 _YAZMA = re.compile(r"(?i)(\s>>?\s|\b(mv|cp|mkdir|touch|chmod|chown|tee|sed\s+-i|set-content|add-content|out-file|new-item|copy-item|move-item|git\s+commit|git\s+checkout|git\s+switch|git\s+merge|git\s+rebase)\b)")
 _OKUMA = re.compile(r"(?i)^\s*(ls|dir|pwd|cat|type|head|tail|grep|rg|find|select-string|get-content|get-childitem|git\s+(status|diff|log|branch|show|rev-parse)|python\s+-m\s+unittest|pytest|node\s+--test|npm\s+test|cargo\s+test|go\s+test)\b")
@@ -48,6 +52,38 @@ def komut_etkisi(komut: str) -> dict:
     if _OKUMA.search(metin):
         return {"rozet": "Salt okunur", "aciklama": "Yalnızca okuma, arama veya test çalıştırma işlemi gibi görünüyor.", "risk": "dusuk"}
     return {"rozet": "Komut", "aciklama": "Çalışma klasöründe kabuk komutu çalıştırır.", "risk": "orta"}
+
+
+def oto_onay_engeli(izin, oge: dict, kok) -> str | None:
+    """Otomatik onayda kendiliğinden verilmeyecek iznin nedeni; sorun yoksa None.
+
+    Silme, proje dışı, dışarıya gönderen ve başka işin dosyasına dokunan adımlar her zaman kullanıcıya kalır.
+    """
+    if izin.tur == "komut":
+        metin = izin.baslik or izin.ayrinti or ""
+        if (oge.get("etki") or komut_etkisi(metin))["risk"] == "yuksek":
+            return "Silme ya da geri alınması zor bir komut."
+        if _DISARI.search(metin):
+            return "Dışarıya gönderen bir komut (push, yayın, uzak sunucu)."
+        if izin.klasor:
+            try:
+                Path(kok, izin.klasor).resolve().relative_to(Path(kok).resolve())
+            except (OSError, ValueError):
+                return "Proje dışındaki bir klasörde çalışacak."
+        return None
+    if izin.tur == "dosya":
+        if oge.get("disarida"):
+            return "Proje dışındaki bir dosya."
+        if getattr(izin, "silme", False) or (izin.yeni == "" and oge.get("silinen")):
+            return "Dosya siliniyor ya da boşaltılıyor."
+        if hassas_dosya(oge.get("baslik", "")) or re.search(r"(^|[\\/])\.git([\\/]|$)", oge.get("baslik", "")):
+            return "Sır taşıyabilecek ya da Git'in iç dosyası."
+        if oge.get("cakisma"):
+            return "Başka bir işin üstünde çalıştığı dosya."
+        return None
+    if izin.tur == "arac":
+        return "Dışarıda iz bırakabilecek bir araç." if _RISKLI_ARAC.search(izin.baslik or "") else None
+    return "Bilinmeyen izin türü."
 
 
 def boyut_metni(boyut: int) -> str:

@@ -13,6 +13,10 @@ const EN = {
   'Giriş gerekli': 'Sign-in needed', 'Bağlanamadı': 'Could not connect', 'Bağlanıyor': 'Connecting', 'Kapalı': 'Off', 'Açık': 'On', 'Bilinmiyor': 'Unknown',
   'Kurulu': 'Installed', 'Kurulu değil': 'Not installed', 'Bu bilgisayarda kurulu değil': 'Not installed on this computer',
   'Tema: Sistem': 'Theme: System', 'Tema: Açık': 'Theme: Light', 'Tema: Koyu': 'Theme: Dark', 'Sistem / Açık / Koyu': 'System / Light / Dark', '{0} · Değiştirmek için tıkla': '{0} · Click to change',
+  // otomatik onay ve telefon
+  'Ben yokken': 'While I am away', 'Otomatik onay': 'Auto-approve', 'Otomatik onaylandı': 'Auto-approved', 'Telefondan kontrol': 'Phone control',
+  'Telefon ekle': 'Add phone', 'Yeni kod': 'New code', 'Telefonları çıkar': 'Remove phones', 'Henüz bağlı telefon yok.': 'No phone connected yet.',
+  'Telefonda aç: ': 'Open on your phone: ', 'Eşleşme kodu: ': 'Pairing code: ', 'Telefonun bağlanacağı ağ': 'Network for the phone',
   // genel düğmeler
   'Kopyala': 'Copy', 'Kopyalandı': 'Copied', 'Kopyalanamadı.': 'Could not copy.', 'Kodu kopyala': 'Copy code', 'Kapat': 'Close', 'Aç': 'Open', 'Vazgeç': 'Cancel', 'Kaydet': 'Save', 'Kaydedildi': 'Saved', 'Kaydedildi.': 'Saved.',
   'Sil': 'Delete', 'Kaldır': 'Remove', 'Ekle': 'Add', 'Gizle': 'Hide', 'Düzenle': 'Edit', 'Durdur': 'Stop', 'Gönder': 'Send', 'Uygula': 'Apply', 'Çalıştır': 'Run', 'İzin ver': 'Allow', 'Reddet': 'Deny',

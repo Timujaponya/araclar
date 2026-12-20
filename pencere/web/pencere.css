@@ -946,3 +946,4 @@ section > h2 { margin: 0 0 10px; font-size: 16px; font-weight: 700; letter-spaci
 .kota-cizgi path { fill: none; stroke: var(--vurgu); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .kilitli #yan, .kilitli .ust-eylemler, .kilitli #yan-ac { display: none; }
 .coklu { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.kod-goster { font-size: 1.25rem; letter-spacing: .2em; font-variant-numeric: tabular-nums; }

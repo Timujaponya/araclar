@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from asistanlar.temel import Izin, Kota, KotaBitti, Oturum
-from pencere import isplani, kayit, gerial, isler, merkez, sunucu
+from pencere import isplani, kayit, gerial, isler, merkez, sunucu, telefon, yardimci
 from pencere.sunucu import Sunucu, acik_pencere
 
 
@@ -41,6 +41,8 @@ class Sahte(Oturum):
         if son == "bekle":
             while not self.durduruldu:
                 time.sleep(0.01)
+        if son == "temizle":
+            yield "izin", Izin("komut", "rm -rf build")
         if son.startswith("yaz"):
             izin = Izin("dosya", str(self.kok / "a.txt"), yeni="bir\nüç\n")
             yield "izin", izin
@@ -1526,6 +1528,141 @@ class SunucuTestleri(Temel):
         fark = mod.hizli_fark("a\nb\n", "a\nc\n")
         self.assertIn(fark["motor"], ("rust", "python"))
         self.assertTrue(len(fark["satirlar"]) >= 2)
+
+
+class OtomatikOnayTestleri(Temel):
+    def test_engel_kurallari(self):
+        kok = self.kok
+        engel = lambda izin, **oge: yardimci.oto_onay_engeli(izin, oge, kok)
+        self.assertIsNone(engel(Izin("komut", "python -m unittest")))
+        self.assertIsNone(engel(Izin("komut", "npm install")))
+        for komut in ("rm -rf build", "Remove-Item a.txt", "git push origin main", "git reset --hard", "find . -name x -delete",
+                      "git branch -D eski", "gh pr create"):
+            self.assertTrue(engel(Izin("komut", komut)), komut)
+        self.assertTrue(engel(Izin("komut", "ls", klasor=str(kok.parent))))
+        self.assertIsNone(engel(Izin("dosya", "a.txt"), baslik="a.txt"))
+        self.assertTrue(engel(Izin("dosya", "a.txt"), baslik="a.txt", disarida=True))
+        self.assertTrue(engel(Izin("dosya", "a.txt", silme=True), baslik="a.txt"))
+        self.assertTrue(engel(Izin("dosya", ".env"), baslik=".env"))
+        self.assertTrue(engel(Izin("dosya", ".git/config"), baslik=".git/config"))
+        self.assertTrue(engel(Izin("dosya", "a.txt"), baslik="a.txt", cakisma="codex"))
+        self.assertIsNone(engel(Izin("arac", "tarayici · browser_snapshot")))
+        self.assertTrue(engel(Izin("arac", "github · delete_file")))
+        self.assertTrue(engel(Izin("baska", "x")))
+
+    def test_sirada_adim_sormadan_gecer_riskli_bekler(self):
+        m = self.ac()
+        m.ayar_yaz(oto_onay=True)
+        no = m.gonder("yaz", yol=str(self.kok), ajan="sahte")["no"]
+        self.bitir(m)
+        self.assertEqual((self.kok / "a.txt").read_text("utf-8"), "bir\nüç\n")
+        izin = next(o for o in m.sohbet(no)["turlar"][-1]["ogeler"] if o["tur"] == "izin")
+        self.assertEqual((izin["karar"], izin.get("otomatik")), ("kabul", True))
+        self.assertEqual(m.db.execute("SELECT karar FROM denetim_kaydi").fetchone()[0], "otomatik")
+        m.gonder("temizle", no=no)
+        oge = self.izin(m, no)
+        self.assertIn("Silme", oge["engel"])
+        m.yanitla(no, oge["no"], False)
+        self.bitir(m)
+        m.ayar_yaz(oto_onay=False)
+        m.gonder("yaz", no=no)
+        self.assertNotIn("engel", self.izin(m, no))
+        m.durdur(no)
+        self.bitir(m)
+
+    def test_planla_modunda_otomatik_onay_yok(self):
+        m = self.ac()
+        m.ayar_yaz(oto_onay=True)
+        no = m.gonder("yaz", yol=str(self.kok), ajan="sahte", mod="planla")["no"]
+        self.assertNotIn("otomatik", self.izin(m, no))
+        m.durdur(no)
+        self.bitir(m)
+
+
+class TelefonTestleri(Temel):
+    def setUp(self):
+        super().setUp()
+        yama = patch("pencere.telefon.adresler", return_value=[{"ip": "127.0.0.1", "tur": "yerel", "ad": "test"}])
+        yama.start()
+        self.addCleanup(yama.stop)
+        self.m = self.ac()
+        self.m._ayar("telefon", {"acik": False, "ip": "", "port": 0, "cihazlar": []})
+        yama = patch("pencere.telefon.VARSAYILAN_PORT", 0)
+        yama.start()
+        self.addCleanup(yama.stop)
+        self.durum = self.m.telefon_ac()
+        self.addCleanup(self.m.telefon.kapat, False)
+
+    def iste(self, yontem, yol, govde=None, anahtar=None, **baslik):
+        b = http.client.HTTPConnection("127.0.0.1", self.m.telefon.sunucu.server_port, timeout=10)
+        self.addCleanup(b.close)
+        basliklar = {k.replace("_", "-"): v for k, v in baslik.items()}
+        if anahtar:
+            basliklar["X-Telefon"] = anahtar
+        b.request(yontem, yol, None if govde is None else json.dumps(govde), basliklar)
+        y = b.getresponse()
+        return y.status, y.read()
+
+    def test_eslesme_ve_kisitli_islemler(self):
+        self.assertTrue(self.durum["acik"] and self.durum["kod"])
+        kod, port = self.durum["kod"], self.m.telefon.sunucu.server_port
+        durum, sayfa = self.iste("GET", "/")
+        self.assertEqual(durum, 200)
+        self.assertNotIn(kod.encode(), sayfa)
+        self.assertEqual(self.iste("GET", "/", Host="kotu.example")[0], 403)
+        self.assertEqual(self.iste("POST", "/islem", {"islem": "ozet"}, Origin="http://kotu.example")[0], 403)
+        self.assertEqual(self.iste("GET", "/pencere.js")[0], 404)
+        self.assertEqual(self.iste("POST", "/islem", {"islem": "ozet"})[0], 401)
+        with patch("pencere.telefon.time.sleep"):
+            self.assertEqual(self.iste("POST", "/eslestir", {"kod": "x"})[0], 409)
+        durum, govde = self.iste("POST", "/eslestir", {"kod": kod, "ad": "Cep"})
+        anahtar = json.loads(govde)["anahtar"]
+        self.assertEqual(durum, 200)
+        self.assertNotIn(anahtar, json.dumps(self.m.ayar_oku()))
+        self.assertEqual([c["ad"] for c in self.m.telefon_durum()["cihazlar"]], ["Cep"])
+        self.assertIsNone(self.m.telefon_durum()["kod"])
+        with patch("pencere.telefon.time.sleep"):
+            self.assertEqual(self.iste("POST", "/eslestir", {"kod": kod})[0], 409)  # kod bir kez kullanılır
+        self.assertEqual(self.iste("POST", "/islem", {"islem": "ayar_yaz", "veri": {}}, anahtar)[0], 409)
+        self.assertEqual(self.iste("POST", "/islem", {"islem": "ozet"}, "yanlis")[0], 401)
+
+        no = self.m.gonder("yaz", yol=str(self.kok), ajan="sahte")["no"]
+        self.izin(self.m, no)
+        ozet = json.loads(self.iste("POST", "/islem", {"islem": "ozet"}, anahtar)[1])["veri"]
+        self.assertEqual(ozet["bekleyen"][0]["sohbet"], no)
+        self.assertEqual(ozet["projeler"], [str(self.kok)])
+        izin = ozet["bekleyen"][0]["oge"]["no"]
+        self.assertEqual(self.iste("POST", "/islem", {"islem": "yanitla", "veri": {"no": no, "izin": izin, "kabul": True}}, anahtar)[0], 200)
+        self.bitir(self.m)
+        self.assertEqual((self.kok / "a.txt").read_text("utf-8"), "bir\nüç\n")
+        self.assertEqual(self.iste("POST", "/islem", {"islem": "gonder", "veri": {"no": no, "mesaj": "selam"}}, anahtar)[0], 200)
+        self.bitir(self.m)
+        self.assertEqual(Sahte.gelen[-1], "selam")
+        durum, govde = self.iste("POST", "/islem", {"islem": "yeni", "veri": {"yol": str(self.kok), "mesaj": "yeni iş"}}, anahtar)
+        self.assertEqual(durum, 200)
+        self.bitir(self.m)
+        self.assertNotEqual(json.loads(govde)["veri"]["no"], no)
+        ozet = json.loads(self.iste("POST", "/islem", {"islem": "oto_onay", "veri": {"acik": True}}, anahtar)[1])["veri"]
+        self.assertTrue(ozet["oto_onay"] and self.m.ayar_oku()["oto_onay"])
+
+        self.m.telefon_unut()
+        self.assertEqual(self.iste("POST", "/islem", {"islem": "ozet"}, anahtar)[0], 401)
+        self.m.telefon_kapat()
+        self.assertFalse(self.m.ayar_oku()["telefon"]["acik"])
+        with self.assertRaises(OSError):
+            http.client.HTTPConnection("127.0.0.1", port, timeout=2).connect()
+
+    def test_kod_bes_yanlista_iptal_olur(self):
+        with patch("pencere.telefon.time.sleep"):
+            for _ in range(telefon.KOD_DENEME):
+                self.assertEqual(self.iste("POST", "/eslestir", {"kod": "000000" if self.durum["kod"] != "000000" else "111111"})[0], 409)
+            self.assertEqual(self.iste("POST", "/eslestir", {"kod": self.durum["kod"]})[0], 409)
+        self.assertIsNone(self.m.telefon_durum()["kod"])
+
+    def test_adres_yoksa_acilmaz(self):
+        with patch("pencere.telefon.adresler", return_value=[]):
+            with self.assertRaises(merkez.Hata):
+                self.m.telefon_ac("10.0.0.5")
 
 
 if __name__ == "__main__":

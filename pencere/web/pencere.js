@@ -319,7 +319,7 @@ function izinKarti(oge) {
     ? h('div', { class: 'metin soluk' }, `İkili dosya · ${oge.ikili.boyut_metin} · ${oge.ikili.tur}`)
     : dosya ? (oge.fark.length ? izinFarki(oge) : farkGoster(oge)) : h('pre', { tabindex: '0' }, komut ? oge.baslik : oge.ayrinti);
   if (oge.karar !== 'bekliyor') {
-    const ad = { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
+    const ad = oge.otomatik && oge.karar === 'kabul' ? 'Otomatik onaylandı' : { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
     return h('details', { class: 'kart' }, h('summary', {}, h('strong', {}, ad), ' ', h('span', { class: 'soluk' }, oge.baslik.split('\n')[0].slice(0, 160))), icerik);
   }
   const yanitla = kabul => dene(async e => {
@@ -333,6 +333,7 @@ function izinKarti(oge) {
     h('div', { class: 'kart-ust' }, h('strong', {}, dosya ? 'Bu değişiklik uygulansın mı?' : komut ? 'Bu komut çalışsın mı?' : 'Bu araç kullanılsın mı?'),
       komut && oge.etki ? h('span', { class: oge.etki.risk === 'yuksek' ? 'hata' : 'soluk' }, `[${oge.etki.rozet}] ${oge.etki.aciklama}`) : null,
       h('span', { class: oge.disarida ? 'hata' : 'soluk' }, (oge.disarida ? 'Proje dışında: ' : '') + ozet)),
+    oge.engel ? h('p', { class: 'metin sorun' }, `Otomatik onay bunu sana bıraktı: ${oge.engel}`) : null,
     oge.cakisma ? h('p', { class: 'metin sorun' }, `${oge.cakisma} de bu dosyada çalışıyor. Uygularsan değişiklikler çakışabilir.`) : null,
     icerik,
     komut && oge.ayrinti && !oge.ayrinti.startsWith('{') ? h('div', { class: 'metin soluk' }, oge.ayrinti) : null,
@@ -1150,6 +1151,33 @@ function sifreBolumu() {
       uyar(!d.sifreli ? 'Parola koruması kapatıldı.' : y.yedekler.length ? `Parola koruması açıldı. Önceden alınmış ${y.yedekler.length} yedek hâlâ şifresiz: ${y.yedekler.join(', ')}` : 'Parola koruması açıldı.');
     }) }, d.sifreli ? 'Korumayı kapat' : 'Korumayı aç')));
 }
+function uzaktanBolumu() {
+  const yaz = async veri => { d.ayar = await iste('ayar_yaz', veri); ciz(); };
+  const t = d.telefon, tel = async (ad, veri) => { d.telefon = await iste(ad, veri); ciz(); };
+  if (t === undefined) { d.telefon = null; iste('telefon_durum').then(v => { d.telefon = v; if (d.ekran === 'ayarlar') ciz(); }, () => {}); }
+  const adresSec = t?.adresler.length > 1 ? h('select', { 'aria-label': 'Telefonun bağlanacağı ağ', onchange: dene(e => tel('telefon_ac', { ip: e.target.value })) },
+    t.adresler.map(a => h('option', { value: a.ip, selected: a.ip === t.ip }, a.ad))) : null;
+  const tailscale = t?.acik && t.adresler.find(a => a.ip === t.ip)?.tur === 'tailscale';
+  return h('section', { class: 'bolum' }, h('h2', {}, 'Ben yokken'),
+    h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: !!d.ayar.oto_onay, onchange: dene(e => yaz({ oto_onay: e.target.checked })) }), 'Otomatik onay'),
+    h('p', { class: 'soluk kucuk' }, d.ayar.oto_onay
+      ? 'Açık: proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer. Silme, proje dışı, push ya da yayın, sır dosyaları ve başka işin dosyası yine onayını bekler. Her karar İzin geçmişi’nde “otomatik” diye görünür.'
+      : 'Kapalı: her değişiklik ve komut için onayın beklenir. Açarsan sıradan adımlar sormadan geçer, riskli adımlar yine sana kalır.'),
+    h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: !!t?.acik, disabled: !t, onchange: dene(e => tel(e.target.checked ? 'telefon_ac' : 'telefon_kapat')) }), 'Telefondan kontrol'),
+    !t ? h('p', { class: 'soluk kucuk' }, 'Bakılıyor…') : !t.acik
+      ? h('p', { class: 'soluk kucuk' }, t.adresler.length ? 'Açarsan telefonundan bu pencere açıkken sohbetleri izler, onay verir ve mesaj gönderirsin. Telefon aynı Wi-Fi’de ya da Tailscale’de olmalı.' : 'Bu bilgisayar bir ağa bağlı görünmüyor. Wi-Fi’ye ya da Tailscale’e bağlanınca açabilirsin.')
+      : h('div', {},
+        h('p', {}, 'Telefonda aç: ', h('strong', {}, t.adres)), adresSec,
+        t.kod ? h('p', {}, 'Eşleşme kodu: ', h('strong', { class: 'kod-goster' }, t.kod), h('span', { class: 'soluk kucuk' }, ` · ${Math.ceil(t.kod_kalan / 60)} dakika geçerli`)) : null,
+        h('p', { class: 'soluk kucuk' }, t.cihazlar.length ? `Bağlı: ${t.cihazlar.map(c => c.ad).join(', ')}` : 'Henüz bağlı telefon yok.'),
+        h('p', { class: tailscale ? 'soluk kucuk' : 'sorun' }, tailscale ? 'Tailscale bağlantısı şifreli; evin dışından da çalışır.'
+          : 'Ev ağı bağlantısı şifrelenmez. Yalnızca güvendiğin Wi-Fi’de aç; kafe ya da okul ağında kapat. Evin dışından erişmek için iki cihaza da Tailscale kur.'),
+        h('div', { class: 'alan' },
+          h('button', { type: 'button', class: 'dugme', onclick: dene(() => tel('telefon_kod')) }, t.kod ? 'Yeni kod' : 'Telefon ekle'),
+          t.cihazlar.length ? h('button', { type: 'button', class: 'dugme', onclick: dene(async () => {
+            if (onayla('Bağlı telefonların hepsi çıkarılsın mı? Yeniden bağlanmak için yeni kod gerekir.')) await tel('telefon_unut');
+          }) }, 'Telefonları çıkar') : null)));
+}
 function yedekBolumu() {
   const yol = h('input', { class: 'girdi', 'aria-label': 'Yedek dosyası', placeholder: 'Yedek dosyasının yolu (.zip)' });
   return h('details', { class: 'bilgi-alani' }, h('summary', {}, 'Başka bilgisayara taşı'),
@@ -1252,6 +1280,7 @@ function ayarlarCiz() {
           const metin = prompt(cevir('İstem metni:')); if (!metin) return;
           d.ayar.istemler = (await iste('istem_yaz', { ad, metin })).istemler; ciz();
         }) }, 'Yeni istem ekle'))),
+    uzaktanBolumu(),
     h('section', { class: 'bolum' }, h('h2', {}, 'Yeni sohbetin modu'), h('div', {}, secim('Yeni sohbetin modu', d.ayar.mod, d.modlar.filter(m => m.ad !== 'otomatik').map(m => [m.ad, m.baslik]), mod => yaz({ mod }))),
       h('p', { class: 'soluk kucuk' }, 'Otomatik varsayılan yapılamaz, her sohbette ayrıca seçilir.')),
     h('section', { class: 'bolum' }, h('h2', {}, 'Denetim'),
@@ -1947,6 +1976,8 @@ function bildir(baslik, metin) {
   try { new Notification(cevir(baslik), { body: cevir(metin) }); } catch {}
 }
 async function olay(o) {
+  if (o.tur === 'ayar') { d.ayar = await iste('ayar_oku'); if (d.ekran === 'ayarlar') ciz(); return; }
+  if (o.tur === 'telefon') { if (d.telefon) d.telefon = await iste('telefon_durum'); if (d.ekran === 'ayarlar') ciz(); return; }
   if (o.tur === 'liste') { Object.assign(d, await iste('liste')); listeCiz(); if (d.ekran === 'sohbet' && !d.no) govdeCiz(); return; }
   if (o.tur === 'kota') {
     d.kotalar[o.ajan] = o.kotalar; yazmaCiz(); durumCiz();

@@ -133,7 +133,8 @@ class CodexOturumu(Oturum):
         if olay["method"] == "item/fileChange/requestApproval":
             degisen = ogeler.get(p.get("itemId"), {}).get("changes") or []
             return Izin("dosya", ", ".join(d.get("path", "") for d in degisen) or p.get("grantRoot") or "Dosya değişikliği",
-                        "\n".join(d.get("diff", "") for d in degisen) or p.get("reason") or "", ham)
+                        "\n".join(d.get("diff", "") for d in degisen) or p.get("reason") or "", ham,
+                        silme=any("delete" in str(d.get("kind", "")).lower() for d in degisen))
         ek = p.get("_meta") or {}
         if olay["method"] == "mcpServer/elicitation/request" and ek.get("codex_approval_kind") == "mcp_tool_call":
             return Izin("arac", f"{p['serverName']} · {ek.get('tool_name', '')}",
