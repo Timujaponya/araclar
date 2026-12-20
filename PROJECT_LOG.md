@@ -187,6 +187,12 @@
 - Logic: Arda tasarımda PR 6'yı, telefon kontrolünde `mobil.py` çözümünü seçti. Bu yüzden PR 7'nin `telefon.py` dosyası ve PR 8 alınmadı.
 - Debt: Gerçek asistanlarla ve gerçek telefonla denenmedi. Bir betiğin içinde ne yaptığı ve tarayıcıdaki tıklamanın sonucu görülemez.
 
+### [2026-12-20] Mobil erişim: Tailscale Serve kapalıyken açık hata
+
+- Change: `pencere/mobil.py` içine `serve_baslat` ve `surec_bitir` eklendi. `tailscale serve` çıktısı okunuyor; Serve tailnet'te kapalıysa süreç kapatılıp etkinleştirme linki hata olarak dönüyor, pencere linki **Tailscale sayfasını aç** düğmesiyle gösteriyor. Serve hemen çıkarsa son satırı gösteriliyor. `test_pencere.py` içine sahte serve süreçleriyle test eklendi.
+- Logic: Kullanıcının bilgisayarında Serve kapalıydı; `tailscale serve` hata vermeden etkinleştirme linki yazıp beklediği ve çıktı atıldığı için pencere çalışmayan adresi gösteriyordu.
+- Debt: Serve açıldıktan sonra gerçek telefonla uçtan uca denenmedi.
+
 ### [2026-12-20] Claude kotası Yenile ile güncelleniyor
 
 - Change: Claude adaptörüne `kota_oku` eklendi (hesap kullanım uç noktası, modele mesaj yok). Merkezde `kota_yenile` işlemi ve Claude için beş dakikalık yoklama var; Kullanım ekranı açılınca ve **Yenile**'ye basınca kota istenir, okunamama nedeni Hesap kotaları kartında görünür. Sohbet bitiminde akışta kota bildirmeyen asistanın okuması artık oturumu açarak yapılıyor (önceden Codex'te sessizce başarısız oluyordu). Bütün Python testleri ve 2 JavaScript testi geçti.

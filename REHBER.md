@@ -269,7 +269,7 @@ En az iki asistan kullandıysan **Asistan başına günlük istekler** grafikler
 
 ### Telefondan kontrol
 
-1. PC ve telefonda Tailscale'e aynı özel ağla bağlan. Ağda MagicDNS ve HTTPS sertifikaları etkin olmalı. İlk kullanımda Tailscale Serve için ağ yöneticisinin onayı gerekebilir. [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
+1. PC ve telefonda Tailscale'e aynı özel ağla bağlan. Ağda MagicDNS ve HTTPS sertifikaları etkin olmalı. Serve tailnet'te kapalıysa pencere Tailscale'in etkinleştirme sayfasını gösterir; **Tailscale sayfasını aç** ile Serve'ü (sorarsa HTTPS'i de) aç, sonra **Telefon bağla**'ya yeniden bas. HTTPS açılınca makinenin `.ts.net` adı herkese açık sertifika kayıtlarında görünür, sayfaya yine yalnızca senin Tailscale ağından girilir. [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
 2. PC'de Araçlar penceresini açık tut. **Ayarlar → Mobil erişim → Telefon bağla** düğmesine bas. Telefondaki tarayıcıda gösterilen HTTPS adresini aç ve sekiz haneli kodu gir.
 3. **Onay bekliyor** grubunda komut veya dosya farkını incele. **Onayla** ya da **Reddet** seç. Eksik veya ikili önizlemeleri bilgisayarda onayla. **Durdur** çalışan yanıtı keser.
 4. Kayıtlı bir sohbeti seç veya **Yeni sohbet** ile kayıtlı proje ve asistanı seç. Mobil mesajlar sohbeti **Sor** moduna geçirir. Kota, klasör çakışması veya hassas içerik gibi ek kararları bilgisayarda tamamla.
