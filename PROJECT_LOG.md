@@ -10,7 +10,7 @@
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `web/` (`en.js` İngilizce metinler) |
+| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `web/` (sohbet, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
 | Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
@@ -114,3 +114,9 @@
 - Change: `araclar doktor` kurulu olmayan Gemini CLI ve OpenCode için hata vermiyor. `test_kur.py` geçti.
 - Logic: İsteğe bağlı deneysel asistan yüzünden sağlam kurulum hep 1 koduyla bitiyordu.
 - Debt: Yok.
+
+### [2026-12-20] Sohbet ve Proje ekranları
+
+- Change: Üst çubuk sadeleşti. Devret asistan seçiciyi açıyor. Sohbetler duruma göre gruplanıyor. Son projeler, proje araması, simgeli mesaj kutusu, ayar kısayolları, proje kartları ve otomatik ortak not kaydı eklendi. Windows'ta 270 Python testinden 269'u geçti, biri atlandı. 24 JavaScript testi ve Edge ekran testi geçti.
+- Logic: Sık kullanılan işlemler görünür kaldı. Kayıtlı test komutu artık sohbet açmadan da çalışıyor. Sonuç olayları ilgili proje kartını güncelliyor.
+- Debt: Yerel WSL disk kilidi nedeniyle doğrulanamadı. Edge testi örnek sohbet verileri kullanıyor.

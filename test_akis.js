@@ -117,7 +117,8 @@ test('Proje kısayolu, son sohbet ve farklı klasörler', () => {
   assert.equal(ctx.projeEtiketi(d.projeler[0]), 'app · bir/app');
   el('proje-menu').hidden = true;
   el('proje').click = el('proje').onclick;
-  el('mobil-proje').onclick({ stopPropagation() {} });
+  el('yan-ac').onclick();
+  el('proje').click();
   assert.match(yazi(el('proje-menu')), /son çalışma/);
   d.bekleyen = { projeler: [{ ...d.projeler[0], satirlar: [] }], isler: [
     { kart: 'deneme', yol: d.projeler[0].yol, baslik: 'iş', ajan: 'a' }] };

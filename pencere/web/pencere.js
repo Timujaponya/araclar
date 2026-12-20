@@ -509,17 +509,36 @@ function dusukKota(ajan) {
 const altta = () => { const g = el('govde'); return g.scrollHeight - g.scrollTop - g.clientHeight <= 2; };
 const alta = () => { el('govde').scrollTop = el('govde').scrollHeight; };
 
+function projeHarfi(p) {
+  return h('span', { class: 'proje-harf', 'aria-hidden': 'true' }, ham(p.ad.slice(0, 1)));
+}
+function sonZaman(zaman) {
+  if (!zaman) return '';
+  const tarih = new Date(zaman * 1000);
+  const gun = t => Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+  const fark = (gun(new Date()) - gun(tarih)) / 86400000;
+  if (fark <= 0) return '';
+  if (fark === 1) return cevir('dün');
+  return tarih.toLocaleDateString(d.ayar.dil === 'en' ? 'en' : 'tr', { day: 'numeric', month: 'short' });
+}
+
 function listeCiz() {
   el('bitir').hidden = d.ekran !== 'sohbet' || !d.no || !['yarım', 'durduruldu', 'plan', 'yanıtladı', 'mesaj'].includes((d.sohbetler.find(x => x.no === d.no) || {}).hal);
   const kutu = el('sohbetler'), odak = document.activeElement && document.activeElement.dataset.no, p = proje();
-  el('proje').replaceChildren(h('span', {}, p ? projeEtiketi(p) : 'Proje seç'), simge('asagi'));
-  kutu.replaceChildren(...d.sohbetler.filter(s => s.yol === d.yol).map(s => {
-    const baska = s.calisan && s.calisan !== s.ajan;
-    const hal = baska ? `${asistan(s.calisan).baslik} ${s.hal === 'bekliyor' ? 'onay bekliyor' : s.hal}` : HAL[s.hal];
-    const etiket = s.etiket && s.etiket !== 'genel' ? ` · #${s.etiket}` : '';
+  el('proje').replaceChildren(...(p ? [projeHarfi(p)] : []), h('span', {}, p ? ham(projeEtiketi(p)) : 'Proje seçilmedi'), simge('asagi'));
+  el('yan-bos').hidden = !!p;
+  el('ara').hidden = el('yeni').hidden = el('proje-ekrani').hidden = el('araclar').hidden = !p;
+  const sohbetler = d.sohbetler.filter(s => s.yol === d.yol);
+  const grup = (ad, liste) => liste.length ? [h('h2', {}, ad), ...liste.map(s => {
+    const durum = s.hal === 'bekliyor' ? 'Onay bekliyor' : HAL[s.hal] || '';
+    const etiket = s.etiket && s.etiket !== 'genel' ? '#' + s.etiket : '';
+    const alt = [cevir(durum), asistan(s.calisan || s.ajan).baslik, etiket, sonZaman(s.zaman)].filter(Boolean).join(' · ');
     return h('button', { type: 'button', class: 'sohbet', 'data-no': s.no, 'aria-current': d.ekran === 'sohbet' && s.no === d.no ? 'true' : null, onclick: dene(() => sohbetAc(s.no)) },
-      h('span', { title: s.baslik }, ham(s.baslik)), h('span', { class: s.hal === 'bekliyor' ? 'bekliyor' : null }, `${asistan(s.ajan).baslik} · ${hal}${etiket}`));
-  }));
+      h('span', { title: s.baslik }, ham(s.baslik)), h('span', { class: s.hal, title: alt }, ham(alt)));
+  })] : [];
+  const bekleyen = sohbetler.filter(s => ACIL.includes(s.hal));
+  kutu.replaceChildren(...grup(cevir('Seni bekleyenler') + ' · ' + bekleyen.length, bekleyen),
+    ...grup('Son sohbetler', sohbetler.filter(s => !ACIL.includes(s.hal))));
   if (odak) { const e = kutu.querySelector(`[data-no="${odak}"]`); if (e) e.focus(); }
   for (const e of ['proje-ekrani', 'araclar', 'ayarlar']) if (d.ekran === e) el(e).setAttribute('aria-current', 'true'); else el(e).removeAttribute('aria-current');
 }
@@ -532,6 +551,7 @@ function yazmaCiz() {
   el('mod').replaceChildren(h('span', {}, h('span', { class: 'soluk' }, 'Mod: '), h('strong', {}, modAdi(d.mod)), d.rol ? h('span', { class: 'soluk' }, ' · ' + ((d.roller || []).find(r => r.ad === d.rol)?.baslik || d.rol)) : null, d.ayar.tarayici ? h('span', { class: 'soluk' }, ' · Tarayıcı') : null), simge('asagi'));
   el('mod').setAttribute('aria-label', cevir(`Mod: ${modAdi(d.mod)}. Değiştir`));
   el('mesaj').placeholder = cevir(d.skill ? `/${d.skill} için not (isteğe bağlı)` : d.no ? `${a.baslik} için mesaj yaz` : 'Ne yapılmasını istediğini yaz');
+  if (!d.skill) el('mesaj').placeholder += cevir(' · / ile skill, @ ile dosya');
   el('gonder').replaceChildren(simge(c ? 'dur' : 'gonder'));
   el('gonder').classList?.toggle('dur', !!c);
   el('gonder').setAttribute('aria-label', cevir(c ? 'Durdur' : 'Gönder'));
@@ -587,7 +607,7 @@ function temaUygula(secim = temaOku()) {
   const dugme = el('tema');
   if (dugme) {
     const [, etiket, ikon] = TEMALAR.find(([k]) => k === deger) || TEMALAR[0];
-    dugme.replaceChildren(simge(ikon));
+    dugme.replaceChildren(simge(ikon), cevir(etiket));
     dugme.setAttribute('aria-label', cevir(etiket));
     dugme.title = cevir(`${etiket} · Değiştirmek için tıkla`);
   }
@@ -620,7 +640,7 @@ function durumCiz() {
        ozet.basarisiz ? `✗ ${ozet.basarisiz.komut} (${sureMetni(ozet.basarisiz.sure)})` : ''].filter(Boolean).join(' · ')
     : (b.test ? 'Test ' + b.test : '');
   const calisan = d.testCalisiyor ? 'Testler çalışıyor…' : '';
-  const metin = [asistan(d.ajan).baslik, b.dal, b.sayi != null ? b.sayi + ' değişen dosya' : '',
+  const metin = [asistan(d.ajan).baslik, modAdi(d.mod), b.dal, b.sayi != null ? b.sayi + ' değişen dosya' : '',
     calisan || testMetin, ...k.map(x => x.ad + ' %' + Math.max(0, 100 - x.kullanilan) + ' kaldı')].filter(Boolean).join(' · ');
   el('alt').textContent = el('alt').title = cevir(metin);
   hataOzetiCiz();
@@ -645,25 +665,55 @@ function atlamaCubugu(turlar) {
       hedefler[sira[tur]].scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     } }, `${ad} (${n})`)));
 }
+function ilkAcilis(kutu) {
+  el('baslik').textContent = el('alt').textContent = '';
+  kutu.className = 'ilk-acilis';
+  const son = new Map();
+  const bekleyen = new Map();
+  for (const s of d.sohbetler) {
+    if (!son.has(s.yol)) son.set(s.yol, s.zaman);
+    if (ACIL.includes(s.hal)) bekleyen.set(s.yol, (bekleyen.get(s.yol) || 0) + 1);
+  }
+  const projeler = [...d.projeler].sort((a, b) => (son.get(b.yol) || 0) - (son.get(a.yol) || 0)).slice(0, 5);
+  const ac = h('button', { type: 'button', class: 'dugme', onclick: dene(async () => {
+    const secim = await iste('klasor_sec');
+    if (secim.yol) await klasorEkle(secim.yol);
+  }) }, simge('klasor'), 'Başka klasör aç');
+  kutu.replaceChildren(h('h2', {}, 'Hangi projede çalışalım?'),
+    ...(projeler.length ? [h('p', { class: 'soluk' }, 'Bir proje seçerek sohbetlerine ve asistanlarına ulaşabilirsin.'),
+      h('div', { class: 'liste son-projeler' }, projeler.map(p => {
+        const sayi = bekleyen.get(p.yol);
+        const bilgi = sayi ? cevir('Seni bekleyenler') + ' · ' + sayi : sonZaman(son.get(p.yol));
+        return h('button', { type: 'button', class: 'satir', onclick: () => projeSec(p.yol) },
+          projeHarfi(p), h('span', {}, h('strong', {}, ham(p.ad)), h('small', { title: p.yol }, ham([p.yol, bilgi].filter(Boolean).join(' · ')))), h('span', {}, '›'));
+      }))] : []),
+    h('div', { class: 'alan' }, ac, h('button', { type: 'button', class: 'satir kisayol', onclick: komutAc }, 'Ara ve çalıştır', h('kbd', {}, 'Ctrl+K'))));
+}
+
 function govdeCiz(kaydir) {
   el('alinti').hidden = true;
   if (d.oynat && d.oynat.no !== d.no) { oynatDur(); d.oynat = null; }
   const s = d.oynat && d.sohbet ? { ...d.sohbet, turlar: oynatKes(d.sohbet.turlar, d.oynat.adim) } : d.sohbet, kutu = el('icerik'), alttaydi = altta(), ust = el('govde').scrollTop, p = proje();
-  kutu.className = d.ekran === 'araclar' ? 'genis' : '';
+  kutu.className = { araclar: 'genis', 'proje-ekrani': 'proje-kartlari', ayarlar: 'ayar-kartlari' }[d.ekran] || '';
   el('sil').hidden = d.ekran !== 'sohbet' || !d.no;
-  el('aktar').hidden = el('sil').hidden;
+  el('bul').hidden = el('aktar').hidden = el('sil').hidden;
+  el('devret').hidden = el('sil').hidden || !!d.oynat;
+  el('islemler').hidden = !d.yol && d.ekran === 'sohbet';
+  el('yan-yana').hidden = !d.sohbetler.length;
+  if (el('islemler').hidden) el('sohbet-islemleri').hidePopover?.();
   if (d.ekran === 'proje-ekrani') return projeCiz();
   if (d.ekran === 'araclar') return araclarCiz();
   if (d.ekran === 'ayarlar') return ayarlarCiz();
   if (d.ekran === 'devral') return devralCiz();
   if (!d.no) {
+    if (!p) return ilkAcilis(kutu);
     el('baslik').textContent = cevir('Yeni sohbet');
     el('alt').textContent = cevir(d.yol || '');
     kutu.replaceChildren(h('h2', {}, p ? `${p.ad} projesinde ne yapalım?` : 'Hangi projede çalışalım?'),
-      ...(p && !d.sohbetler.length ? [h('div', { class: 'ornekler' }, ['Projenin yapısını özetle.', 'Testleri nasıl çalıştırabilirim?'].map(ornek =>
+      ...(p ? [h('div', { class: 'ornekler' }, ['Projenin yapısını özetle.', 'Testleri nasıl çalıştırabilirim?'].map(ornek =>
         h('button', { type: 'button', class: 'dugme ornek-dugme', onclick: () => {
           if (el('mesaj').value.trim()) return el('mesaj').focus();
-          el('mesaj').value = ornek; taslakSakla(); boyutla(); el('mesaj').focus();
+          el('mesaj').value = cevir(ornek); taslakSakla(); boyutla(); el('mesaj').focus();
         } }, ornek)))] : []),
       ...(p ? [] : [h('div', {}, h('button', { type: 'button', class: 'dugme ana', onclick: e => { e.stopPropagation(); document.body.classList.add('yan-acik'); el('proje').click(); } }, 'Proje seç'))]), ...bekleyenCiz());
     return;
@@ -844,6 +894,8 @@ function projeCiz() {
   const bolum = (ad, ...ic) => h('section', { class: 'bolum' }, h('h2', {}, ad), ic);
   const liste = (satirlar, yok) => satirlar.length ? h('ul', { class: 'sade' }, satirlar.map(s => h('li', {}, s))) : yok ? h('p', { class: 'soluk' }, yok) : null;
   const pr = v.profil;
+  el('alt').textContent = [p?.ad, pr.diller[0], v.dal].filter(Boolean).join(' · ');
+  el('alt').title = v.yol;
   const uyarilar = [...v.ortak.map(o => `${o.kart} başka klasörde aynı dosyalarda çalışıyor: ${o.dosyalar.join(', ')}`),
     ...(v.dal_cakismasi.cakisan.length ? [`Bu dal ve ${v.dal_cakismasi.hedef} aynı dosyaları değiştirdi: ${v.dal_cakismasi.cakisan.slice(0, 8).join(', ')}`] : []),
     ...v.kopyalar.filter(k => k.uyari).map(k => `${k.dal || k.yol} kopyasında kaydedilmemiş iş var, kimse çalışmıyor`),
@@ -856,12 +908,24 @@ function projeCiz() {
       h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { await iste('talimat_esitle', { yol: v.yol }); await projeYukle(); }) }, 'Bağla')) : null,
     v.git ? h('details', {}, h('summary', {}, `Bugün ${v.bugun.commitler.length} commit, commit edilmemiş ${v.bugun.acik_dosyalar.length} dosya`), liste([...v.bugun.commitler, ...v.bugun.acik_dosyalar], 'Bugün değişiklik yok.')) : h('p', { class: 'soluk' }, 'Git deposu değil ya da henüz commit yok. İş kartları ve git yardımı kapalı.'));
   const sonuc = d.peSonuc;
-  const gitBolumu = v.git ? bolum('Git yardımı', h('p', { class: 'soluk kucuk' }, 'Yalnızca metin hazırlar, dosya değiştirmez ve commit atmaz.'),
-    h('div', { class: 'alan' }, GIT_ISLERI.map(([islem, ad, yaz]) => h('button', { type: 'button', class: 'dugme', 'aria-pressed': String(sonuc?.islem === islem), onclick: dene(async () => {
+  const gitAciklama = {
+    commit_mesaji: 'Değişikliklerden kısa bir mesaj yazar',
+    commit_oncesi: 'Sır, büyük dosya ve biçim kontrolü',
+    pr_taslagi: 'Dalın farkından başlık ve açıklama',
+    cakisma: 'Çakışan dosyaları bulur',
+    surum_notlari: 'Son etiketten bu yana neler değişti'
+  };
+  const gitSira = ['commit_mesaji', 'commit_oncesi', 'pr_taslagi', 'cakisma', 'surum_notlari'];
+  const sirali = [...gitSira.map(ad => GIT_ISLERI.find(([k]) => k === ad)), ...GIT_ISLERI.filter(([k]) => !gitSira.includes(k))];
+  const gitSatirlari = sirali.map(([islem, ad, yaz]) => h('button', { type: 'button', class: 'satir', 'aria-pressed': String(sonuc?.islem === islem), onclick: dene(async () => {
       const yol = d.yol, is = d.sohbetler.find(s => s.yol === yol)?.baslik || '', y = await iste('git_yardimci', { yol, islem, gorev: ['dal_adi', 'commit_mesaji', 'pr_taslagi'].includes(islem) ? is : '' });
       if (d.yol !== yol || d.ekran !== 'proje-ekrani') return;
       d.peSonuc = { islem, metin: yaz(y) }; projeCiz();
-    }) }, ad))), sonuc ? sonucKutusu(sonuc.metin, null, SORULUR.includes(sonuc.islem)) : null) : null;
+    }) }, h('span', {}, ad, gitAciklama[islem] ? h('small', {}, gitAciklama[islem]) : null), h('span', { 'aria-hidden': 'true' }, '›')));
+  const gitBolumu = v.git ? bolum('Git yardımı', h('p', { class: 'soluk kucuk' }, 'Yalnızca metin hazırlar, dosya değiştirmez ve commit atmaz.'),
+    h('div', { class: 'git-satirlari' }, gitSatirlari.slice(0, 5),
+      h('details', { open: sirali.slice(5).some(([ad]) => ad === sonuc?.islem) }, h('summary', {}, 'Diğer işlemler'), gitSatirlari.slice(5))),
+    sonuc ? sonucKutusu(sonuc.metin, null, SORULUR.includes(sonuc.islem)) : null) : null;
   const alan = (ad, aciklama, deger, kaydet, rows = 3) => {
     const t = h('textarea', { class: 'girdi', rows: String(rows), 'aria-label': ad }); t.value = deger;
     const dugme = h('button', { type: 'button', class: 'dugme', disabled: true, onclick: dene(async () => { await kaydet(t.value); dugme.disabled = true; dugme.textContent = cevir('Kaydedildi'); }) }, 'Kaydet');
@@ -869,8 +933,8 @@ function projeCiz() {
     return h('div', { class: 'bilgi-alani' }, h('strong', {}, ad), h('span', { class: 'soluk kucuk' }, aciklama), t, h('div', {}, dugme));
   };
   const b = v.bilgi, yaz = async veri => { v.bilgi = await iste('proje_bilgi_yaz', { yol: v.yol, ...veri }); };
-  const bilgi = bolum('Asistanların bilmesi gerekenler', h('p', { class: 'soluk kucuk' }, 'Bu projede yazdığın her mesaja eklenir. Parola ve anahtar yazma.'),
-    v.git ? alan('Ortak not', 'Terminaldeki asistanlar da devir kaydında görür.', v.not, async metin => { v.not = (await iste('ortak_not_yaz', { yol: v.yol, metin })).metin; }, 5) : null,
+  const bilgi = bolum('Asistanlar için notlar', h('p', { class: 'soluk kucuk' }, 'Bu projede yazdığın her mesaja eklenir. Parola ve anahtar yazma.'),
+    v.git ? ortakNotAlani(v) : null,
     h('details', { open: !!(b.sabit_dosyalar.length || b.kararlar.length || b.baglantilar.length || b.terimler.length) }, h('summary', {}, 'Dosyalar, kararlar, bağlantılar ve terimler'),
       alan('Sabit dosyalar', 'Her satıra bir dosya yolu.', b.sabit_dosyalar.join('\n'), m => yaz({ sabit_dosyalar: m.split('\n') })),
       alan('Kararlar', 'Karar: gerekçe', satirYaz(b.kararlar, 'baslik', 'gerekce'), m => yaz({ kararlar: satirlaraBol(m, 'baslik', 'gerekce').map(k => ({ ...k, tarih: v.bilgi.kararlar.find(e => e.baslik === k.baslik)?.tarih })) })),
@@ -889,7 +953,10 @@ function projeCiz() {
         kime, h('button', { type: 'button', class: 'dugme', onclick: dene(() => kartYap(i.kart, 'devret', { hedef_ajan: kime.value })) }, 'Devret'))) : null,
       h('details', {}, h('summary', {}, 'Ayrıntı'), liste([i.sonraki && 'Sıradaki: ' + i.sonraki, ...i.eksikler.map(x => 'Eksik: ' + x), ...i.commitler.map(c => 'Commit: ' + c)].filter(Boolean), 'Ek bilgi yok.'),
         i.ders ? h('button', { type: 'button', class: 'dugme', onclick: dene(async () => {
-          v.not = (await iste('ortak_not_yaz', { yol: v.yol, metin: (v.not.trimEnd() + '\n- ' + i.ders).trim() })).metin; projeCiz();
+          const not = v.notAlani.querySelector('textarea');
+          not.value = (not.value.trimEnd() + '\n- ' + i.ders).trim();
+          not.oninput();
+          not.focus();
         }) }, 'Dersi ortak nota ekle') : null)));
   })) : h('p', { class: 'soluk' }, 'Henüz iş kartı yok.')) : null;
   const test = testBolumu(v), plan = v.git ? planBolumu(v) : null;
@@ -902,7 +969,58 @@ function projeCiz() {
     d.peGenel?.pano ? h('div', { class: 'pano' }, [['aktif', 'Sürüyor'], ['beklemede', 'Bekliyor'], ['bitti', 'Son bitenler']].map(([k, ad]) => h('div', {}, h('h3', {}, `${ad} · ${d.peGenel.pano[k].length}`),
       d.peGenel.pano[k].map(x => h('div', { class: 'pano-kart' }, h('strong', {}, x.gorev || x.ajan), h('span', { class: 'soluk kucuk' }, `${x.proje} · ${x.ajan}`)))))) : null);
   const ust = el('govde').scrollTop;
-  kutu.replaceChildren(...[ozet, gitBolumu, test, bilgi, plan, isler, temizlik, tumu].filter(Boolean)); el('govde').scrollTop = ust;
+  const metrik = (ad, deger) => h('div', {}, h('span', { class: 'soluk kucuk' }, ad), h('strong', {}, deger));
+  const acik = d.sohbetler.filter(s => s.yol === v.yol && s.hal !== 'bitti').length;
+  const sonTest = h('strong', { role: 'status' });
+  v.testGoster = () => {
+    sonTest.textContent = cevir(v.test_calisiyor ? 'Testler çalışıyor…' : { basarili: 'Geçti', basarisiz: 'Başarısız' }[v.son_test] || 'Henüz yok');
+    sonTest.className = v.test_calisiyor ? '' : v.son_test || '';
+    v.calistir.disabled = !v.bilgi.test_komutu || v.test_calisiyor;
+  };
+  v.testGoster();
+  const sayilar = h('div', { class: 'metrikler' },
+    metrik('Bugün', v.git ? v.bugun.commitler.length + ' commit' : '—'),
+    metrik('Commit edilmemiş', v.git ? v.bugun.acik_dosyalar.length + ' ' + cevir('dosya') : '—'),
+    h('div', {}, h('span', { class: 'soluk kucuk' }, 'Son test'), sonTest),
+    metrik('Açık iş', acik + ' ' + cevir('sohbet')));
+  const ana = h('div', { class: 'proje-ana' }, gitBolumu, h('div', { class: 'proje-sag' }, test, bilgi));
+  kutu.replaceChildren(...[sayilar, uyarilar.length ? ozet : null, ana, !uyarilar.length ? ozet : null, plan, isler, temizlik, tumu].filter(Boolean));
+  el('govde').scrollTop = ust;
+}
+
+function ortakNotAlani(v) {
+  if (v.notAlani) return v.notAlani;
+  const not = h('textarea', { class: 'girdi', rows: '4', maxlength: '8000', 'aria-label': 'Ortak not' });
+  const durum = h('small', { class: 'soluk', role: 'status' }, 'Yazdıkça kaydedilir.');
+  not.value = v.taslakNot ?? v.not;
+  const kaydet = async () => {
+    clearTimeout(v.notZamani);
+    if (v.kaydediyor || v.taslakNot == null) return;
+    const metin = v.taslakNot;
+    v.kaydediyor = true;
+    try {
+      v.not = (await iste('ortak_not_yaz', { yol: v.yol, metin })).metin;
+      if (v.taslakNot === metin) {
+        delete v.taslakNot;
+        durum.textContent = cevir('Kaydedildi');
+      }
+    } catch (e) {
+      durum.textContent = e.message;
+      uyar(e.message);
+    } finally {
+      v.kaydediyor = false;
+      if (v.taslakNot != null && v.taslakNot !== metin) kaydet();
+    }
+  };
+  not.oninput = () => {
+    v.taslakNot = not.value;
+    durum.textContent = cevir('Kaydediliyor…');
+    clearTimeout(v.notZamani);
+    v.notZamani = setTimeout(kaydet, 450);
+  };
+  not.onblur = kaydet;
+  v.notAlani = h('div', { class: 'bilgi-alani' }, h('span', { class: 'soluk kucuk' }, 'Terminaldeki asistanlar da devir kaydında görür.'), not, durum);
+  return v.notAlani;
 }
 
 // --- test ve iş planı (Proje ekranı) ---
@@ -910,10 +1028,28 @@ function testBolumu(v) {
   const yol = v.yol, komut = h('input', { class: 'girdi', 'aria-label': 'Test komutu', placeholder: v.profil.test_komutlari[0] || 'ör. npm test', value: v.bilgi.test_komutu });
   const t = d.test?.yol === yol ? d.test : d.test = { yol }, v2 = t.kapsam, s = t.sinama;
   const dosya = h('select', { 'aria-label': 'Sınanacak dosya' }, (t.aday?.dosyalar || []).map(y => h('option', { value: y }, ham(y))));
-  return h('section', { class: 'bolum' }, h('h2', {}, 'Test'), h('p', { class: 'soluk kucuk' }, 'Bir yanıt dosya değiştirince bu komut kendiliğinden çalışır, sonucu sohbetin üstünde görünür. Boş bırakırsan çalışmaz.'),
-    h('div', { class: 'alan' }, komut, h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { v.bilgi = await iste('proje_bilgi_yaz', { yol, test_komutu: komut.value }); t.ileti = v.bilgi.test_komutu ? 'Kaydedildi.' : 'Kendiliğinden test kapatıldı.'; projeCiz(); }) }, 'Kaydet')),
+  const calistir = h('button', { type: 'button', class: 'dugme ana', disabled: !v.bilgi.test_komutu || v.test_calisiyor,
+    onclick: dene(async () => {
+      calistir.disabled = true;
+      try { await iste('test_calistir', { yol }); }
+      catch (e) { calistir.disabled = false; throw e; }
+    }) }, 'Çalıştır');
+  v.calistir = calistir;
+  const kaydet = h('button', { type: 'button', class: 'dugme', hidden: true, onclick: dene(async () => {
+    v.bilgi = await iste('proje_bilgi_yaz', { yol, test_komutu: komut.value });
+    t.ileti = v.bilgi.test_komutu ? 'Kaydedildi.' : 'Kendiliğinden test kapatıldı.';
+    if (d.pe === v && d.ekran === 'proje-ekrani') projeCiz();
+  }) }, 'Kaydet');
+  komut.oninput = () => {
+    v.komutTaslak = komut.value;
+    kaydet.hidden = komut.value === (v.bilgi.test_komutu || '');
+    calistir.hidden = !kaydet.hidden;
+  };
+  if (v.komutTaslak != null) { komut.value = v.komutTaslak; komut.oninput(); }
+  return h('section', { class: 'bolum' }, h('h2', {}, 'Test komutu'), h('p', { class: 'soluk kucuk' }, 'Bir yanıt dosya değiştirince bu komut kendiliğinden çalışır, sonucu sohbetin üstünde görünür. Boş bırakırsan çalışmaz.'),
+    h('div', { class: 'alan' }, komut, kaydet, calistir),
     t.ileti ? h('p', { role: 'status' }, t.ileti) : null,
-    v.git ? h('div', { class: 'alan' },
+    v.git ? h('details', { open: !!(v2 || t.aday) }, h('summary', {}, 'Test kalitesini ölç'),
       h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { t.kapsam = await iste('kapsam', { yol }); projeCiz(); }) }, 'Değişen satırların kapsamı'),
       v.bilgi.test_komutu ? h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { t.aday = await iste('sinanabilir', { yol }); t.sinama = null; projeCiz(); }) }, 'Testler hatayı yakalıyor mu?') : null) : null,
     v2 ? (v2.rapor == null ? h('p', { class: 'soluk' }, 'Kapsam raporu yok. Testlerini coverage.json, coverage.xml ya da lcov.info üretecek biçimde çalıştır, sonra yeniden dene.')
@@ -1225,7 +1361,13 @@ function ayarlarCiz() {
         secim(`${a.baslik} düşük kota eşiği`, String(k.esik), esikler, v => yaz({ ajan: a.ad, kota_esik: Number(v) })),
         davranisSec)));
   });
-  el('icerik').replaceChildren(d.yeniSurum ? h('p', { class: 'sorun' }, d.yeniSurum) : '',
+  const gezin = h('nav', { class: 'alan ayar-gezin', 'aria-label': 'Ayarlar' },
+    ['Asistanlar', 'Görünüm', 'Kayıtlı istemler', 'Denetim', 'Kayıtlar'].map(ad =>
+      h('button', { type: 'button', class: 'dugme kucuk-dugme', onclick: () => {
+        const baslik = [...el('icerik').querySelectorAll('h2')].find(b => b.textContent === cevir(ad));
+        if (baslik) { baslik.tabIndex = -1; baslik.focus(); baslik.scrollIntoView({ block: 'start' }); }
+      } }, ad)));
+  el('icerik').replaceChildren(gezin, d.yeniSurum ? h('p', { class: 'sorun' }, d.yeniSurum) : '',
     h('section', { class: 'bolum' }, h('h2', {}, 'Asistanlar'), h('div', { class: 'liste' }, satirlar)),
     h('section', { class: 'bolum' }, h('h2', {}, 'Görünüm'),
       h('div', { class: 'alan' },
@@ -1266,7 +1408,7 @@ function ayarlarCiz() {
         h('button', { type: 'button', class: 'dugme', onclick: denetimAc('hata') }, 'Hata raporu hazırla'),
         h('button', { type: 'button', class: 'dugme', onclick: denetimAc('kayip') }, 'Taşınan projeyi bağla')),
       denetimCiz()),
-    h('section', { class: 'bolum' }, h('h2', {}, 'Kayıtlar'), h('p', { class: 'soluk kucuk' }, (d.sifreli ? 'Sohbetler bu bilgisayarda parolayla şifreli saklanır.' : 'Sohbetler bu bilgisayarda şifrelenmeden saklanır.') + ' Tek bir sohbeti kendi sayfasındaki çöp kutusuyla silebilirsin.'),
+    h('section', { class: 'bolum' }, h('h2', {}, 'Kayıtlar'), h('p', { class: 'soluk kucuk' }, (d.sifreli ? 'Sohbetler bu bilgisayarda parolayla şifreli saklanır.' : 'Sohbetler bu bilgisayarda şifrelenmeden saklanır.') + ' Tek bir sohbeti ⋯ menüsünden silebilirsin.'),
       h('div', { class: 'alan' }, secim('Saklama süresi', String(d.ayar.saklama_gun || 0),
         [['0', 'Saklama: Sınırsız'], ['7', 'Saklama: 7 gün'], ['30', 'Saklama: 30 gün'], ['90', 'Saklama: 90 gün'], ['365', 'Saklama: 365 gün']],
         async v => {
@@ -1538,13 +1680,29 @@ function projeSec(yol) {
   taslakYukle();
   if (araclarda) araclarAc(); else if (projede) projeEkraniAc(); else yeni();
 }
+async function klasorEkle(yol) {
+  const s = await iste('klasor_ekle', { yol });
+  d.projeler = s.projeler;
+  menuKapat();
+  projeSec(s.yol);
+}
 el('proje').onclick = () => {
   const yol = h('input', { type: 'text', 'aria-label': 'Klasör yolu', placeholder: 'Klasörün yolu' });
-  const ekle = async y => { const s = await iste('klasor_ekle', { yol: y }); d.projeler = s.projeler; menuKapat(); projeSec(s.yol); };
-  yol.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); dene(ekle)(yol.value); } };
-  menuAc('proje', [...d.projeler.map(p => menuOgesi(projeEtiketi(p), d.sohbetler.find(s => s.yol === p.yol)?.baslik || p.yol, p.yol === d.yol, () => projeSec(p.yol))),
-    h('div', { class: 'ekle-klasor' }, h('strong', {}, 'Klasör ekle'), yol, h('div', {}, h('button', { type: 'button', class: 'dugme', onclick: dene(() => ekle(yol.value)) }, 'Ekle'),
-      h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { const s = await iste('klasor_sec'); if (s.yol) await ekle(s.yol); }) }, 'Gözat')))]);
+  const ara = h('input', { type: 'search', class: 'girdi', placeholder: 'Proje ara', 'aria-label': 'Proje ara' });
+  const satirlar = d.projeler.map(p => menuOgesi(projeEtiketi(p), d.sohbetler.find(s => s.yol === p.yol)?.baslik || p.yol,
+    p.yol === d.yol, () => projeSec(p.yol), { on: projeHarfi(p) }));
+  ara.oninput = () => {
+    const sorgu = arama(ara.value.trim());
+    d.projeler.forEach((p, i) => { satirlar[i].hidden = !arama(p.ad + ' ' + p.yol).includes(sorgu); });
+  };
+  ara.onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) satirlar.find(b => !b.hidden)?.click();
+  };
+  yol.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); dene(klasorEkle)(yol.value); } };
+  menuAc('proje', [ara, ...satirlar,
+    h('div', { class: 'ekle-klasor' }, h('strong', {}, 'Klasör ekle'), yol, h('div', {}, h('button', { type: 'button', class: 'dugme', onclick: dene(() => klasorEkle(yol.value)) }, 'Ekle'),
+      h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { const s = await iste('klasor_sec'); if (s.yol) await klasorEkle(s.yol); }) }, 'Gözat')))]);
+  if (!el('proje-menu').hidden && satirlar.length) ara.focus();
 };
 const araclarAc = dene(async () => {
   if (!d.yol) throw new Error('Önce bir proje seç.');
@@ -1570,6 +1728,10 @@ el('araclar').onclick = araclarAc;
 el('proje-ekrani').onclick = projeEkraniAc;
 el('yeni').onclick = yeni;
 el('aktar').onclick = dene(disaAktar);
+el('bul').onclick = sohbetAraAc;
+el('sohbet-islemleri').addEventListener('click', e => {
+  if (e.target.closest('button')) el('sohbet-islemleri').hidePopover();
+}, true);
 let alinti = '';
 document.addEventListener('selectionchange', () => {
   const secim = window.getSelection();
@@ -1653,11 +1815,9 @@ el('yan-ac').onclick = () => {
   el('yan-ac').setAttribute('aria-expanded', String(acik));
   if (!acik) menuKapat();
 };
-el('mobil-proje').onclick = e => {
+el('devret').onclick = e => {
   e.stopPropagation();
-  document.body.classList.add('yan-acik');
-  el('yan-ac').setAttribute('aria-expanded', 'true');
-  if (el('proje-menu').hidden) el('proje').click();
+  el('ajan').click();
 };
 el('sil').onclick = dene(async () => {
   if (!onayla(`“${d.sohbet.baslik}” silinsin mi? Konuşma kaydı geri getirilemez, proje dosyaları değişmez.`)) return;
@@ -1912,10 +2072,11 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (pencere.open) return;
+  if (e.key === 'Escape' && el('sohbet-islemleri').matches?.(':popover-open')) return;
   if (e.key === 'Escape') { if (d.duzenle && el('skill-menu').hidden) duzenleKapat(); if (d.skill && el('skill-menu').hidden) { d.skill = null; yazmaCiz(); } menuKapat(true); document.body.classList.remove('yan-acik'); }
   const menu = e.target.closest && e.target.closest('.menu');
   if (menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.tagName === 'BUTTON') {
-    const b = [...menu.querySelectorAll('button:not(:disabled)')];
+    const b = [...menu.querySelectorAll('button:not(:disabled):not([hidden])')];
     b[(b.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : b.length - 1)) % b.length].focus(); e.preventDefault();
   }
 });
@@ -1963,7 +2124,12 @@ async function olay(o) {
   }
   if (o.tur === 'test') {
     if (!o.calisiyor && !o.gecti) bildir('Testler geçmedi', o.komut);
-    if (o.sohbet === d.no) { d.testCalisiyor = o.calisiyor ? o.komut : null; if (o.calisiyor) durumCiz(); else await durumYukle(); }
+    if (d.ekran === 'proje-ekrani' && d.pe && o.yol === d.pe.yol) {
+      d.pe.test_calisiyor = o.calisiyor;
+      if (!o.calisiyor) d.pe.son_test = o.gecti ? 'basarili' : 'basarisiz';
+      d.pe.testGoster();
+    }
+    if (o.sohbet != null && o.sohbet === d.no) { d.testCalisiyor = o.calisiyor ? o.komut : null; if (o.calisiyor) durumCiz(); else await durumYukle(); }
     return;
   }
   if (o.sohbet !== d.no) return;

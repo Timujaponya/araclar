@@ -12,6 +12,7 @@
 </head>
 <body>
 <svg hidden>
+<symbol id="i-klasor" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
 <symbol id="i-arti" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-asagi" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
 <symbol id="i-gonder" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
@@ -29,9 +30,13 @@
 </svg>
 <nav id="yan" aria-label="Sohbetler">
 <div class="konumlu"><button type="button" id="proje" class="proje" aria-haspopup="true" aria-expanded="false"></button><div id="proje-menu" class="menu asagi" hidden></div></div>
+<div class="yan-ust">
 <button type="button" id="yeni" class="dugme sola"><svg aria-hidden="true"><use href="#i-arti"/></svg>Yeni sohbet</button>
+<button type="button" id="ara" class="dugme" aria-label="Ara ve çalıştır" aria-haspopup="dialog" aria-keyshortcuts="Control+k" title="Ara ve çalıştır (Ctrl+K)"><svg aria-hidden="true"><use href="#i-ara"/></svg></button>
+</div>
+<p id="yan-bos" class="soluk" hidden>Sohbetlerin proje seçince burada listelenir.</p>
 <div id="sohbetler"></div>
-<div class="yan-alt"><button type="button" id="proje-ekrani" class="satir"><svg aria-hidden="true"><use href="#i-liste"/></svg>Proje</button>
+<div class="yan-alt"><button type="button" id="proje-ekrani" class="satir"><svg aria-hidden="true"><use href="#i-klasor"/></svg>Proje</button>
 <button type="button" id="araclar" class="satir"><svg aria-hidden="true"><use href="#i-kutu"/></svg>Araçlar</button>
 <button type="button" id="ayarlar" class="satir"><svg aria-hidden="true"><use href="#i-ayar"/></svg>Ayarlar</button></div>
 </nav>
@@ -40,14 +45,17 @@
 <button type="button" id="yan-ac" class="simge" aria-label="Sohbet listesi" aria-expanded="false"><svg aria-hidden="true"><use href="#i-liste"/></svg></button>
 <div class="baslik"><h1 id="baslik"></h1><span id="alt"></span></div>
 <div class="ust-eylemler">
-<button type="button" id="ara" class="simge" aria-label="Ara ve çalıştır" aria-haspopup="dialog" aria-keyshortcuts="Control+k" title="Ara ve çalıştır (Ctrl+K)"><svg aria-hidden="true"><use href="#i-ara"/></svg></button>
-<button type="button" id="tema" class="simge" aria-label="Tema: Sistem" title="Tema değiştir (Sistem / Açık / Koyu)"><svg aria-hidden="true"><use href="#i-sistem"/></svg></button>
-<button type="button" id="odak" class="dugme ust-dugme" aria-pressed="false" title="Sohbet listelerini gizle">Odak</button>
-<button type="button" id="yan-yana" class="dugme ust-dugme" aria-pressed="false" title="İkinci sohbeti yan yana aç">Yan yana</button>
-<button type="button" id="mobil-proje" class="dugme ust-dugme" aria-haspopup="true">Proje</button>
-<button type="button" id="bitir" class="dugme ust-dugme" hidden>Bitti</button>
-<button type="button" id="aktar" class="dugme ust-dugme" title="Markdown dosyası olarak indir" hidden>İndir</button>
-<button type="button" id="sil" class="simge tehlike" aria-label="Sohbeti sil" title="Sohbeti sil" hidden><svg aria-hidden="true"><use href="#i-sil"/></svg></button>
+<button type="button" id="devret" class="dugme ust-dugme" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>Devret</button>
+<button type="button" id="islemler" class="simge" popovertarget="sohbet-islemleri" aria-label="Sohbet işlemleri" title="Sohbet işlemleri" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/></svg></button>
+<div id="sohbet-islemleri" popover>
+<button type="button" id="bul" class="satir">Sohbet içinde ara<kbd>Ctrl+F</kbd></button>
+<button type="button" id="odak" class="satir" aria-pressed="false" title="Sohbet listelerini gizle">Odak</button>
+<button type="button" id="yan-yana" class="satir" aria-pressed="false">Yan yana aç</button>
+<button type="button" id="bitir" class="satir" hidden>Sohbeti bitti say</button>
+<button type="button" id="aktar" class="satir" hidden>Markdown olarak indir</button>
+<button type="button" id="tema" class="satir">Tema: Sistem</button>
+<button type="button" id="sil" class="satir" hidden>Sohbeti sil</button>
+</div>
 </div>
 </header>
 <p id="uyari" role="alert" hidden></p>
@@ -75,11 +83,11 @@
 <label for="mesaj" class="gizli">Mesaj</label>
 <textarea id="mesaj" rows="1"></textarea>
 <div class="alt">
+<button type="button" id="ekle" class="simge" aria-label="Dosya ekle" title="Dosya ya da görsel ekle. Sürükleyip bırakabilir veya yapıştırabilirsin."><svg aria-hidden="true"><use href="#i-arti"/></svg></button>
 <button type="button" id="ajan" class="secici" aria-haspopup="true" aria-expanded="false"></button>
 <button type="button" id="mod" class="secici" aria-haspopup="true" aria-expanded="false"></button>
-<button type="button" id="ekle" class="dugme kucuk-dugme" title="Dosya ya da görsel ekle. Sürükleyip bırakabilir veya yapıştırabilirsin.">Dosya ekle</button>
 <input type="file" id="ek-sec" multiple hidden>
-<button type="button" id="dikte" class="dugme kucuk-dugme" aria-pressed="false" title="Sesli dikteyi taslak olarak ekle">Dikte</button>
+<button type="button" id="dikte" class="simge" aria-label="Dikte" aria-pressed="false" title="Sesli dikteyi taslak olarak ekle"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
 <button type="submit" id="gonder" aria-label="Gönder"></button>
 </div>
 </div>

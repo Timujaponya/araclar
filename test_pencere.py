@@ -902,6 +902,18 @@ class SohbeteBaglananTestler(Temel):
         self.bitir(m)
         self.assertTrue(m.durum_satiri(no)["test_ozeti"]["basarili"])
 
+    def test_sohbetsiz_proje_testi(self):
+        m = self.ac()
+        yol = str(self.kok.resolve())
+        m.klasor_ekle(yol)
+        with self.assertRaises(merkez.Hata):
+            m.test_calistir(yol=yol)
+        m.proje_bilgi_yaz(yol, test_komutu=f'"{sys.executable}" -c "pass"')
+        m.test_calistir(yol=yol)
+        self.bekle(lambda: m.test_ozeti(yol)["basarili"])
+        self.assertEqual(m.proje_ekrani(yol)["son_test"], "basarili")
+        self.assertEqual(m.liste()["sohbetler"], [])
+
     def test_is_plani_sirayla_ve_ayri_kopyada_baslar(self):
         m = self.ac()
         kok = str(self.kok)

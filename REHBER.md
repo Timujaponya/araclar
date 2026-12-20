@@ -179,13 +179,13 @@ Ana menüde **3** ile Bakım ve temizliği aç. Bir araç seçip Enter ile işle
 
 ## Sohbet penceresi
 
-Başlat menüsünden **Araçlar**'ı aç ya da terminalde `araclar sohbet` çalıştır. Edge içinde ayrı bir uygulama penceresi açılır. İlk açılışta projeyi seç ya da **Klasör ekle** ile güvendiğin bir klasörü ekle.
+Başlat menüsünden **Araçlar**'ı aç ya da terminalde `araclar sohbet` çalıştır. Edge içinde ayrı bir uygulama penceresi açılır. İlk açılışta son projelerden birini seç ya da **Başka klasör aç** ile güvendiğin bir klasörü ekle. Sol üstteki proje seçicide ada veya klasör yoluna göre arayabilirsin.
 
 Aynı kayıt klasöründe tek sohbet sunucusu çalışır. Yeniden açtığında mevcut sunucuya bağlanırsın. İlk pencere henüz hazır değilse veya geç yanıt veriyorsa birkaç saniye bekleyip tekrar dene. Devam eden yanıt korunur.
 
 Pencerenin yerel sunucuyla bağlantısı kısa süreliğine kesilirse isteği yeniden gönderme. Sunucu çalışmaya devam ettiği sürece pencere tekrar bağlanır, güncel yanıtı alır ve yeni parçaları sonuna ekler.
 
-Açılış ekranında iki liste vardır. **Yarım kalan işler** onay bekleyen, kesilen ya da planı hazır sohbetleri ve terminalde başlamış açık devir kartlarını gösterir. **Projeler** Pano'nun her proje için söylediğini özetler.
+Sol panelde **Seni bekleyenler** grubunda onay bekleyen, kesilen ve planı hazır sohbetler yer alır. Diğer konuşmalar **Son sohbetler** altında görünür. Proje seçtikten sonra **Yeni sohbet** ekranında iki liste vardır. **Yarım kalan işler** onay bekleyen, kesilen ya da planı hazır sohbetleri ve terminalde başlamış açık devir kartlarını gösterir. **Projeler** Pano'nun her proje için söylediğini özetler.
 
 **Enter** gönderir, **Shift+Enter** yeni satır açar. Yanıt sürerken gönder düğmesi **Durdur** olur.
 
@@ -212,13 +212,13 @@ Onay kartında **Yan yana** eski ve yeni satırları karşılıklı gösterir, *
 
 ### Proje ekranı
 
-Sol alttaki **Proje** seçili projenin özetini, notlarını ve işlerini gösterir.
+Sol alttaki **Proje** ekranı bugünkü commit sayısını, commit edilmemiş dosyaları, son test sonucunu ve açık sohbet sayısını gösterir.
 
 - **Git yardımı** commit mesajı, PR metni, dal adı ve sürüm notu hazırlar, sır ve biçim denetimi yapar. Dosya değiştirmez, commit atmaz.
-- **Test:** Komut yazarsan dosya değiştiren her yanıttan sonra kendiliğinden çalışır. Sonuç sohbet başlığının altında görünür. Ayrı çalışma kopyaları ana projenin komutunu kullanır.
+- **Test komutu** alanına komutu yazıp **Kaydet** düğmesine bas. **Çalıştır** ile sohbet açmadan dene. Komut, dosya değiştiren her yanıttan sonra da çalışır. Sonucu **Son test** kartında görebilirsin. Ayrı çalışma kopyaları ana projenin komutunu kullanır.
 - **Değişen satırların kapsamı** hazır `coverage.json`, `coverage.xml`, `lcov.info` ya da `coverage-final.json` raporunu okur. Raporu kendisi üretmez.
 - **Testler hatayı yakalıyor mu?** geçici bir kopyada seçtiğin dosyaya en çok 5 küçük hata koyar ve testleri her biri için çalıştırır. Kopyada `.git`, sanal ortam ve `node_modules` bulunmaz, testlerin bunlara ihtiyacı varsa sınama yapılamaz.
-- **Asistanların bilmesi gerekenler** bu projede yazdığın her mesaja eklenir. Parola yazma.
+- **Asistanlar için notlar** bölümündeki ortak not yazdıkça kaydedilir ve bu projede yazdığın her mesaja eklenir. Parola yazma.
 - **İş planı** büyük işi parçalara ayırır. Her parça kendi dalında, klasöründe ve sohbetinde ilerler, farklı projelerde olabilir. Bir parça öbürünü bekliyorsa öncekini **Bitti** yapmadan başlamaz. Parçalar kendiliğinden birleşmez.
 - **İşler** devir kartlarını, **Temizlik** yeniden üretilebilen klasörleri gösterir. Temizlikte seçtiklerin çöpe taşınır, yer `bakim sistem cop` ile açılır.
 
@@ -229,7 +229,7 @@ Sol alttaki **Proje** seçili projenin özetini, notlarını ve işlerini göste
 - **İkinci görüş:** Değişiklik kartında başka bir asistana **incelesin** de. İnceleme Planla modunda yapılır, sohbetin asistanı değişmez.
 - **Kota:** Asistanın kotası azalınca ya da bitince uyarı çıkar. Asistan kendiliğinden değişmez, sen seçersin.
 
-Her sohbetin devir kartı kendiliğinden tutulur (ör. `claude-s3f2a1`). `devir durum` ile terminalden de görünür ve oradan devralınabilir. Sohbetteki iş tamamsa **Bitti** ile kartı kapat.
+Her sohbetin devir kartı kendiliğinden tutulur (ör. `claude-s3f2a1`). `devir durum` ile terminalden de görünür ve oradan devralınabilir. Sohbetteki iş tamamsa **⋯ → Sohbeti bitti say** ile kartı kapat.
 
 Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. Klasörde başka biri çalışıyorsa pencere sorar. **Ayrı kopyada çalış**, projenin yanında yeni bir dal ve klasör açar. Commit edilmemiş değişiklikler kopyaya gelmez. Kopyayı işin bitince Pano'nun git ekranından birleştirip silebilirsin.
 
@@ -268,7 +268,7 @@ Parola koruması kapalıyken sohbetler, her durumda ekler ve ekran görüntüler
 
 **Hızlı arama.** Ctrl+K veya büyüteçle işlem, proje yolu ya da tüm projelerdeki sohbet başlıklarını ara. Örneğin `proje ikinci` veya `kayit islem` yaz. Ok tuşlarıyla seç, Enter ile aç, Esc ile taslağına dön. Mesaj içeriğinde de arar.
 
-**Günlük kullanım.** Proje menüsünde son sohbetin başlığı görünür. Aynı adlı projeleri klasör yolundan ayırt edebilirsin. Dar pencerede **Proje** düğmesi listeyi doğrudan açar. Geniş ekranda **Odak** yan listeyi gizler. Pano özetinde **Devral** kartın önizlemesini açar.
+**Günlük kullanım.** Proje menüsünde son sohbetin başlığı görünür. Aynı adlı projeleri klasör yolundan ayırt edebilirsin. Dar pencerede sol üstteki menüden sohbet listesine ulaş. **Devret** ile aynı sohbette devam edecek asistanı seç. **⋯** menüsünden sohbet içinde ara, yan yana görünümü aç, Markdown indir, tema değiştir veya sohbeti sil. Geniş ekranda **⋯ → Odak** yan listeyi gizler. **Ayarlar** ekranındaki bölüm düğmeleri ilgili karta götürür. Pano özetinde **Devral** kartın önizlemesini açar.
 
 - İlk sohbet için örnek isteğe tıklayıp düzenle. Yanıttan metin seçip **Seçimi alıntıla** ile yazdıklarının sonuna ekle. Yukarı kaydırdığında yanıt akışı okuduğun konumu korur.
 - En az 800 karakterlik son yanıtın altındaki **Kısaca** aynı asistana üç satırlık özet için yeni bir istek gönderir ve kota kullanır.
