@@ -205,6 +205,11 @@ const EN = {
   'Aramaya uyan sohbet yok.': 'No chats match the search.', 'Bu asistanlarda kayıtlı sohbet bulunamadı.': 'No saved chats were found in these assistants.',
   'Bu asistanın sohbet geçmişi okunamıyor.': 'This assistant\'s chat history can\'t be read.', 'Sohbet okunamadı: {0}': 'Could not read the chat: {0}', 'Sohbet alınamadı: {0}': 'Could not bring the chat in: {0}',
   'Sohbet asistanın kaydında bulunamadı.': 'The chat was not found in the assistant\'s records.', 'Bu sohbette okunabilen mesaj yok.': 'This chat has no readable messages.',
+  'Sohbet başlığında ara': 'Search chat titles', 'Henüz sohbet yok.': 'No chats yet.', '{0} seçili': '{0} selected', 'Seç:': 'Select:',
+  'Araçlar\'daki sohbetleri buradan bul, aç, yeniden adlandır ya da sil. Claude Code, Codex ve Antigravity\'de başlattığın sohbetleri tarayıp Araçlar\'a ekleyebilirsin.': 'Find, open, rename or delete your Araçlar chats here. You can also scan the chats you started in Claude Code, Codex and Antigravity and add them to Araçlar.',
+  'Asistanlardaki sohbetleri tara ve ekle': 'Scan and add chats from assistants', 'Önce bir proje seç': 'Choose a project first', 'Yeni başlık': 'New title',
+  'Yeniden adlandır': 'Rename', 'Görünenlerin hepsini seç': 'Select all shown', 'Seçilenleri sil': 'Delete selected', '{0} sohbet silinsin mi? Geri getirilemez. Proje dosyaları değişmez.': 'Delete {0} chats? This can\'t be undone. Project files stay as they are.',
+  'İlk 200 sohbet gösteriliyor. Aramayla daralt.': 'Showing the first 200 chats. Narrow it down with search.', 'Başlık boş olamaz.': 'The title can\'t be empty.',
 };
 // En belirgin kalıp önce denenir.
 const EN_KALIP = Object.entries(EN).filter(([tr]) => tr.includes('{')).sort((a, b) => b[0].length - a[0].length);

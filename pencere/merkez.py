@@ -373,7 +373,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk):
                 "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum",
                 "gorevler", "gorev_yaz", "gorev_sil", "gorev_tasi", "gorev_basla", "oto_dagit",
                 "organizator_basla", "organizator_ozet", "plan_dagit", "plan_oneri_ekle", "plan_parca_sil",
-                "dis_sohbetler", "dis_sohbet_oku", "dis_sohbet_al")
+                "dis_sohbetler", "dis_sohbet_oku", "dis_sohbet_al", "sohbet_adlandir")
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)

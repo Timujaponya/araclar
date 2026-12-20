@@ -857,7 +857,7 @@ textarea::placeholder { color: var(--soluk); opacity: .85; }
 #proje-menu > .girdi { flex: none; position: sticky; top: 0; background: var(--zemin-ust); }
 .ayar-gezin { display: grid; gap: 12px; }
 .ayar-gezin [aria-pressed] { transition: none; }
-.ayar-gezin [aria-pressed=true] { background: var(--vurgu); color: var(--zemin-ust); border-color: var(--vurgu); }
+.ayar-gezin [aria-pressed=true], .ayar-gezin [aria-pressed=true]:hover { background: var(--vurgu); color: var(--zemin-ust); border-color: var(--vurgu); }
 .ayar-kartlari section[hidden] { display: none; }
 .rapor-sekme { display: flex; gap: 20px; border-bottom: 1px solid var(--cizgi); }
 .rapor-sekme button { background: transparent; border: 0; padding: 8px 4px 12px; color: var(--soluk); border-bottom: 3px solid transparent; }
@@ -1222,3 +1222,7 @@ div.plan { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .dis-sohbet > .metin { overflow-wrap: anywhere; font-size: 13.5px; }
 .dis-turlar { max-height: 420px; overflow: auto; }
 .dis-turlar p { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gorunum-liste { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.sohbet-yonetimi .is { align-items: flex-start; }
+.sohbet-yonetimi .is > input[type="checkbox"] { margin-top: 4px; }
+.sohbet-yonetimi .is strong { overflow-wrap: anywhere; }

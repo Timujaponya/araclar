@@ -2141,6 +2141,15 @@ class DisGecmisTestleri(Temel):
         durumu = json.loads(m.db.execute("SELECT durumu FROM sohbet WHERE id=?", (y["no"],)).fetchone()["durumu"])
         self.assertEqual(durumu["kimlikler"]["gecmisli"], "araclar:k1")
 
+    def test_sohbet_yeniden_adlandirilir(self):
+        m = self.ac()
+        no = m.gonder("ilk", yol=str(self.kok), ajan="sahte", mod="sor")["no"]
+        self.bitir(m)
+        self.assertEqual(m.sohbet_adlandir(no, "  Yeni   ad ")["baslik"], "Yeni ad")
+        self.assertEqual(m.sohbet(no)["baslik"], "Yeni ad")
+        with self.assertRaises(merkez.Hata):
+            m.sohbet_adlandir(no, "   ")
+
     def test_oturuma_sohbet_basligi_verilir(self):
         m = self.ac()
         no = m.gonder("ilk", yol=str(self.kok), ajan="sahte", mod="sor", baslik="Adlı sohbet")["no"]

@@ -1358,7 +1358,7 @@ function devralCiz() {
 let disSira = 0, disZamanlayici = null;
 async function disGecmisAc() {
   taslakSakla();
-  Object.assign(d, { ekran: 'asistan-gecmisi', dg: { ara: '', ajan: '', proje: !!d.yol, v: null, acik: null, onizleme: {}, yukleniyor: true } });
+  Object.assign(d, { ekran: 'asistan-gecmisi', dg: { ara: '', ajan: '', proje: false, v: null, acik: null, onizleme: {}, yukleniyor: true } });
   document.body.classList.remove('yan-acik');
   ciz(); el('govde').scrollTop = 0;
   await disGecmisYukle();
@@ -1854,6 +1854,73 @@ function kilitEkrani() {
   parola.focus();
 }
 
+// Ayarlar > Sohbetler: Araçlar'daki sohbetleri bul, aç, adlandır, sil; asistanlardaki sohbetleri tara ve ekle.
+function sohbetlerBolumu() {
+  const v = d.sy ||= { ara: '', proje: '', secili: new Set(), duzenlenen: null };
+  const kutu = h('div', { class: 'liste sohbet-yonetimi', id: 'sy-liste' });
+  const ara = h('input', { type: 'search', class: 'girdi', id: 'sy-ara', placeholder: 'Sohbet başlığında ara', 'aria-label': 'Sohbet başlığında ara' });
+  ara.value = v.ara; ara.oninput = () => { v.ara = ara.value; sohbetYonetimiCiz(); };
+  const yollar = [...new Set(d.sohbetler.map(s => s.yol))];
+  const proje = h('select', { 'aria-label': 'Proje', onchange: e => { v.proje = e.target.value; sohbetYonetimiCiz(); } },
+    h('option', { value: '' }, 'Bütün projeler'), yollar.map(y => h('option', { value: y, selected: y === v.proje }, ham(projeAdi(y)))));
+  sohbetYonetimiCiz(kutu);
+  return h('section', { class: 'bolum' }, h('h2', {}, 'Sohbetler'),
+    h('p', { class: 'soluk kucuk' }, 'Araçlar\'daki sohbetleri buradan bul, aç, yeniden adlandır ya da sil. Claude Code, Codex ve Antigravity\'de başlattığın sohbetleri tarayıp Araçlar\'a ekleyebilirsin.'),
+    h('div', { class: 'alan' },
+      h('button', { type: 'button', class: 'dugme ana', onclick: dene(disGecmisAc) }, 'Asistanlardaki sohbetleri tara ve ekle'),
+      h('button', { type: 'button', class: 'dugme', disabled: !d.yol, title: d.yol ? null : 'Önce bir proje seç', onclick: () => yeni() }, 'Yeni sohbet')),
+    h('div', { class: 'alan' }, ara, proje), kutu);
+}
+function sohbetYonetimiCiz(kutu = el('sy-liste')) {
+  const v = d.sy;
+  if (!v || !kutu) return;
+  const dil = d.ayar.dil === 'en' ? 'en' : 'tr';
+  const tarih = sn => sn ? new Date(sn * 1000).toLocaleString(dil, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const bulunan = d.sohbetler.filter(s => (!v.proje || s.yol === v.proje) && arama(s.baslik || '').includes(arama(v.ara.trim())));
+  for (const no of [...v.secili]) if (!d.sohbetler.some(s => s.no === no)) v.secili.delete(no);
+  const yenile = async () => { Object.assign(d, await iste('liste')); listeCiz(); sohbetYonetimiCiz(); };
+  const satir = s => {
+    const calisiyor = ['çalışıyor', 'bekliyor'].includes(s.hal);
+    const sec = h('input', { type: 'checkbox', checked: v.secili.has(s.no), disabled: calisiyor, 'aria-label': cevir('Seç: ') + s.baslik,
+      onchange: e => { if (e.target.checked) v.secili.add(s.no); else v.secili.delete(s.no); sohbetYonetimiCiz(); } });
+    const alt = [projeAdi(s.yol), asistan(s.calisan || s.ajan).baslik, tarih(s.zaman)].filter(Boolean).join(' · ');
+    if (v.duzenlenen === s.no) {
+      const girdi = h('input', { type: 'text', class: 'girdi', value: s.baslik, 'aria-label': 'Yeni başlık', maxlength: '120' });
+      const kaydet = dene(async () => { await iste('sohbet_adlandir', { no: s.no, baslik: girdi.value }); v.duzenlenen = null; await yenile(); });
+      girdi.onkeydown = e => { if (e.key === 'Enter') kaydet(); if (e.key === 'Escape') { v.duzenlenen = null; sohbetYonetimiCiz(); } };
+      setTimeout(() => { girdi.focus(); girdi.select(); });
+      return h('div', { class: 'is' }, sec, h('div', {}, girdi, h('div', { class: 'alan' },
+        h('button', { type: 'button', class: 'dugme ana', onclick: kaydet }, 'Kaydet'),
+        h('button', { type: 'button', class: 'dugme', onclick: () => { v.duzenlenen = null; sohbetYonetimiCiz(); } }, 'Vazgeç'))));
+    }
+    return h('div', { class: 'is' }, sec, h('div', {}, h('strong', { title: s.baslik }, ham(s.baslik)), h('span', { class: 'soluk' }, ham(alt)),
+      h('div', { class: 'alan' },
+        h('button', { type: 'button', class: 'dugme kucuk-dugme', onclick: dene(() => sohbetAc(s.no)) }, 'Aç'),
+        h('button', { type: 'button', class: 'dugme kucuk-dugme', onclick: () => { v.duzenlenen = s.no; sohbetYonetimiCiz(); } }, 'Yeniden adlandır'),
+        h('button', { type: 'button', class: 'dugme kucuk-dugme', disabled: calisiyor, onclick: dene(async () => {
+          if (!onayla(`“${s.baslik}” silinsin mi? Konuşma kaydı geri getirilemez, proje dosyaları değişmez.`)) return;
+          await iste('sil', { no: s.no }); delete d.taslak[s.no]; v.secili.delete(s.no);
+          if (d.no === s.no) Object.assign(d, { no: null, sohbet: null });
+          await yenile();
+        }) }, 'Sil'))));
+  };
+  const secilebilir = bulunan.filter(s => !['çalışıyor', 'bekliyor'].includes(s.hal));
+  const hepsi = secilebilir.length > 0 && secilebilir.every(s => v.secili.has(s.no));
+  const toplu = h('div', { class: 'alan' },
+    h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: hepsi, disabled: !secilebilir.length,
+      onchange: e => { for (const s of secilebilir) if (e.target.checked) v.secili.add(s.no); else v.secili.delete(s.no); sohbetYonetimiCiz(); } }), 'Görünenlerin hepsini seç'),
+    h('span', { class: 'soluk kucuk', role: 'status' }, cevir(`${bulunan.length} sohbet`) + (v.secili.size ? ' · ' + cevir(`${v.secili.size} seçili`) : '')),
+    h('button', { type: 'button', class: 'dugme', disabled: !v.secili.size, onclick: dene(async () => {
+      if (!onayla(`${v.secili.size} sohbet silinsin mi? Geri getirilemez. Proje dosyaları değişmez.`)) return;
+      const secilen = [...v.secili];
+      await iste('hepsini_sil', { secilen });
+      for (const no of secilen) delete d.taslak[no];
+      if (secilen.includes(d.no)) Object.assign(d, { no: null, sohbet: null });
+      v.secili.clear(); await yenile();
+    }) }, 'Seçilenleri sil'));
+  kutu.replaceChildren(toplu, ...(bulunan.length ? bulunan.slice(0, 200).map(satir) : [h('p', { class: 'soluk' }, v.ara ? 'Aramaya uyan sohbet yok.' : 'Henüz sohbet yok.')]),
+    ...(bulunan.length > 200 ? [h('p', { class: 'soluk kucuk' }, 'İlk 200 sohbet gösteriliyor. Aramayla daralt.')] : []));
+}
 function mobilBolumu() {
   const kart = h('section', { class: 'bolum' });
   const baslik = h('h2', {}, 'Mobil erişim');
@@ -1980,8 +2047,9 @@ function ayarlarCiz() {
     h('section', { class: 'bolum' }, h('h2', {}, 'Asistanlar'), h('div', { class: 'liste' }, satirlar)),
     ...d.asistanlar.filter(a => a.yerel).map(yerelKart),
     mobilBolumu(),
+    sohbetlerBolumu(),
     h('section', { class: 'bolum' }, h('h2', {}, 'Görünüm'),
-      h('div', { class: 'alan' },
+      h('div', { class: 'gorunum-liste' },
         secim('Tema', temaOku(), TEMALAR.map(([k, b]) => [k, b]), v => { temaUygula(v); }),
         secim('Yazı boyu', d.ayar.gorunum?.yazi || 'normal', [['kucuk', 'Yazı: Küçük'], ['normal', 'Yazı: Normal'], ['buyuk', 'Yazı: Büyük']], yazi => yaz({ gorunum: { yazi } })),
         secim('Satır aralığı', d.ayar.gorunum?.satir || 'normal', [['sikisik', 'Satır: Sıkışık'], ['normal', 'Satır: Normal'], ['rahat', 'Satır: Rahat']], satir => yaz({ gorunum: { satir } })),

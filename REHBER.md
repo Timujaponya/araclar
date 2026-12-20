@@ -320,6 +320,16 @@ Her sohbetin devir kartı kendiliğinden tutulur (ör. `claude-s3f2a1`). `devir 
 
 Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. Klasörde başka biri çalışıyorsa pencere sorar. **Ayrı kopyada çalış**, projenin yanında yeni bir dal ve klasör açar. Commit edilmemiş değişiklikler kopyaya gelmez. Kopyayı işin bitince Pano'nun git ekranından birleştirip silebilirsin.
 
+### Asistanların kendi sohbetleri
+
+Sol menüden **Asistan geçmişi**'ni aç. Claude Code, Codex ve Antigravity'nin bu bilgisayarda sakladığı sohbetler en yeniden eskiye listelenir. Arama kutusu başlıkta, klasörde ve mesajların içinde arar; büyük-küçük harf ve i/ı farkı gözetmez. Asistan düğmeleriyle ya da **Yalnızca bu proje** ile daralt. **Önizle** son 40 turu gösterir.
+
+**Araçlar'a al** sohbeti mesajlarıyla birlikte Araçlar'a ekler ve klasörünü proje listesine koyar. Sohbet aynı asistan oturumuyla sürer, geçmiş yeniden gönderilmez. Alınan turlar kullanım sayımına girmez. Daha önce alınmış ya da Araçlar'da başlamış sohbette düğme **Araçlar'da aç** olur.
+
+Ters yönde de çalışır. Araçlar'da başlattığın sohbet asistanın kendi listesinde sohbetin başlığıyla görünür: Claude Code'da `claude --resume` listesinde, Codex'te `codex resume` ve Codex uygulamasında. Antigravity'de sohbet her yanıttan sonra `agy`'nin kendi kaydına (`~/.gemini/antigravity-cli`) kopyalanır. Sohbeti Antigravity'de sürdürürsen Araçlar sonraki mesajda o hali alır; Antigravity'deki daha yeni kaydın üstüne yazmaz. Antigravity IDE'nin ayrı kaydı kapsanmaz.
+
+**Ayarlar → Sohbetler** Araçlar'daki bütün sohbetleri tek listede toplar: başlıkta ara, projeye göre süz, aç, yeniden adlandır, tek tek ya da seçerek toplu sil. **Asistanlardaki sohbetleri tara ve ekle** Asistan geçmişi ekranını açar. Çalışan sohbetler seçilemez ve silinemez.
+
 ### Geri alma
 
 **Geri al** son yanıtın dosya değişikliklerini geri çevirir. Daha eski bir yanıtta **Bu yanıttan öncesine dön** sonraki değişiklikleri de geri alır, konuşma kalır. Git deposu ister. Dosyalardan biri sonradan elle değiştiyse ya da commit atıldıysa hiçbirine dokunmaz ve elle değişen satırları gösterir. Son yanıtta **Dosya seçerek geri al** ile yalnızca seçtiklerini geri alabilirsin. `.env`, anahtar dosyaları ve 5 MB'tan büyük dosyalar geri alma için saklanmaz. Git'in yok saydığı dosyalar ve komutların proje dışındaki etkileri geri alınmaz.

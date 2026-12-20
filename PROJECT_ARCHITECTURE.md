@@ -18,6 +18,7 @@ araclar.py
     ├── mobil.py       Telefon eşleştirme ve uzaktan kullanılabilen sohbet işlemleri
     ├── merkez.py      Sohbet, izin, kota ve SQLite işlemleri
     ├── sohbet_ek.py   Ekler, hepsine sorma ve hakem, yanıt sonrası test, görsel fark, taşınabilir yedek
+    ├── dis_gecmis.py  Asistanların kendi sohbet geçmişini tarama, önizleme, Araçlar'a alma ve sohbet adlandırma
     ├── gorevler.py    Görev panosu, elle ve otomatik dağıtım
     ├── organizator.py İşi bir asistana böldürme, plan onayı ve sonuç özeti
     ├── isplani.py     İş planı, kapsam, test sınama ve panel eklentileri
@@ -76,9 +77,13 @@ Masaüstündeki `kullanim` işlemi, `tur` ve `sohbet` tablolarından yerel takvi
 
 Mobil erişimi masaüstü oturumu açar. `sunucu.py` ikinci bir geri döngü adresi ayırır ve Tailscale Serve ile özel ağda HTTPS 8443 üzerinden sunar. Telefon görünümü `web/mobil.html` ile `web/mobil.js` dosyalarını ve ortak CSS'i kullanır. Tek kullanımlık eşleştirme kodu ve oturum bellekte tutulur. Telefonun izin verilen işlemleri `mobil.py` üzerinden mevcut merkeze ulaşır. Son masaüstü olay bağlantısı kapandığında mobil dinleyici ve Serve süreci kapatılır.
 
+**Asistanların kendi geçmişi.** Adaptör isteğe bağlı `gecmis_listesi`, `gecmis_oku`, `gecmis_al` ve `dis_kimlik` sınıf yöntemlerini yazar; pencere biçimleri bilmez. Claude Code `~/.claude/projects/*/*.jsonl` (ya da `CLAUDE_CONFIG_DIR`) dosyalarını okur, listede dosyanın yalnızca başını ve sonunu açar. Codex geçici bir `codex app-server` ile `thread/list` ve `thread/turns/list` çağırır. Antigravity `~/.gemini/antigravity-cli/conversation_summaries.db` özetini ve arama dizinini salt okunur açar. `dis_sohbet_al` turları `kopya=1` ile yazar, oturum kimliğini `durumu.kimlikler` alanına koyar ve `gorulen` sayısını geçmiş kadar verir; böylece sohbet aynı asistan oturumuyla sürer, geçmiş yeniden gönderilmez.
+
+Araçlar'da başlayan sohbetler de asistanın kendi listesinde görünür. Claude yeni oturumda `--name`, Codex `thread/name/set` ile sohbetin başlığını alır. Antigravity her sohbeti ayrı ayar klasöründe çalıştırdığı için her turdan sonra sohbet dosyası (`conversations/<kimlik>.db`, SQLite yedekleme API'siyle) ve `brain/<kimlik>` ana kayda kopyalanır; Antigravity açılışta özetini kendisi kurar. Sohbet Antigravity'de sürdürülmüşse ana kayıttaki daha yeni dosya ezilmez, Araçlar oturumu yeniden açarken onu alır. Son kopyanın zamanı ayar klasöründeki `araclar-paylasim.json` dosyasındadır.
+
 Adaptörler ortak olay türleri üretir. İzin gerektiğinde çekirdek kararı bekler. Asistan değişince geçiş katmanı yeni asistanın görmediği metin geçmişini sınırlandırarak aktarır. Her adaptörün kendi oturum kimliği korunur. Ekran görüntüleri otomatik taşınmaz.
 
-`Merkez`, `SohbetEk`, `PlanEk`, `GorevEk` ve `OrganizatorEk` sınıflarını birleştirir. Pencerenin çağırabildiği işlemler `Merkez.ISLEMLER` listesindedir. Deneysel adaptör (`DENEYSEL = True`) yalnızca programı kuruluysa görünür.
+`Merkez`, `SohbetEk`, `PlanEk`, `GorevEk`, `OrganizatorEk` ve `DisGecmisEk` sınıflarını birleştirir. Pencerenin çağırabildiği işlemler `Merkez.ISLEMLER` listesindedir. Deneysel adaptör (`DENEYSEL = True`) yalnızca programı kuruluysa görünür.
 
 Arayüz metni Türkçe yazılır ve `h()` içinde `cevir()` ile çevrilir. `en.js` içinde Türkçe metin anahtardır, `{0}` değişen kısımdır. Kullanıcının, asistanın ve projenin metni `ham()` ile verilir, çevrilmez. Yeni metin eklerken `en.js`'e de ekle.
 

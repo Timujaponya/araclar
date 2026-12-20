@@ -75,6 +75,18 @@ class DisGecmisEk:
                 "sohbetler": [{"ajan": a, "kimlik": o.kimlik, "baslik": o.baslik, "klasor": o.klasor, "zaman": o.zaman,
                                "onizleme": o.onizleme, "sohbet": alinan.get((a, o.kimlik))} for a, o in bulunan[:SINIR]]}
 
+    def sohbet_adlandir(self, no, baslik):
+        """Sohbetin başlığını değiştirir. Asistanın kendi listesindeki ad yeni oturumlarda bu olur."""
+        baslik = " ".join(str(baslik or "").split())[:120]
+        if not baslik:
+            raise Hata("Başlık boş olamaz.")
+        with self.kilit, self.db:
+            self._satir(no)
+            self.db.execute("UPDATE sohbet SET baslik=? WHERE id=?", (baslik, no))
+        self.yayinla(tur="liste")
+        self.yayinla(tur="sohbet", sohbet=no)
+        return {"baslik": baslik}
+
     def _gecmis_adaptoru(self, ajan):
         s = ADAPTORLER.get(ajan)
         if not s or not s.gecmis_okunur():
