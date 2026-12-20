@@ -189,6 +189,66 @@ Sol panelde **Seni bekleyenler** grubunda onay bekleyen, kesilen ve planı hazı
 
 **Enter** gönderir, **Shift+Enter** yeni satır açar. Yanıt sürerken gönder düğmesi **Durdur** olur.
 
+### Yerel AI ve model seçimi
+
+Yerel AI varsayılan olarak yalnızca yönetim için kullanılır. Bitmiş son yanıtın altındaki **Yerel AI ile denetle** düğmesi son isteği, yanıtı, test bilgisini ve değişen dosya adlarını bu bilgisayarda özetler. Not öneridir, doğruluk garantisi vermez. Asistanın yanıtına, izinlerine veya dosyalarına müdahale etmez. Notu diğer asistanlara göndermez.
+
+**Tam otomatik** modunu sohbetin mod menüsünden seç. Otomatik çalışmanın yanında kota dolunca sohbet geçmişi ve görev başka bir uygun asistana aktarılabilir. Bu işlem yeni asistanın kotasını kullanır. **Otomatik** modda bu aktarım yapılmaz. Şu an Claude ve Antigravity tam otomatiği destekler. Kullanıcı onayı gerektiren işlemler yine sorulur. Telefonda yeni mesajlar Sor modunda başlar.
+
+- Devir yalnızca çalışırken kota tükenmesi bildirildiğinde ve istek başına bir kez denenir. Başka sohbette meşgul, kotası düşük görünen, deneysel ve yerel asistanlar hedef olamaz. Hedefin kota bilgisi yoksa uygunluğu kesin değildir.
+- Durdurulan iş, reddedilen izin, sonucu belirsiz komut, ek dosya, skill ve inceleme için otomatik devir yapılmaz. Uygun hedef yoksa kendin seçebilirsin.
+- Seçili sohbet açıksa geçişte yerel kontrol notu istenir. Ana devir işlemi yerel modelin yanıtını beklemez. İzin geçmişinden geçişi inceleyebilirsin.
+
+Doğrudan yerel sohbet için **Ayarlar → Yerel AI → Yerel AI doğrudan görev de alabilsin** seçeneğini aç. **Ayarlar → Yerel AI → Bağlantıyı kontrol et** ile Ollama’daki modelleri listele. **Akıllı seçim** kod sorularında adında “code” bulunan modellere öncelik verir. Listeden bir modeli sabitlersen o model kullanılır. Sorunu yazdıktan sonra asistan menüsündeki öneriye tıklamak asistanı seçer. Mesajı ayrıca gönderirsin.
+
+Yerel AI, **Sor** ve **Planla** modlarında metinle çalışır. Kendisi komut çalıştıramaz veya dosya değiştiremez. Uygulamanın eklediği proje notlarını, metin eklerini ve sohbet geçmişinin son 12.000 karakterini görebilir. Ücretli asistana geçersen geçmişin bir kısmı o servise iletilebilir. **Hepsine sor** seçeneği kurulu diğer asistanlara da gönderir.
+
+**Kullanım → Token ve maliyet** model başına bildirilen giriş, çıkış ve ücret bilgilerini gösterir. Kapsam, ölçülen istek sayısının toplam isteklere oranıdır. Ollama yerel API ücreti sıfırdır. Claude tahmini fatura değildir. Fiyat gelmeyen isteklerin maliyeti bilinmiyor olarak kalır.
+
+### Genel bakış
+
+Kayıtlı proje varsa pencere **Genel bakış** ile açılır. Sol menüden veya Ctrl+K ile panele dönebilirsin. Son projelerden birini seçerek sohbet başlat. **Görev kuyruğu** önce onayları, ardından çalışan sohbetleri, devir kartlarını ve yarım kalan işleri gösterir. **Yenile** diğer asistanların iş kartlarını yeniden okur. Bir onayı incelemek ilgili sohbeti açar. Kararını sohbetten ver.
+
+**Asistanlar** bölümünde “Kurulu” komutun bilgisayarda bulunduğunu gösterir. Hesap bağlantısı ayrıca kontrol edilir. Çubuklar son ölçümde kalan kotayı gösterir. Yenilenme zamanı geçince yeni veri beklenir. Yerel AI için oturum boyunca tamamlanan denetimler, hata sayısı ve başarılı denetimlerin ortalama süresi gösterilir. Sunucu kapanınca bu sayaçlar sıfırlanır.
+
+### Canlı işler ve terminal raporları
+
+**Kullanım → Canlı işler** ile tüm projelerden bekleyen onayları, çalışan istekleri, testleri ve son on kota devrini gör. **Ctrl+K** ile “Canlı işler” araması da bu sekmeyi açar. **Onayı incele** ilgili sohbeti açar. Onay kararı ayrıca verilir.
+
+**Ctrl+K** ile “Bekleyen onaylar” komutunu seçerek doğrudan onay listesine git. İş adına, proje yoluna, asistana veya `#42` gibi bir sohbet numarasına göre ara. Sayaçlara tıklayarak tek bir iş türünü göster. Aynı sayaca tekrar basarak tüm türlere dön veya **Temizle** ile aramayı da sıfırla.
+
+| Komut | Sonuç |
+|---|---|
+| `araclar sohbet --canli` | Canlı işler ekranını aç |
+| `araclar sohbet --no 42` | Durum çıktısındaki #42 sohbetini aç |
+| `araclar durum --onay --izle` | Bekleyen onayların listesindeki değişiklikleri izle |
+| `araclar durum --proje . --ajan codex` | Bu projedeki Codex işleri ve Codex’e gelen son devirler. Asistan filtresi bağımsız testleri gizler |
+| `araclar durum` | Aktif işler, bekleyen onaylar ve son kota devirleri |
+| `araclar durum --izle` | Üç saniyede bir kontrol, yalnızca değiştiğinde çıktı. Ctrl+C ile çıkış |
+| `araclar kullanim --gun 7` | Bugün dahil yedi günlük kullanım |
+| `araclar kullanim --proje . --ajan codex --json` | Bulunduğun projede Codex kullanımını JSON olarak gösterir |
+
+Her iki komut da `--json` kabul eder. Çıktılar proje yolları ve asistan adları içerebilir. Canlı durum için pencereyi açık tut. Pencere kapalıyken kaydedilmiş istatistikler ve son devirler salt okunur görüntülenir. Kilitli kayıtları görmek için masaüstünden kilidi aç.
+
+### Kullanım ve ayar araması
+
+Sol menüden **Kullanım**’ı aç veya **Ctrl+K** ile ara. Dönem, asistan ve proje filtreleri birlikte çalışır. İstek, kaydedilmiş bir asistan turudur. Telefonda başlatılanlar da sayılır. **Hepsine sor** her asistan için ayrı tur oluşturur. Ortalama süre yalnızca süresi kaydedilen turları kapsar.
+
+**Tüm zamanlar** saklanan sohbetlerin tamamını, altındaki grafik son 30 günü gösterir. Tarihi bilinmeyen eski turlar yalnızca toplamda yer alır. Sohbet silinince ona ait sayılar da düşer. Yeni sohbet dallarına kopyalanan geçmiş ikinci kez sayılmaz.
+
+**Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur. Sağlayıcının son kotası yeni bilgi geldiğinde güncellenir.
+
+**Ayarlar** içinde bir bölüm seçebilir veya tüm bölümlerde arayabilirsin. Örneğin `gorunum` ile Görünüm’e, `saklama` ile Kayıtlar’a ulaşabilirsin.
+
+### Telefondan kontrol
+
+1. PC ve telefonda Tailscale'e aynı özel ağla bağlan. Ağda MagicDNS ve HTTPS sertifikaları etkin olmalı. İlk kullanımda Tailscale Serve için ağ yöneticisinin onayı gerekebilir. [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
+2. PC'de Araçlar penceresini açık tut. **Ayarlar → Mobil erişim → Telefon bağla** düğmesine bas. Telefondaki tarayıcıda gösterilen HTTPS adresini aç ve sekiz haneli kodu gir.
+3. **Onay bekliyor** grubunda komut veya dosya farkını incele. **Onayla** ya da **Reddet** seç. Eksik veya ikili önizlemeleri bilgisayarda onayla. **Durdur** çalışan yanıtı keser.
+4. Kayıtlı bir sohbeti seç veya **Yeni sohbet** ile kayıtlı proje ve asistanı seç. Mobil mesajlar sohbeti **Sor** moduna geçirir. Kota, klasör çakışması veya hassas içerik gibi ek kararları bilgisayarda tamamla.
+
+Kod beş dakika ve beş deneme için geçerlidir. Tek telefon oturumu sekiz saate kadar sürer. PC'deki son pencere kapanınca, telefonda **Bağlantıyı kes** veya PC'de **Mobil erişimi kapat** seçilince oturum sona erer. Telefonda sayfayı yenilemek aynı sekmedeki oturumu korur. Bilgisayar uyanık ve çevrimiçi olmalı.
+
 | Mod | Ne yapar |
 | --- | --- |
 | Planla | Dosyaya dokunmaz, plan yazar. Planı karttaki düğmeyle aynı ya da başka bir asistana uygulatabilirsin. |

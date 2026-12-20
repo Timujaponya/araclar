@@ -21,8 +21,16 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   const projeVerisi = { yol: proje.yol, git: true, profil: { diller: ['Python'], test_komutlari: [], derleme_komutlari: [], giris_noktalari: [] },
     ortak: [], dal_cakismasi: { cakisan: [] }, kopyalar: [], kilitler: [], talimat: [], bugun: { commitler: ['ilk'], acik_dosyalar: ['app.py'] },
     eski: [], isler: [], not: '', son_test: 'basarili', bilgi: { sabit_dosyalar: [], kararlar: [], baglantilar: [], terimler: [], test_komutu: 'pytest' } };
-  const yanit = { proje_ekrani: projeVerisi, is_planlari: { planlar: [] }, acilis: { ...liste, projeler: [proje, diger], asistanlar: [{ ad: 'a', baslik: 'Asistan', kurulu: true, modlar: ['sor'] }],
-    modlar: [{ ad: 'sor', baslik: 'Sor' }], ayar: { mod: 'sor' } }, sohbet, liste,
+  const yanit = { proje_ekrani: projeVerisi, is_planlari: { planlar: [] }, acilis: { ...liste, son_kotalar: { a: [{ ad: 'Hafta', kullanilan: 25 }, { ad: 'Eski', kullanilan: 10, yenilenme: 1 }] },
+    yerel_olcum: { yerel: { tamam: 2, hata: 1, saniye: 5 } }, projeler: [proje, diger], asistanlar: [{ ad: 'a', baslik: 'Asistan', harf: 'A', renk: '#2659b8', kurulu: true, modlar: ['sor', 'tam_otomatik'] },
+      { ad: 'yerel', baslik: 'Yerel AI', yerel: true, kurulu: true, modlar: ['sor'] }],
+    modlar: [{ ad: 'sor', baslik: 'Sor' }, { ad: 'tam_otomatik', baslik: 'Tam otomatik' }], ayar: { mod: 'sor', asistan: {} } }, sohbet, liste,
+    asistan_durumu: { asistanlar: [{ ad: 'a', kurulu: true, eforlar: [] }, { ad: 'yerel', kurulu: true, eforlar: [] }] }, mobil_durum: { acik: false },
+    is_durumu: { aktif: [{ no: 1, tur: 2, ajan: 'a', yol: proje.yol, hal: 'bekliyor', zaman: 1797790000 }],
+      testler: ['/deneme'], devirler: [{ no: 1, ajan: 'a', yol: proje.yol, baslik: 'Kota doldu. Asistan devraldı.', zaman: 1797790000 }] },
+    kullanim: { olcumler: [{ ajan: 'a', model: 'Test Model', adet: 3, girdi: 42, cikti: 5, usd: 0.3, fiyatli: 1, tokenli: 2 }], toplam: 3, sohbet: 2, olculen: 2, sure: 8, durumlar: { tamam: 2, aktif: 1, durdu: 0, eksik: 0 },
+      ajanlar: { a: 3 }, projeler: { '/deneme': 3 }, gunler: { '2026-12-19': 1, '2026-12-20': 2 },
+      kotalar: { a: [{ ad: 'Hafta', kullanilan: 25, okundu: 1797790000 }] } },
     bekleyenler: { isler: [], projeler: [] }, durum_satiri: { dal: 'main', sayi: 2, test: 'pytest' } };
   await p.route('**/*', route => {
     const yol = new URL(route.request().url()).pathname;
@@ -40,11 +48,65 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.emulateMedia({ forcedColors: 'none' });
   await p.goto('http://127.0.0.1/#test');
   p.setDefaultTimeout(4000);
+  await p.locator('.panel-grid').waitFor();
+  assert.equal(await p.locator('.panel-kota progress').count(), 1);
+  assert.equal(await p.locator('.panel-kota progress').getAttribute('value'), '75');
+  assert.match(await p.locator('.panel-olcum').textContent(), /2,5/);
+  await p.setViewportSize({ width: 360, height: 640 });
+  assert.ok(await p.locator('#govde').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await p.locator('.panel-is').first().click();
+  await p.locator('.kart-alt .ana').waitFor();
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.locator('#panel').click();
   await p.locator('.son-projeler .satir').first().click();
   await p.locator('#proje').click();
   await p.getByRole('searchbox', { name: 'Proje ara' }).fill('ikinci');
   assert.equal(await p.locator('#proje-menu > button:visible').count(), 1);
   await p.keyboard.press('Escape');
+  await p.locator('#ajan').click();
+  assert.equal(await p.locator('#ajan-menu').getByText('Yerel AI').count(), 0);
+  await p.keyboard.press('Escape');
+  await p.locator('#mod').click();
+  await p.locator('#mod-menu').getByText('Tam otomatik').click();
+  await p.locator('#mod').getByText('Tam otomatik').waitFor();
+  await p.locator('#kullanim').click();
+  await p.getByText('Kalan %75').waitFor();
+  await p.getByText('Token ve maliyet', { exact: true }).waitFor();
+  assert.match(await p.locator('.maliyet-satir').innerText(), /47 token/);
+  assert.match(await p.locator('.maliyet-satir').innerText(), /1\/3/);
+  assert.equal(await p.locator('.gunler span').count(), 2);
+  const istek = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().veri?.gun === 7);
+  await p.locator('#filtre-gun').selectOption('7');
+  await istek;
+  await p.getByText('Günlük istekler', { exact: true }).waitFor();
+  await p.setViewportSize({ width: 390, height: 700 });
+  assert.ok(await p.locator('#govde').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.getByRole('button', { name: 'Canlı işler', exact: true }).click();
+  await p.getByText('Onayı incele', { exact: true }).waitFor();
+  assert.equal(await p.locator('.is-sayac strong').allTextContents().then(a => a.join()), '1,0,1');
+  await p.setViewportSize({ width: 360, height: 640 });
+  assert.ok(await p.locator('#govde').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await p.locator('#is-test').click();
+  assert.equal(await p.locator('.is-baglantisi').count(), 0);
+  await p.locator('#is-bekliyor').click();
+  await p.locator('#is-ara').pressSequentially('yok');
+  await p.getByText('Bu filtreyle eşleşen iş yok.').waitFor();
+  await p.locator('#is-ara').fill('#1 deneme');
+  await p.locator('#canli-yenile').click();
+  await p.getByText('Onayı incele', { exact: true }).click();
+  await p.locator('.kart-alt .ana').waitFor();
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.locator('#ayarlar').click();
+  await p.locator('.ayar-gezin').getByText('Yerel AI').click();
+  assert.equal(await p.getByRole('checkbox', { name: 'Yerel AI doğrudan görev de alabilsin' }).isChecked(), false);
+  await p.locator('#ayar-ara').fill('gorunum');
+  await p.getByRole('heading', { name: 'Görünüm' }).waitFor();
+  assert.equal(await p.locator('#icerik > section:visible').count(), 1);
+  await p.locator('#ayar-ara').fill('zzzzz');
+  await p.getByText('Eşleşme yok', { exact: true }).first().waitFor();
+  await p.locator('.ayar-gezin').getByText('Mobil erişim').click();
+  await p.getByRole('heading', { name: 'Mobil erişim' }).waitFor();
   await p.locator('#proje-ekrani').click();
   await p.getByText('Geçti', { exact: true }).waitFor();
   assert.equal(await p.locator('.metrikler > div').count(), 4);
@@ -108,5 +170,68 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await ara.fill('mod değiştir');
   await ara.press('Enter');
   await p.locator('#mod-menu').waitFor();
+  await p.goto('about:blank');
+  await p.goto('http://127.0.0.1/#test~canli');
+  await p.locator('#is-ara').waitFor();
+  assert.equal(await p.evaluate(() => sessionStorage.getItem('anahtar')), 'test');
+  await p.goto('about:blank');
+  await p.goto('http://127.0.0.1/#test~2');
+  await p.getByRole('heading', { name: 'Kayıt işlemleri' }).waitFor();
+  await p.keyboard.press('Control+k');
+  await ara.fill('bekleyen onaylar');
+  await ara.press('Enter');
+  await p.locator('#is-bekliyor[aria-pressed=true]').waitFor();
+  await p.locator('.rapor').getByText('Temizle', { exact: true }).click();
+  await p.locator('#is-bekliyor[aria-pressed=false]').waitFor();
+  assert.deepEqual(hatalar, []);
+});
+
+test('Telefon eşleştirme, bekleyen onay ve yeni istek', async t => {
+  const tarayici = await chromium.launch(process.platform === 'win32' ? { channel: 'msedge' } : {});
+  t.after(() => tarayici.close());
+  const p = await tarayici.newPage({ viewport: { width: 360, height: 680 }, hasTouch: true, isMobile: true });
+  p.setDefaultTimeout(5000);
+  const hatalar = [];
+  p.on('pageerror', e => hatalar.push(e.message));
+  const izin = { tur: 'izin', no: '1', karar: 'bekliyor', baslik: 'app.py', fark: [[1, '+', 'örnek']] };
+  const sohbet = { no: 4, baslik: 'Telefon testi', ajan: 'Sahte',
+    turlar: [{ mesaj: 'İncele', ajan: 'Sahte', canli: true, ogeler: [izin] }] };
+  const istekler = [];
+  await p.route('https://mobil.test/**', route => {
+    const istek = route.request();
+    const ad = new URL(istek.url()).pathname.slice(1);
+    if (istek.method() === 'GET') {
+      if (!['', 'mobil.js', 'pencere.css'].includes(ad)) return route.abort();
+      return route.fulfill({ path: path.join(__dirname, 'pencere/web', ad || 'mobil.html') });
+    }
+    const veri = istek.postDataJSON();
+    if (ad === 'esles') return route.fulfill({ json: { oturum: 'telefon' } });
+    if (istek.headers()['x-oturum'] !== 'telefon') return route.fulfill({ status: 403, json: {} });
+    if (ad === 'yanitla') izin.karar = veri.kabul ? 'kabul' : 'ret';
+    if (ad === 'durdur') sohbet.turlar[0].canli = false;
+    if (ad === 'gonder') istekler.push(veri);
+    const yanit = { liste: [{ ...sohbet, hal: 'bekliyor', proje: 'Test' }], sohbet, gonder: { no: 4 },
+      secenekler: { projeler: [{ ad: 'Test', yol: '/test' }], asistanlar: [{ ad: 'a', baslik: 'Sahte' }] } };
+    return route.fulfill({ json: yanit[ad] || {} });
+  });
+  await p.goto('https://mobil.test/');
+  await p.locator('#kod').fill('01234567');
+  const bas = name => p.getByRole('button', { name }).click();
+  await bas('Bağlan');
+  await bas('Telefon testi');
+  await bas('Onayla');
+  await p.getByText('kabul', { exact: true }).waitFor();
+  await bas('Durdur');
+  await p.getByRole('button', { name: 'Gönder' }).waitFor();
+  await bas('Liste');
+  await bas('Yeni sohbet');
+  await p.locator('#mesaj').fill('Durumu özetle');
+  await bas('Gönder');
+  await p.getByRole('heading', { name: 'Telefon testi' }).waitFor();
+  assert.equal(istekler[0].yol, '/test');
+  assert.equal(istekler[0].mesaj, 'Durumu özetle');
+  assert.equal(await p.evaluate(() => document.body.scrollWidth <= innerWidth), true);
+  await bas('Bağlantıyı kes');
+  await p.locator('#kod').waitFor();
   assert.deepEqual(hatalar, []);
 });

@@ -107,6 +107,46 @@ class DevirSenaryosu(Temel):
             self.assertIn(metin, giden)
 
 
+class YerelTestleri(Temel):
+    def test_yalniz_kod_istegi(self):
+        s = o.oturum_ac("ollama", self.kok)
+        self.assertTrue(s.json_istendi("Yalnızca JSON döndür"))
+        self.assertFalse(s.json_istendi("JSON nedir?"))
+        self.assertTrue(s.yalniz_kod("Sadece kodu ver"))
+        self.assertFalse(s.yalniz_kod("Sadece kodu ver\nYeni mesaj:\nAçıkla"))
+        metin = "```python\nprint(4)\n```\nEk açıklama"
+        self.assertEqual(s.kodu_ayir(metin), "print(4)")
+        self.assertEqual(s.kodu_ayir(metin * 2), metin * 2)
+
+    def test_yerel_akilli_secim_ve_olcum(self):
+        s = o.oturum_ac("ollama", self.kok)
+        def oku(yol, veri=None):
+            if yol == "tags":
+                yield {"models": [{"name": ad, "size": 1024} for ad in ("a", "coder", "other-cloud")]}
+            elif yol == "show":
+                yield {"model_info": {"x": 1}, "capabilities": ["completion"]}
+            else:
+                yield {"message": {"content": "test"}}
+                yield {"done": True, "eval_count": 2, "prompt_eval_count": 5}
+        s._oku = oku
+        self.assertEqual(len(s.modeller()), 2)
+        self.assertEqual(s.secim("özet"), "a")
+        self.assertEqual(list(s.gonder("python kodu")), [("metin", "test"), ("bitti", "tamam")])
+        self.assertEqual(s.gercek_model, "coder")
+        self.assertEqual(s.olcum, {"girdi": 5, "cikti": 2, "usd": 0})
+        s._oku = lambda yol, veri=None: iter([{"models": [{"name": "a", "size": 1}]} if yol == "tags"
+                                            else {"remote_host": "test"}])
+        with self.assertRaises(RuntimeError):
+            list(s.gonder("özel mesaj"))
+
+    def test_claude_birikimli_tutar(self):
+        s = self.ac("claude", [dict(BITTI, total_cost_usd=0.1), dict(BITTI, total_cost_usd=0.3)])
+        list(s.gonder("ilk"))
+        self.assertAlmostEqual(s.olcum["usd"], 0.1)
+        list(s.gonder("ikinci"))
+        self.assertAlmostEqual(s.olcum["usd"], 0.2)
+
+
 class ClaudeTestleri(Temel):
     def karar(self):
         return [g["response"]["response"]["behavior"] for g in SahteKanal.son.giden if g["type"] == "control_response"]
@@ -204,6 +244,13 @@ class OnizlemeTestleri(Temel):
 
 
 class CodexTestleri(Temel):
+    def test_tur_tokenleri(self):
+        olay = {"method": "thread/tokenUsage/updated", "params": {"turnId": "u1", "tokenUsage": {
+            "last": {"inputTokens": 3, "outputTokens": 1}}}}
+        s = self.ac("codex", [olay, {"method": "turn/completed", "params": {"turn": {"status": "completed"}}}], self.YANIT)
+        list(s.gonder("test"))
+        self.assertEqual(s.olcum, {"girdi": 3, "cikti": 1})
+
     YANIT = {"thread/start": {"thread": {"id": "t1"}, "model": "m"}, "thread/resume": {"thread": {"id": "t1"}, "model": "m"},
              "turn/start": {"turn": {"id": "u1"}}}
 

@@ -15,6 +15,7 @@ araclar.py
 ├── baglanti.py        Komut satırından asistan bağlantısı
 └── pencere/           Yerel sohbet sunucusu ve arayüz
     ├── web/           index.html, pencere.css, pencere.js, en.js (İngilizce metinler)
+    ├── mobil.py       Telefon eşleştirme ve uzaktan kullanılabilen sohbet işlemleri
     ├── merkez.py      Sohbet, izin, kota ve SQLite işlemleri
     ├── sohbet_ek.py   Ekler, hepsine sorma ve hakem, yanıt sonrası test, görsel fark, taşınabilir yedek
     ├── isplani.py     İş planı, kapsam, test sınama ve panel eklentileri
@@ -54,6 +55,20 @@ kur.py                 Bilgisayara kurulum, başlatıcılar ve başarısız gün
 Sunucu geri döngü adresini dinler. Pencere anahtarlı JSON isteklerini `/islem` yoluna gönderir. `/olaylar` üzerinden satır satır JSON gelir. Yeniden bağlantıda sohbetin olay numarası eski parçaların tekrar eklenmesini önler. Ctrl+K araması pencereye yüklenmiş projeleri, sohbet başlıklarını ve işlemleri kullanır.
 
 Proje ekranı `proje_ekrani` ile dalı ve son test sonucunu okur. `test_calistir` sohbet numarasıyla veya kayıtlı bir projenin yoluyla çağrılır. İki durumda da sunucuda kayıtlı komut çalışır. Test olayındaki yol, proje kartının ilgili sonucu göstermesini sağlar. Ortak not düzenlemeleri `ortak_not_yaz` çağrısıyla sırayla kaydedilir.
+
+Genel bakış, açılıştaki asistan ve proje listesini, canlı `liste` olaylarını ve `bekleyenler` iş kartlarını birleştirir. Son kota kayıtlarını yalnızca gösterim için `son_kotalar` alanında taşır. Yerel denetimlerin aktif, başarılı ve hatalı çağrı sayıları ile başarılı çağrıların toplam süresi merkez kilidi altında bellekte tutulur. Paneli açmak modele istek göndermez.
+
+Terminal raporları `pencere/raporlar.py` üzerinden açık masaüstü sunucusunda yalnızca `is_durumu` ve `kullanim` işlemlerini çağırır. Sunucu yokken ikinci merkez oluşturulmaz. SQLite salt okunur açılır, kilitli kasa reddedilir ve eski şemalarda eksik sütunlar geçici görünümle tamamlanır. `Raporlar` sorguları masaüstü ve terminalde ortaktır. Canlı izin bilgisi açık sunucunun belleğinden gelir. Durum sorgusu proje, asistan ve bekleyen onay filtrelerini kabul eder. Asistan filtresi kota devirlerinde alıcıyı seçer. Sohbet açılış hedefi URL parçasında oturum anahtarından sonra taşınır. Arayüz yalnız anahtarı oturumda tutar ve hedefi kilit açıldıktan sonra uygular.
+
+Pencerenin `tam_otomatik` modu adaptöre `otomatik` olarak gider. Merkez yalnızca KotaBitti olayı, uygun hedef, geçerli seçim ve güvenli geçiş koşulları birlikte sağlanırsa kaynak turunu kapatır. Yeni tur, sohbet sahibi ve denetim kaydı aynı SQLite işleminde yazılır. Aynı çalışan iş parçacığı en fazla bir devam turu yürütür. Yerel modelin notu devir kararına veya asistan bağlamına girmez. Açık sohbette `kota_devri` olayı masaüstünü günceller ve `yerel_denetle` ile önceki tur için bir not ister. Bu not masaüstü belleğinde kalır.
+
+Yerel adaptör `asistanlar/ollama.py` sabit geri döngü adresinde model listesi ve model bilgisi alır, uzak modelleri reddeder ve metni akışla okur. Durumsuz oturumlarda `gecis.py` önceki mesajları konuşmacı adlarıyla birlikte yeniden iletir. Öneri, yerel görev türü kurallarıyla mevcut kota ve geçmiş sonuçlarını kullanır. Seçim kullanıcıya aittir.
+
+Tur bitiminde adaptörün bildirdiği model, girdi, çıktı ve varsa USD tahmini tekli ve çoklu konuşmalarda saklanır. Claude oturum toplamının farkı kullanılır. Devam ettirilen oturumun önceki değeri bilinmiyorsa ilk ücret boş kalır. Codex tur kimliğiyle eşleşen token bildirimleri toplanır.
+
+Masaüstündeki `kullanim` işlemi, `tur` ve `sohbet` tablolarından yerel takvim gününe göre sayıları ve süreleri özetler. Mesajları ve yanıtları okumaz. Yeni tekli ve çoklu turlar başlangıç zamanını `tur.zaman` alanına yazar. Eski satırlar tarihsiz kalır. Dal açılırken geçmişe `kopya=1` yazılır. Kotalarda önce bellekteki son bildirim, yoksa `kota_gecmisi` tablosundaki son değişim gösterilir.
+
+Mobil erişimi masaüstü oturumu açar. `sunucu.py` ikinci bir geri döngü adresi ayırır ve Tailscale Serve ile özel ağda HTTPS 8443 üzerinden sunar. Telefon görünümü `web/mobil.html` ile `web/mobil.js` dosyalarını ve ortak CSS'i kullanır. Tek kullanımlık eşleştirme kodu ve oturum bellekte tutulur. Telefonun izin verilen işlemleri `mobil.py` üzerinden mevcut merkeze ulaşır. Son masaüstü olay bağlantısı kapandığında mobil dinleyici ve Serve süreci kapatılır.
 
 Adaptörler ortak olay türleri üretir. İzin gerektiğinde çekirdek kararı bekler. Asistan değişince geçiş katmanı yeni asistanın görmediği metin geçmişini sınırlandırarak aktarır. Her adaptörün kendi oturum kimliği korunur. Ekran görüntüleri otomatik taşınmaz.
 

@@ -23,6 +23,7 @@ from pathlib import Path
 from baglanti import ozel_klasor
 
 from .merkez import Hata, Merkez
+from .mobil import Eslesme, tailscale_bul, telefon_islemi
 from .tepsi import SistemTepsisi
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -47,6 +48,8 @@ class Sunucu(ThreadingHTTPServer):
         self.merkez, self.anahtar = merkez, secrets.token_urlsafe(32)
         self.pencere, self.son = 0, time.monotonic()
         self.sayac = threading.Lock()
+        self.mobil_kilit = threading.Lock()
+        self.mobil = None
         self.cikis, self.tepsi, self.ac = threading.Event(), None, lambda: None
         super().__init__(("127.0.0.1", port), Istek)
         self.adres = f"127.0.0.1:{self.server_port}"
@@ -54,6 +57,29 @@ class Sunucu(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
         if not isinstance(sys.exc_info()[1], ConnectionError):  # pencere kapandı
             super().handle_error(request, client_address)
+
+    def mobil_islem(self, ad):
+        with self.mobil_kilit:
+            if self.mobil and (ad == "mobil_kapat" or not self.pencere
+                               or self.merkez.kasa.kilitli or not self.mobil.etkin()):
+                self.mobil.kapat()
+                self.mobil = None
+            if ad == "mobil_ac" and not self.mobil:
+                if self.merkez.kasa.kilitli:
+                    raise Hata("Önce bilgisayarda sohbet kilidini aç.")
+                if not self.pencere:
+                    raise Hata("Masaüstü penceresinin bağlantısını bekle.")
+                self.mobil = MobilSunucu(self.merkez)
+            if not self.mobil:
+                return {"acik": False}
+            return {"acik": True, "adres": self.mobil.kaynak, "kod": self.mobil.eslesme.kod}
+
+    def server_close(self):
+        with self.mobil_kilit:
+            if self.mobil:
+                self.mobil.kapat()
+                self.mobil = None
+        super().server_close()
 
     def pencere_say(self, fark):
         with self.sayac:
@@ -63,6 +89,8 @@ class Sunucu(ThreadingHTTPServer):
     def bekle(self):
         """Pencere kapanınca döner. Çalışan tur varsa bitmesini bekler; bu sırada pencere yeniden açılabilir."""
         while not self.cikis.wait(0.5):
+            if self.mobil:
+                self.mobil_islem("mobil_durum")
             if self.tepsi_denetle():
                 self.son = time.monotonic()
                 continue
@@ -145,7 +173,12 @@ class Istek(BaseHTTPRequestHandler):
             self.close_connection = True
             return self.json(400, {"hata": "İstek anlaşılamadı."})
         try:
-            kod, sonuc = 200, {"veri": self.server.merkez.islem(istek.get("islem"), istek.get("veri", {}))}
+            ad = istek.get("islem")
+            if ad in ("mobil_ac", "mobil_kapat", "mobil_durum"):
+                veri = self.server.mobil_islem(ad)
+            else:
+                veri = self.server.merkez.islem(ad, istek.get("veri", {}))
+            kod, sonuc = 200, {"veri": veri}
         except Hata as hata:
             kod, sonuc = 409, {"hata": str(hata)}
         except Exception as hata:
@@ -176,6 +209,88 @@ class Istek(BaseHTTPRequestHandler):
         finally:
             self.server.merkez.ayril(kuyruk)
             self.server.pencere_say(-1)
+
+
+class MobilSunucu(ThreadingHTTPServer):
+    """Yalnızca Tailscale Serve için ayrı bir yerel dinleyici."""
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"
+
+    def __init__(self, merkez):
+        program, ad = tailscale_bul()
+        self.kaynak = f"https://{ad}:8443"
+        self.merkez = merkez
+        self.eslesme = Eslesme()
+        super().__init__(("127.0.0.1", 0), MobilIstek)
+        try:
+            self.surec = subprocess.Popen(
+                [program, "serve", "--https=8443", f"http://127.0.0.1:{self.server_port}"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            threading.Thread(target=self.serve_forever, daemon=True).start()
+        except Exception:
+            self.server_close()
+            raise
+
+    def etkin(self):
+        return (self.surec.poll() is None and self.eslesme.son > time.monotonic()
+                and (self.eslesme.deneme > 0 or self.eslesme.oturum is not None))
+
+    def kapat(self):
+        self.eslesme.kapat()
+        self.shutdown()
+        self.server_close()
+        if self.surec.poll() is None:
+            self.surec.terminate()
+            try:
+                self.surec.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.surec.kill()
+                self.surec.wait()
+
+
+class MobilIstek(Istek):
+    """Masaüstü API ve olay akışına yönlendirme yapmaz."""
+    def do_GET(self):
+        dosyalar = {"/": ("mobil.html", "text/html"), "/mobil.js": ("mobil.js", "text/javascript"),
+                    "/pencere.css": DOSYALAR["/pencere.css"]}
+        if self.path not in dosyalar:
+            return self.yanit(404)
+        ad, tur = dosyalar[self.path]
+        self.yanit(200, (WEB / ad).read_bytes(), tur)
+
+    def do_POST(self):
+        self.close_connection = True
+        if (self.headers.get("Origin") != self.server.kaynak or not self.server.etkin()
+                or self.server.merkez.kasa.kilitli or self.headers.get_content_type() != "application/json"):
+            return self.json(403, {"hata": "Mobil erişim kapalı."})
+        oturum = self.server.eslesme
+        if self.path != "/esles" and not oturum.gecerli(self.headers.get("X-Oturum", "")):
+            return self.json(403, {"hata": "Tekrar eşleştir."})
+        try:
+            boy = int(self.headers.get("Content-Length", "0"))
+            if not 0 < boy <= 65536:
+                raise ValueError
+            veri = json.loads(self.rfile.read(boy))
+            if not isinstance(veri, dict):
+                raise ValueError
+        except (ValueError, RecursionError):
+            return self.json(400, {"hata": "Geçersiz istek."})
+        if self.path == "/esles":
+            anahtar = oturum.ac(veri.get("kod"))
+            if not anahtar:
+                return self.json(403, {"hata": "Kod hatalı veya süresi dolmuş."})
+            return self.json(200, {"oturum": anahtar})
+        if not oturum.gecerli(self.headers.get("X-Oturum", "")):
+            return self.json(403, {"hata": "Oturum kapandı."})
+        if self.path == "/ayril":
+            oturum.kapat()
+            return self.json(200, {})
+        try:
+            sonuc = telefon_islemi(self.server.merkez, self.path[1:], veri)
+        except Hata as hata:
+            return self.json(409, {"hata": str(hata)})
+        self.json(200, sonuc)
 
 
 # --- açılış ------------------------------------------------------------------
@@ -229,7 +344,13 @@ def main(args=None):
     p = argparse.ArgumentParser(prog="araclar sohbet", description="Sohbet penceresini açar.")
     p.add_argument("--adres", action="store_true", help="pencere açma, yalnızca adresi yaz")
     p.add_argument("--guvenli", action="store_true", help="ek MCP sunucuları ve tarayıcı olmadan güvenli açılış")
+    secim = p.add_mutually_exclusive_group()
+    secim.add_argument("--no", type=int, help="Numarası verilen sohbeti aç")
+    secim.add_argument("--canli", action="store_true", help="Canlı işler ekranını aç")
     a = p.parse_args(args)
+    if a.no is not None and not 0 < a.no <= 2**53 - 1:
+        p.error("Geçerli bir sohbet numarası gir.")
+    hedef = f"~{a.no}" if a.no else "~canli" if a.canli else ""
     try:
         klasor = ozel_klasor(Path.home() / ".config" / "araclar")
         kayit = klasor / "pencere.json"
@@ -245,7 +366,7 @@ def main(args=None):
                 while True:
                     url = acik_pencere(kayit)
                     if url:
-                        print(url) if a.adres else pencere_ac(url, klasor)
+                        print(url + hedef) if a.adres else pencere_ac(url + hedef, klasor)
                         return 0
                     if time.monotonic() >= son:
                         break
@@ -255,15 +376,15 @@ def main(args=None):
             # Önceki sürümler kilit kullanmadan çalışıyor olabilir.
             url = acik_pencere(kayit)
             if url:
-                print(url) if a.adres else pencere_ac(url, klasor)
+                print(url + hedef) if a.adres else pencere_ac(url + hedef, klasor)
                 return 0
-            return calistir(klasor, kayit, a.adres, guvenli=a.guvenli)
+            return calistir(klasor, kayit, a.adres, guvenli=a.guvenli, hedef=hedef)
     except (RuntimeError, OSError, sqlite3.Error, ValueError) as hata:
         print(f"Sohbet açılamadı. {hata}", file=sys.stderr)
         return 1
 
 
-def calistir(klasor, kayit, adres, guvenli=False):
+def calistir(klasor, kayit, adres, guvenli=False, hedef=""):
     merkez = Merkez(klasor, guvenli=guvenli)
     sunucu = Sunucu(merkez)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
@@ -273,8 +394,8 @@ def calistir(klasor, kayit, adres, guvenli=False):
     url = f"http://{sunucu.adres}/#{sunucu.anahtar}"
     sunucu.ac = lambda: pencere_ac(url, klasor)
     try:
-        if adres or not pencere_ac(url, klasor):
-            print(f"Sohbet bu adreste açık: {url}", flush=True)
+        if adres or not pencere_ac(url + hedef, klasor):
+            print(f"Sohbet bu adreste açık: {url}{hedef}", flush=True)
         else:
             print("Sohbet penceresi açıldı. Pencereyi kapatınca bu komut da biter.", flush=True)
         sunucu.son = time.monotonic() + 20  # tarayıcının açılmasına süre tanı
@@ -286,6 +407,6 @@ def calistir(klasor, kayit, adres, guvenli=False):
         if sunucu.tepsi:
             sunucu.tepsi.kapat()
         sunucu.shutdown()
-        merkez.kapat()
         sunucu.server_close()
+        merkez.kapat()
     return 0

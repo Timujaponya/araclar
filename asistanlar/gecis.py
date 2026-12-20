@@ -48,7 +48,7 @@ class Sohbet:
                 self.kimlikler[self.ajan] = self.oturum.kimlik
 
     def baglam(self):
-        yeni = self.gecmis[self.gorulen.get(self.ajan, 0):]
+        yeni = self.gecmis if self.oturum.DURUMSUZ else self.gecmis[self.gorulen.get(self.ajan, 0):]
         if not yeni:
             return ""
         adlar = {a: s.BASLIK for a, s in ADAPTORLER.items()} | {"kullanici": "Kullanıcı"}

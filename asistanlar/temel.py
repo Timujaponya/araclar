@@ -110,6 +110,8 @@ class Oturum:
     SECENEKLER = {}  # asistana özel ayarlar: {"efor": Secenek(...)}
     SKILL_ONEKI = "/"
     DENEYSEL = False  # True: gerçek sürümle denenmedi; yalnızca kuruluysa gösterilir
+    YEREL = False
+    DURUMSUZ = False
     GORSEL = False   # True: tur(), self.gorseller içindeki dosyaları mesajla birlikte gönderir
     gorseller = ()
     LISTELER = {"skill": "skiller", "mcp": "mcpler", "model": "modeller", "kota": "kota_oku"}
@@ -172,6 +174,7 @@ class Oturum:
         with self.kilit:
             if self.calisiyor:
                 raise RuntimeError("Asistan hâlâ çalışıyor. Önce durdur.")
+            self.olcum = {}
             self.calisiyor, self.durduruldu = True, False
         try:
             if self.kanal is None:

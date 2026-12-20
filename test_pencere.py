@@ -153,6 +153,47 @@ class KayitTestleri(Temel):
 
 
 class MerkezTestleri(Temel):
+    def test_git_olmayan_klasorde_sohbet(self):
+        m = self.ac()
+        yer = self.kok.parent / "bos"
+        yer.mkdir()
+        no = m.gonder("merhaba", yol=str(yer), ajan="sahte")["no"]
+        self.bitir(m)
+        self.assertEqual(m.sohbet(no)["turlar"][0]["durum"], "tamam")
+
+    def test_model_ve_maliyet_kapsami(self):
+        m = self.ac()
+        with patch.object(Sahte, "tur", self._olcumlu_tur):
+            no = m.gonder("örnek", yol=str(self.kok), ajan="sahte")["no"]
+            self.bitir(m)
+        m.gonder("sonraki", no=no, ajan="ikinci")
+        self.bitir(m)
+        satir = m.kullanim(ajan="sahte")["olcumler"][0]
+        self.assertEqual((satir["model"], satir["usd"], satir["cikti"]), ("deneme", 0.2, 2))
+        self.assertEqual(m.kullanim(ajan="ikinci")["olcumler"][0]["fiyatli"], 0)
+
+    @staticmethod
+    def _olcumlu_tur(oturum, mesaj):
+        oturum.olcum = {"girdi": 4, "cikti": 2, "usd": 0.2}
+        oturum.gercek_model = "deneme"
+        yield "metin", "yanıt"
+
+    def test_kullanim_eski_tur_dal_ve_filtreler(self):
+        m = self.ac()
+        no = m.gonder("gizli içerik", yol=str(self.kok), ajan="sahte")["no"]
+        self.bitir(m)
+        m.dal_ac(no, m.sohbet(no)["turlar"][0]["no"])
+        with m.db:
+            m.db.execute("INSERT INTO tur(sohbet,ajan,durum) VALUES (?, 'ikinci','Durduruldu')", (no,))
+        veri = m.islem("kullanim", {})
+        self.assertNotIn("gizli içerik", str(veri))
+        self.assertEqual((veri["toplam"], veri["sohbet"], veri["tarihsiz"]), (2, 1, 1))
+        self.assertEqual(veri["durumlar"]["durdu"], 1)
+        self.assertEqual(sum(veri["gunler"].values()), 1)
+        self.assertEqual(m.kullanim(7)["toplam"], 1)
+        self.assertEqual(m.kullanim(ajan="ikinci")["toplam"], 1)
+        self.assertEqual(m.kullanim(yol="başka")["toplam"], 0)
+
     def test_durum_olcut_ve_komut_klasoru(self):
         m = self.ac()
         no = m.gonder("selam", yol=str(self.kok), ajan="sahte")["no"]
@@ -247,6 +288,83 @@ class MerkezTestleri(Temel):
         self.assertEqual((tur["durum"], tur["ogeler"][1]["karar"]), ("Durduruldu", "durduruldu"))
         self.assertEqual((self.kok / "a.txt").read_bytes(), b"bir\niki\n")
 
+    def test_tam_otomatik_kota_devri(self):
+        m = self.ac()
+        with patch.dict(Ikinci.KIPLER, {"otomatik": 1}):
+            no = m.gonder("kota", yol=str(self.kok), ajan="sahte", mod="tam_otomatik")["no"]
+            self.bitir(m)
+            s = m.sohbet(no)
+            self.assertEqual(s["ajan"], "ikinci")
+            self.assertEqual(s["mod"], "tam_otomatik")
+            self.assertEqual([t["ajan"] for t in s["turlar"]], ["sahte", "ikinci"])
+            self.assertIn("Özgün istek", Ikinci.gelen[-1])
+            self.assertIn("kotası doldu", s["turlar"][1]["durum"])
+            self.assertEqual(m.db.execute("SELECT count(*) FROM denetim_kaydi WHERE tur='kota_devri'").fetchone()[0], 1)
+
+    def test_tam_otomatik_kota_devri_basarili(self):
+        m = self.ac()
+        def devam(oturum, mesaj):
+            self.assertEqual(oturum.mod, "otomatik")
+            self.assertIn("kota", mesaj)
+            yield "metin", "devam edildi"
+        with patch.dict(Ikinci.KIPLER, {"otomatik": 1}), patch.object(Ikinci, "tur", devam):
+            no = m.gonder("kota", yol=str(self.kok), ajan="sahte", mod="tam_otomatik")["no"]
+            self.bitir(m)
+            s = m.sohbet(no)
+            self.assertEqual(s["turlar"][-1]["durum"], "tamam")
+            self.assertIn("otomatik devraldı", s["turlar"][0]["durum"])
+            self.assertEqual(s["turlar"][-1]["ogeler"][0]["tur"], "kota_devri")
+            self.assertEqual(m.kullanim()["toplam"], 2)
+
+    def test_kota_devri_sinirlari(self):
+        m = self.ac()
+        def gonder(mod):
+            no = m.gonder("kota", yol=str(self.kok), ajan="sahte", mod=mod)["no"]
+            self.bitir(m)
+            self.assertEqual(len(m.sohbet(no)["turlar"]), 1)
+        gonder("tam_otomatik")  # hedef otomatik modu desteklemiyor
+        with patch.dict(Ikinci.KIPLER, {"otomatik": 1}):
+            gonder("sor")
+            gonder("otomatik")
+            m.kotalar["ikinci"] = [{"ad": "Hafta", "kullanilan": 100}]
+            gonder("tam_otomatik")
+            self.assertFalse(Ikinci.gelen)
+
+    def test_kota_belirsiz_komut_ve_rette_devretmez(self):
+        m = self.ac()
+        def hata(oturum, mesaj):
+            if mesaj.endswith("komut"):
+                yield "komut", ("id", "git status", "başladı")
+            else:
+                yield "izin", Izin("komut", "git status")
+            raise KotaBitti("doldu")
+        with patch.dict(Ikinci.KIPLER, {"otomatik": 1}), patch.object(Sahte, "tur", hata):
+            for konu in ("komut", "ret"):
+                no = m.gonder(konu, yol=str(self.kok), ajan="sahte", mod="tam_otomatik")["no"]
+                if konu == "ret":
+                    m.yanitla(no, self.izin(m, no)["no"], False)
+                self.bitir(m)
+                self.assertIn("kotası doldu", m.sohbet(no)["turlar"][0]["durum"])
+                self.assertFalse(Ikinci.gelen)
+
+    def test_yerel_yonetim_gorev_almadan_denetler(self):
+        m = self.ac()
+        with patch.object(Ikinci, "YEREL", True):
+            with self.assertRaises(merkez.Hata):
+                m.gonder("kod", yol=str(self.kok), ajan="ikinci")
+            no = m.gonder("örnek", yol=str(self.kok), ajan="sahte")["no"]
+            self.bitir(m)
+            self.assertEqual(m.yerel_denetle(no)["metin"], "bir iki")
+            self.assertIn("örnek", Ikinci.gelen[0])
+            with patch.object(merkez, "oturum_ac", side_effect=merkez.Hata("deneme")):
+                with self.assertRaises(merkez.Hata):
+                    m.yerel_denetle(no)
+            veri = m.liste()["yerel_olcum"]["ikinci"]
+            self.assertEqual((veri["tamam"], veri["hata"], veri["aktif"]), (1, 1, 0))
+            self.assertGreaterEqual(veri["saniye"], 0)
+            self.assertEqual(len(m.sohbet(no)["turlar"]), 1)
+            self.assertEqual(m.sohbet(no)["ajan"], "sahte")
+
     def test_kota_ve_plan(self):
         m = self.ac()
         no = m.gonder("kota", yol=str(self.kok), ajan="sahte")["no"]
@@ -257,6 +375,7 @@ class MerkezTestleri(Temel):
         self.assertGreater(son[0]["okundu"], 0)
         m._kota("sahte", [])
         self.assertEqual(m.acilis()["kotalar"]["sahte"], son)
+        self.assertEqual(m.acilis()["son_kotalar"]["sahte"][0]["kullanilan"], 100)
         no = m.gonder("plan", yol=str(self.kok), ajan="sahte", mod="planla")["no"]
         self.bitir(m)
         self.assertEqual(m.liste()["sohbetler"][0]["hal"], "plan")
@@ -1050,6 +1169,129 @@ class SunucuTestleri(Temel):
         b.request(yontem, yol, None if govde is None else json.dumps(govde),
                   {k.replace("_", "-"): v for k, v in baslik.items()})
         return b.getresponse()
+
+    def test_terminal_eski_sema_salt_okunur(self):
+        from pencere import raporlar
+        with tempfile.TemporaryDirectory() as dizin:
+            dosya = Path(dizin) / "sohbetler.sqlite3"
+            db = sqlite3.connect(dosya)
+            db.executescript("""
+                CREATE TABLE ayar(ad, deger);
+                CREATE TABLE sohbet(id, yol);
+                CREATE TABLE tur(sohbet, ajan, durum, model);
+                CREATE TABLE kota_gecmisi(id, ajan, ad, kullanilan, yenilenme, zaman);
+                INSERT INTO sohbet VALUES(1, 'proje');
+                INSERT INTO tur VALUES(1, 'eski', 'tamam', 'model');
+            """)
+            db.close()
+            once = dosya.read_bytes()
+            sonuc = raporlar.oku(Path(dizin), "kullanim", {})
+            self.assertEqual((sonuc["toplam"], sonuc["tarihsiz"]), (1, 1))
+            self.assertIn("eski", raporlar.metin("kullanim", sonuc))
+            self.assertEqual(dosya.read_bytes(), once)
+
+    def test_terminal_hedef(self):
+        url = "http://127.0.0.1:1234/#test"
+        with patch.object(sunucu, "ozel_klasor", return_value=self.kayit), \
+                patch.object(sunucu, "acik_pencere", return_value=url), patch.object(sunucu, "pencere_ac") as ac:
+            for args, ek in [([], ""), (["--canli"], "~canli"), (["--no", "42"], "~42")]:
+                self.assertEqual(sunucu.main(args), 0)
+                ac.assert_called_with(url + ek, self.kayit)
+
+    def test_terminal_canli_ve_cevrimdisi(self):
+        from pencere import raporlar
+        kayit = self.kayit / "pencere.json"
+        sunucu.kayit_yaz(kayit, {"port": self.s.server_port, "anahtar": self.s.anahtar})
+        no = self.m.gonder("yaz gizli içerik", yol=str(self.kok), ajan="sahte")["no"]
+        izin = self.izin(self.m, no)
+        try:
+            durum = raporlar.oku(self.kayit, "durum", {})
+            self.assertTrue(durum["canli"])
+            self.assertEqual(durum["aktif"][0]["hal"], "bekliyor")
+            self.assertNotIn("gizli içerik", str(durum))
+            for filtre in [{"ajan": "codex"}, {"yol": "başka"}]:
+                self.assertEqual(raporlar.oku(self.kayit, "durum", filtre)["aktif"], [])
+            with patch("builtins.print") as yaz:
+                args = ["--json", "--onay", "--ajan", "SAHTE", "--proje", str(self.kok)]
+                self.assertEqual(raporlar.main("durum", args, self.kayit), 0)
+                self.assertEqual(json.loads(yaz.call_args.args[0])["aktif"], durum["aktif"])
+            self.assertIn("ONAY", raporlar.metin("durum", durum))
+            self.assertEqual(raporlar.oku(self.kayit, "kullanim", {"gun": 7})["toplam"], 1)
+            kayit.unlink()
+            self.assertFalse(raporlar.oku(self.kayit, "durum", {})["canli"])
+            self.assertEqual(raporlar.oku(self.kayit, "kullanim", {})["durumlar"]["aktif"], 0)
+            self.assertEqual(self.m.kullanim()["durumlar"]["aktif"], 1)
+        finally:
+            self.m.yanitla(no, izin["no"], False)
+            self.bitir(self.m)
+        with patch("builtins.print") as yaz:
+            self.assertEqual(raporlar.main("kullanim", ["--json", "--ajan", "sahte", "--proje", str(self.kok)], self.kayit), 0)
+            self.assertEqual(json.loads(yaz.call_args.args[0])["toplam"], 1)
+        self.m.kasa.kur("deneme-parola")
+        with self.assertRaises(merkez.Hata):
+            raporlar.oku(self.kayit, "kullanim", {})
+
+    def test_mobil_sure_deneme_ve_iptal(self):
+        es = sunucu.Eslesme()
+        kod = es.kod
+        for _ in range(5):
+            self.assertIsNone(es.ac("x"))
+        self.assertIsNone(es.ac(kod))
+        es = sunucu.Eslesme()
+        es.son = 0
+        self.assertIsNone(es.ac(es.kod))
+        es = sunucu.Eslesme()
+        oturum = es.ac(es.kod)
+        self.assertTrue(es.gecerli(oturum))
+        es.son = 0
+        self.assertFalse(es.gecerli(oturum))
+
+    def test_mobil_eslesme_denetime_acik_sohbet(self):
+        self.m.klasor_ekle(str(self.kok))
+        self.s.pencere_say(1)
+        with patch.object(sunucu, "tailscale_bul", return_value=("tailscale", "pc.ornek.ts.net")), \
+                patch.object(sunucu.subprocess, "Popen") as surec:
+            surec.return_value.poll.return_value = None
+            mobil = self.s.mobil_islem("mobil_ac")
+        sun = self.s.mobil
+        self.assertEqual(sun.server_address[0], "127.0.0.1")
+        anahtar = ""
+
+        def istek(ad, veri=None, kod=200, kaynak=mobil["adres"]):
+            b = http.client.HTTPConnection("127.0.0.1", sun.server_port, timeout=5)
+            try:
+                b.request("POST", "/" + ad, json.dumps(veri or {}),
+                          {"Content-Type": "application/json", "Origin": kaynak, "X-Oturum": anahtar})
+                cevap = b.getresponse()
+                sonuc = json.loads(cevap.read())
+                self.assertEqual(cevap.status, kod, sonuc)
+                return sonuc
+            finally:
+                b.close()
+
+        istek("liste", kod=403)
+        istek("esles", {"kod": mobil["kod"]}, 403, "https://baska.example")
+        anahtar = istek("esles", {"kod": mobil["kod"]})["oturum"]
+        istek("esles", {"kod": mobil["kod"]}, 403)
+        self.assertIsNone(self.s.mobil_islem("mobil_durum")["kod"])
+        istek("islem", {"islem": "ayar_yaz"}, 409)
+        veri = {"ajan": "sahte", "yol": str(self.kok), "mesaj": "yaz", "istek": "a" * 36, "mod": "otomatik"}
+        istek("gonder", dict(veri, yol=str(self.kok.parent)), 409)
+        no = istek("gonder", veri)["no"]
+        izin = self.izin(self.m, no)
+        self.assertEqual(istek("sohbet", {"no": no})["mod"], "sor")
+        self.assertEqual(istek("liste")[0]["hal"], "bekliyor")
+        istek("sil", {"no": no}, 409)
+        istek("yanitla", {"no": no, "izin": izin["no"], "kabul": True})
+        self.bitir(self.m)
+        self.assertIn("üç", (self.kok / "a.txt").read_text("utf-8"))
+        self.assertEqual(istek("gonder", veri)["no"], no)
+        istek("gonder", {"no": no, "mesaj": "bekle", "istek": "b" * 36})
+        istek("durdur", {"no": no})
+        self.bitir(self.m)
+        istek("ayril")
+        istek("liste", kod=403)
+        self.assertFalse(self.s.mobil_islem("mobil_durum")["acik"])
 
     def test_anahtar_host_ve_kaynak(self):
         k = self.s.anahtar

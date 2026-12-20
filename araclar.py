@@ -135,6 +135,9 @@ def main():
     if sys.stdout is None:  # Başlat menüsü kısayolu pythonw ile açar
         return konsolsuz()
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] in (["durum"], ["kullanim"]):
+        from pencere import raporlar
+        return raporlar.main(sys.argv[1], sys.argv[2:])
     if sys.argv[1:2] == ["doktor"]:
         return doktor()
     if sys.argv[1:2] == ["baslat"]:
@@ -163,7 +166,9 @@ def main():
         print("\n  q   Çıkış")
         if "--help" in sys.argv:
             print("  araclar --metin   Basit menü")
-            print("  araclar sohbet    Sohbet penceresi")
+            print("  araclar sohbet    Sohbet penceresi (--no N veya --canli)")
+            print("  araclar durum      Canlı işler, onaylar ve kota devirleri (--izle --onay --ajan --proje)")
+            print("  araclar kullanim   İstek, token ve ücret özeti (--gun 7 --json)")
             print("  araclar doktor    Yerel kurulum denetimi")
             print("  araclar baglanti   Asistan durumları ve canlı sohbet denemesi")
             return 0
