@@ -452,14 +452,16 @@ function izinKarti(oge) {
     ? h('div', { class: 'metin soluk' }, `İkili dosya · ${oge.ikili.boyut_metin} · ${oge.ikili.tur}`)
     : dosya ? (oge.fark.length ? izinFarki(oge) : farkGoster(oge)) : h('pre', { tabindex: '0' }, komut ? oge.baslik : oge.ayrinti);
   if (oge.karar !== 'bekliyor') {
-    const ad = oge.otomatik && oge.karar === 'kabul' ? 'Otomatik onaylandı' : { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
-    return h('details', { class: 'kart' }, h('summary', {}, h('strong', {}, ad), ' ', h('span', { class: 'soluk' }, oge.baslik.split('\n')[0].slice(0, 160))), icerik);
+    const ad = oge.yasak ? 'Yasak, reddedildi' : oge.kural && oge.karar === 'kabul' ? 'Kuralla izin verildi' : oge.otomatik && oge.karar === 'kabul' ? 'Otomatik onaylandı' : { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
+    const neden = oge.yasak ? `Yasak desen: ${oge.yasak}` : oge.kural ? `Proje kuralı: ${oge.kural}` : '';
+    return h('details', { class: 'kart' }, h('summary', {}, h('strong', { class: oge.yasak ? 'hata' : null }, ad), ' ', h('span', { class: 'soluk' }, oge.baslik.split('\n')[0].slice(0, 160))),
+      neden ? h('p', { class: 'soluk kucuk' }, neden) : null, icerik);
   }
-  const yanitla = kabul => dene(async e => {
+  const yanitla = (kabul, hep = false) => dene(async e => {
     const dugmeler = [...e.target.closest('.kart').querySelectorAll('button')], basilan = e.target.closest('button');
     for (const b of dugmeler) b.disabled = true;
     basilan?.setAttribute('aria-busy', 'true');
-    try { await iste('yanitla', { no: d.no, izin: oge.no, kabul }); } catch (hata) { for (const b of dugmeler) b.disabled = false; basilan?.removeAttribute('aria-busy'); throw hata; }
+    try { await iste('yanitla', { no: d.no, izin: oge.no, kabul, hep }); if (hep) tost(`Bu projede kural eklendi: ${oge.oneri}`); } catch (hata) { for (const b of dugmeler) b.disabled = false; basilan?.removeAttribute('aria-busy'); throw hata; }
     if (kabul) tost(dosya ? 'Değişiklik uygulandı' : komut ? 'Komut çalıştırılıyor' : 'İzin verildi');
     el('mesaj').focus();
   });
@@ -475,7 +477,9 @@ function izinKarti(oge) {
     h('div', { class: 'kart-alt' },
       komut ? h('span', { class: 'konum' }, (oge.varsayilan || !oge.klasor ? 'Proje klasörü · ' : 'Çalışma klasörü · ') + (oge.klasor || d.sohbet.yol)) : null,
       h('button', { type: 'button', class: 'dugme ana', onclick: yanitla(true) }, dosya ? 'Uygula' : komut ? 'Çalıştır' : 'İzin ver'),
-      h('button', { type: 'button', class: 'dugme', onclick: yanitla(false) }, 'Vazgeç')));
+      oge.oneri ? h('button', { type: 'button', class: 'dugme', title: `Desen: ${oge.oneri}`, onclick: yanitla(true, true) }, 'Bu projede hep izin ver') : null,
+      h('button', { type: 'button', class: 'dugme', onclick: yanitla(false) }, 'Vazgeç')),
+    oge.oneri ? h('p', { class: 'soluk kucuk' }, `“Hep izin ver” bu deseni kaydeder: ${oge.oneri}`) : null);
 }
 function planKarti(oge, acik) {
   return h('section', { class: 'kart acik', 'aria-label': 'Plan' }, h('div', { class: 'kart-ust' }, h('strong', {}, 'Plan')), bicimle(oge.metin),
@@ -1645,6 +1649,7 @@ function projeCiz() {
   const temizlik = bolum('Temizlik', temizlikCiz(v));
   const raporDilim = d.peGenel?.rapor ? sayfaDilimi(d.peGenel.rapor.projeler, st.rapor, 10) : null;
   if (raporDilim) st.rapor = raporDilim.sayfa;
+  const izinKurallari = bolum('İzin kuralları', izinKurallariCiz(v));
   const tumu = bolum('Bütün projeler', h('div', { class: 'alan' },
     h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { st.rapor = 1; d.peGenel = { rapor: await iste('rapor') }; projeCiz(); }) }, 'Son 7 gün'),
     h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { d.peGenel = { pano: await iste('pano_gorunumu') }; projeCiz(); }) }, 'İş panosu')),
@@ -1669,8 +1674,33 @@ function projeCiz() {
     h('div', {}, h('span', { class: 'soluk kucuk' }, 'Son test'), sonTest),
     metrik('Açık iş', acik + ' ' + cevir('sohbet')));
   const ana = h('div', { class: 'proje-ana' }, gitBolumu, h('div', { class: 'proje-sag' }, test, bilgi));
-  kutu.replaceChildren(...[kimlikSerit, sayilar, uyariSayisi ? ozet : null, ana, !uyariSayisi ? ozet : null, plan, isler, temizlik, tumu].filter(Boolean));
+  kutu.replaceChildren(...[kimlikSerit, sayilar, uyariSayisi ? ozet : null, ana, !uyariSayisi ? ozet : null, plan, isler, izinKurallari, temizlik, tumu].filter(Boolean));
   el('govde').scrollTop = ust;
+}
+
+const KURAL_TURU = { komut: 'Komut', dosya: 'Dosya', arac: 'Araç' };
+// Projeye özel "hep izin ver" kuralları ve hiçbir asistanın aşamayacağı yasaklar (pencere/kurallar.py).
+function izinKurallariCiz(v) {
+  if (!v.kurallar) {
+    iste('izin_kurallari', { yol: v.yol }).then(k => { v.kurallar = k; if (d.pe === v) projeCiz(); }).catch(() => {});
+    return h('p', { class: 'soluk' }, 'Yükleniyor…');
+  }
+  const k = v.kurallar, yenile = async yanit => { v.kurallar = { ...k, ...yanit }; projeCiz(); };
+  const satir = (x, sil) => h('div', { class: 'is' }, h('div', {}, h('strong', {}, x.desen), h('span', { class: 'soluk' }, [cevir(KURAL_TURU[x.tur]), x.neden].filter(Boolean).join(' · '))),
+    sil ? h('button', { type: 'button', class: 'dugme', onclick: dene(sil) }, 'Kaldır') : null);
+  const tur = h('select', { 'aria-label': 'Yasak türü' }, Object.entries(KURAL_TURU).map(([a, b]) => h('option', { value: a }, b)));
+  const desen = h('input', { class: 'girdi', 'aria-label': 'Yasak deseni', placeholder: 'ör. docker * ya da secrets/*' });
+  const neden = h('input', { class: 'girdi', 'aria-label': 'Yasağın nedeni', placeholder: 'Neden (isteğe bağlı)' });
+  return [
+    h('p', { class: 'soluk kucuk' }, 'Onay kartındaki “Bu projede hep izin ver” buraya kural ekler. Eşleşen istek sorulmadan geçer; silme, proje dışı ve push gibi adımlar yine sorulur. * her şeyle eşleşir.'),
+    k.proje.length ? h('div', { class: 'liste' }, k.proje.map(x => satir(x, async () => yenile(await iste('izin_kurali_yaz', { yol: v.yol, tur: x.tur, desen: x.desen, sil: true }))))) : h('p', { class: 'soluk' }, 'Bu projede kural yok.'),
+    h('h3', {}, 'Yasaklar'),
+    h('p', { class: 'soluk kucuk' }, 'Bütün projelerde, her asistanda ve her modda sormadan reddedilir. Proje kuralı yasağı aşamaz.'),
+    k.yasaklar.length ? h('div', { class: 'liste' }, k.yasaklar.map(x => satir(x, async () => yenile(await iste('yasak_yaz', { tur: x.tur, desen: x.desen, sil: true }))))) : null,
+    h('div', { class: 'alan' }, tur, desen, neden, h('button', { type: 'button', class: 'dugme', onclick: dene(async () => {
+      yenile(await iste('yasak_yaz', { tur: tur.value, desen: desen.value, neden: neden.value }));
+    }) }, 'Yasak ekle')),
+    h('details', {}, h('summary', {}, `${k.yerlesik.length} yerleşik yasak`), h('div', { class: 'liste' }, k.yerlesik.map(x => satir(x))))];
 }
 
 function ortakNotAlani(v) {
@@ -2619,7 +2649,7 @@ function denetimCiz() {
     const dilim = sayfaDilimi(x.v.kayitlar, x.sayfa, 20);
     x.sayfa = dilim.sayfa;
     return h('div', {}, h('div', { class: 'liste' }, dilim.ogeler.map(k =>
-      satir(k.baslik, [tarih(k.zaman), asistan(k.ajan).baslik, { kabul: 'izin verildi', ret: 'reddedildi', otomatik: 'otomatik' }[k.karar] || k.karar, k.sohbet_baslik].filter(Boolean).join(' · ')))),
+      satir(k.baslik, [tarih(k.zaman), asistan(k.ajan).baslik, { kabul: 'izin verildi', ret: 'reddedildi', otomatik: 'otomatik', kural: 'kuralla', yasak: 'yasak' }[k.karar] || k.karar, k.sohbet_baslik].filter(Boolean).join(' · ')))),
       sayfalamaCubugu(dilim, s => { x.sayfa = s; ayarYenile(); }));
   }
   if (x.tur === 'hata') return sonucKutusu(JSON.stringify(x.v.rapor, null, 2), `${x.v.maskelenen} olası sır gizlendi. Paylaşmadan önce gözden geçir.`);

@@ -34,6 +34,7 @@ from . import gelismis, gerial, git_analiz, ileri, isakisi, isler, kayit, sifrel
 from .dis_gecmis import DisGecmisEk
 from .gorevler import GorevEk
 from .isplani import PlanEk
+from .kurallar import KuralEk
 from .organizator import OrganizatorEk
 from .sohbet_ek import EK_SAYISI, Hata, SohbetEk, sureci_bitir
 from .tarayici import AD as TARAYICI
@@ -224,6 +225,7 @@ class Canli:
         self.oturum = None
         self.iptal = False
         self.bekleyen = None  # (izin no, Event)
+        self.oneri = self.oneri_tur = None  # bekleyen iznin "hep izin ver" deseni ve türü
         self.kabul = False
         self.yazildi = 0
         self.inceleme = False
@@ -363,7 +365,7 @@ class Raporlar:
                     ajanlar=ajanlar, projeler=projeler, kotalar=kotalar)
 
 
-class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk):
+class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
     ISLEMLER = ("acilis", "liste", "sohbet", "gonder", "durdur", "yanitla", "sec", "sil", "geri_al", "klasor_ekle",
                 "klasor_sec", "araclar", "bekleyenler", "devral_onizle", "devral", "bitir", "incele", "eksikler", "ayar_oku",
                 "ayar_yaz", "asistan_durumu", "modeller", "resim", "hepsini_sil", "skill_ac", "mcp_yaz", "taslak_yaz",
@@ -379,7 +381,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk):
                 "organizator_basla", "organizator_ozet", "plan_dagit", "plan_oneri_ekle", "plan_parca_sil",
                 "dis_sohbetler", "dis_sohbet_oku", "dis_sohbet_al", "sohbet_adlandir", "servis_baslat",
                 "talimat_sablonlari_oku", "talimat_sablon_yaz", "talimat_sablon_sil", "talimat_ayar_yaz", "talimat_projeye_kur",
-                "git_analiz", "git_analiz_commit", "git_analiz_fetch")
+                "git_analiz", "git_analiz_commit", "git_analiz_fetch") + KuralEk.ISLEMLER
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
@@ -1815,11 +1817,22 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk):
         if izin.tur == "dosya" and not oge.get("disarida"):
             oge["cakisma"] = isler.dosyada_calisan(isler.kartlar(c.kok), oge["baslik"], self._durumu(no)["etiket"])
         otomatik = self.ayar_oku()["oto_onay"] and c.mod != "planla"
-        if otomatik and (engel := yardimci.oto_onay_engeli(izin, oge, c.kok)):
+        engel = yardimci.oto_onay_engeli(izin, oge, c.kok)
+        if otomatik and engel:
             oge["engel"], otomatik = engel, False  # kartta neden beklediği görünür
+        karar, kural = self._kural_karari(c.kok, c.mod, izin, oge, engel)
+        if karar == "yasak":
+            oge["yasak"] = kural["desen"]
+        elif karar == "izin":
+            oge["kural"], otomatik = kural["desen"], True
+        elif kural:
+            oge["oneri"] = kural  # kartta "Bu projede hep izin ver"
         with self.kilit:
             c.kabul, c.bekleyen = False, (izin_no, olay)
-            if otomatik:
+            c.oneri, c.oneri_tur = oge.get("oneri"), izin.tur
+            if karar == "yasak":
+                olay.set()
+            elif otomatik:
                 oge["otomatik"], c.kabul = True, not c.iptal
                 olay.set()
             sira = self._oge(no, c, oge)
@@ -1836,7 +1849,8 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk):
                 self.db.execute(
                     "INSERT INTO denetim_kaydi(sohbet, ajan, tur, baslik, karar, zaman) VALUES (?,?,?,?,?,?)",
                     (no, c.ajan, izin.tur, isler.kisalt(izin.baslik, 200),
-                     "otomatik" if oge.get("otomatik") and c.kabul else oge["karar"], time.time()),
+                     "yasak" if oge.get("yasak") else "kural" if oge.get("kural") and c.kabul
+                     else "otomatik" if oge.get("otomatik") and c.kabul else oge["karar"], time.time()),
                 )
             if c.kabul:
                 self.gecici_izinler.setdefault(no, []).append({"tur": izin.tur, "baslik": izin.baslik, "zaman": time.time()})
@@ -1847,13 +1861,17 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk):
                 c.test = isler.kisalt(izin.baslik, 200) + " (izin verildi, sonuç bilinmiyor)"
         c.oturum.yanitla(izin, c.kabul)
 
-    def yanitla(self, no, izin, kabul):
+    def yanitla(self, no, izin, kabul, hep=False):
+        """hep: kabulle birlikte karttaki önerilen deseni bu projenin izin kuralı yapar."""
         with self.kilit:
             c = self.canlilar.get(no)
             if not c or not c.bekleyen or c.bekleyen[0] != izin or c.bekleyen[1].is_set():
                 raise Hata("Bu istek artık geçerli değil.")
             c.kabul = kabul is True and not c.iptal
+            oneri = c.oneri if hep and c.kabul else None
             c.bekleyen[1].set()
+        if oneri:
+            self.izin_kurali_yaz(str(c.kok), c.oneri_tur, oneri)
         return {}
 
     def _durdur(self, c):
