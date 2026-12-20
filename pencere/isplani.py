@@ -162,13 +162,15 @@ class PlanEk:
             gelismis.alt_gorev_sirala([{"id": i, "bagimliliklar": p["once"]} for i, p in enumerate(temiz)])
         except ValueError as hata:
             raise Hata("Parçalar birbirini bekliyor, sıra kurulamadı.") from hata
-        planlar = self._planlar()
-        no = str(max(map(int, planlar), default=0) + 1)
-        planlar[no] = {"hedef": hedef[:300], "zaman": int(time.time()), "parcalar": temiz}
-        self._planlari_yaz(planlar)
+        with self.kilit:
+            planlar = self._planlar()
+            no = str(max(map(int, planlar), default=0) + 1)
+            planlar[no] = {"hedef": hedef[:300], "zaman": int(time.time()), "parcalar": temiz}
+            self._planlari_yaz(planlar)
+        self._gorev_degisti()
         return {"no": no}
 
-    def is_parcasi_basla(self, plan, parca, ajan, mod="sor"):
+    def is_parcasi_basla(self, plan, parca, ajan, mod="sor", kota_onay=False, sizma_onay=False):
         """Parçayı ayrı çalışma kopyasında yeni sohbet olarak başlatır. Beklediği parçalar bitmeden başlamaz."""
         planlar = self._planlar()
         p = self._plan(planlar, plan)
@@ -182,11 +184,10 @@ class PlanEk:
         mesaj = (f"{x['gorev']}\n\nBu iş daha büyük bir planın parçası: {p['hedef']}"
                  + (f"\nYalnızca şu alanlarda çalış: {', '.join(x['alan'])}" if x["alan"] else "")
                  + ("\nDiğer parçalar başkasında, onlara dokunma:\n" + "\n".join(diger) if diger else ""))
-        y = self.gonder(mesaj, yol=x["yol"], ajan=ajan, mod=mod, yer="kopya", baslik=isler.kisalt(x["gorev"], 60))
+        y = self.gonder(mesaj, yol=x["yol"], ajan=ajan, mod=mod, yer="kopya", baslik=isler.kisalt(x["gorev"], 60),
+                        kota_onay=kota_onay, sizma_onay=sizma_onay)
         if "no" in y:
-            planlar = self._planlar()  # gönderim sürerken başka parça kaydedilmiş olabilir
-            self._plan(planlar, plan)["parcalar"][int(parca)]["sohbet"] = y["no"]
-            self._planlari_yaz(planlar)
+            self._gorev_alan(f"p{plan}.{int(parca)}", sohbet=y["no"])  # gönderim sürerken başka parça kaydedilmiş olabilir
         return y
 
     def _var(self, no):
@@ -194,16 +195,17 @@ class PlanEk:
             return bool(self.db.execute("SELECT 1 FROM sohbet WHERE id=?", (no,)).fetchone())
 
     def is_parcasi_bitti(self, plan, parca, bitti=True):
-        planlar = self._planlar()
-        self._plan(planlar, plan)["parcalar"][int(parca)]["bitti"] = bitti is True
-        self._planlari_yaz(planlar)
+        self._gorev_alan(f"p{plan}.{int(parca)}", bitti=bitti is True)
+        self._gorev_degisti()  # bunu bekleyen parçalar artık başlayabilir
         return {}
 
     def is_plani_sil(self, plan):
-        planlar = self._planlar()
-        self._plan(planlar, plan)
-        del planlar[plan]
-        self._planlari_yaz(planlar)
+        with self.kilit:
+            planlar = self._planlar()
+            self._plan(planlar, plan)
+            del planlar[plan]
+            self._planlari_yaz(planlar)
+        self.yayinla(tur="gorev")
         return {}
 
     # --- test denemeleri ---

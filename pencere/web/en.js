@@ -3,6 +3,20 @@
 // İki noktayla biten anahtar, ardından ne gelirse gelsin metnin başı için de kullanılır.
 // Burada olmayan metin Türkçe kalır. Mesajlar, yanıtlar ve dosya içerikleri çevrilmez.
 const EN = {
+  'Görevler': 'Tasks', 'Görev': 'Task', 'Yapılacak': 'To do', 'Kontrol et': 'To review',
+  'Görev ekle ya da buraya geri taşı.': 'Add a task or move one back here.', 'Başlatmak için görevi buraya bırak.': 'Drop a task here to start it.',
+  'Yanıtı gelen işler burada seni bekler.': 'Tasks with a reply wait for you here.', 'Kontrol ettiğin işleri buraya taşı.': 'Move tasks you have checked here.',
+  'Görev panosu ve otomatik dağıtım': 'Task board and automatic assignment', 'Tüm projelerin görevleri ve iş planı parçaları': 'Tasks and work plan parts from all projects',
+  'Yeni görev': 'New task', 'Görevi düzenle': 'Edit task', 'Ne yapılacak?': 'What needs doing?', 'Ayrıntı (isteğe bağlı)': 'Details (optional)',
+  'Uygun asistan seçilir': 'Best available assistant', 'Taşı': 'Move', 'Taşı…': 'Move…', 'Yine de başlatılsın mı?': 'Start anyway?', 'Otomatik dağıt': 'Assign automatically',
+  'Görev kartı silinsin mi? Sohbeti ve çalışma kopyası kalır.': 'Delete this task card? Its chat and working copy are kept.',
+  'Yapılacak sütunundaki görevler sırayla boştaki asistanlara verilsin mi? Asistanların kotasını kullanır. Komut ve dosya onayları yine sana sorulur.': 'Give the tasks in To do to idle assistants in order? This uses their quota. You are still asked to approve commands and file changes.',
+  'Açık: bütün projelerdeki görevler yukarıdan aşağı, boştaki ve kotası uygun asistanlara verilir. Her asistan aynı anda tek iş alır. Araçlar kapanınca durur.': 'On: tasks from all projects go, top to bottom, to idle assistants with enough quota. Each assistant takes one task at a time. Stops when Araçlar closes.',
+  'Kapalı: görevi Sürüyor sütununa bırakınca başlar. Git projelerinde her görev ayrı kopyada çalışır, commit edilmemiş değişiklikler kopyaya gelmez.': 'Off: a task starts when you drop it in In progress. In Git projects each task runs in its own copy, without your uncommitted changes.',
+  'Görevin adını yaz.': 'Enter a task name.', 'Görev bulunamadı.': 'Task not found.', 'Bu görev zaten başlamış.': 'This task has already started.',
+  'Sohbeti silinmiş. Yeniden başlatabilirsin.': 'Its chat was deleted. You can start it again.',
+  'Uygun asistan yok. Kurulu asistanların kotasını kontrol et ya da görev için birini seç.': 'No assistant is available. Check the quota of your installed assistants or choose one for the task.',
+  'Asistan başına günlük istekler': 'Daily requests per assistant', 'Grafikler aynı ölçekte': 'Charts share one scale',
   'Genel bakış': 'Overview', 'Görev kuyruğu': 'Task queue', 'Son projeler': 'Recent projects',
   'Çalışan sohbet': 'Active chats', 'Devam edilebilir': 'Ready to resume', 'Bekleyen görev yok.': 'No pending tasks.',
   'Denetliyor': 'Reviewing', 'Görev ve denetim': 'Tasks and reviews', 'Yalnızca denetim': 'Reviews only',

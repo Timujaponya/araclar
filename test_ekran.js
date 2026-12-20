@@ -29,8 +29,13 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
     is_durumu: { aktif: [{ no: 1, tur: 2, ajan: 'a', yol: proje.yol, hal: 'bekliyor', zaman: 1797790000 }],
       testler: ['/deneme'], devirler: [{ no: 1, ajan: 'a', yol: proje.yol, baslik: 'Kota doldu. Asistan devraldı.', zaman: 1797790000 }] },
     kullanim: { olcumler: [{ ajan: 'a', model: 'Test Model', adet: 3, girdi: 42, cikti: 5, usd: 0.3, fiyatli: 1, tokenli: 2 }], toplam: 3, sohbet: 2, olculen: 2, sure: 8, durumlar: { tamam: 2, aktif: 1, durdu: 0, eksik: 0 },
-      ajanlar: { a: 3 }, projeler: { '/deneme': 3 }, gunler: { '2026-12-19': 1, '2026-12-20': 2 },
+      ajanlar: { a: 2, yerel: 1 }, gunler_ajan: { a: { '2026-12-19': 1, '2026-12-20': 1 }, yerel: { '2026-12-19': 0, '2026-12-20': 1 } }, projeler: { '/deneme': 3 }, gunler: { '2026-12-19': 1, '2026-12-20': 2 },
       kotalar: { a: [{ ad: 'Hafta', kullanilan: 25, okundu: 1797790000 }] } },
+    gorevler: { oto: false, gorevler: [
+      { kimlik: 'g1', yol: '/deneme', baslik: 'Hatayı bul', aciklama: 'Önce test', ajan: '', calisan: '', sohbet: null, hal: '', sutun: 'yapilacak', engel: '', plan: null, bekledigi: [] },
+      { kimlik: 'p1.1', yol: '/deneme', baslik: 'İkinci parça', aciklama: '', ajan: '', calisan: '', sohbet: null, hal: '', sutun: 'yapilacak', engel: '', plan: 'Büyük iş', bekledigi: [1] },
+      { kimlik: 'g2', yol: '/diger', baslik: 'Onaydaki iş', aciklama: '', ajan: 'a', calisan: 'a', sohbet: 1, hal: 'bekliyor', sutun: 'suruyor', engel: '', plan: null, bekledigi: [] }] },
+    gorev_basla: { no: 1 }, gorev_tasi: {},
     bekleyenler: { isler: [], projeler: [] }, durum_satiri: { dal: 'main', sayi: 2, test: 'pytest' } };
   await p.route('**/*', route => {
     const yol = new URL(route.request().url()).pathname;
@@ -69,12 +74,29 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.locator('#mod').click();
   await p.locator('#mod-menu').getByText('Tam otomatik').click();
   await p.locator('#mod').getByText('Tam otomatik').waitFor();
+  await p.locator('#gorevler').click();
+  const sutun = ad => p.locator(`.sutun[data-sutun=${ad}]`), gorev = ad => p.locator('.gorev', { hasText: ad });
+  await gorev('Hatayı bul').waitFor();
+  assert.equal(await sutun('yapilacak').locator('.gorev').count(), 2);
+  const basla = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().islem === 'gorev_basla');
+  await gorev('Hatayı bul').dragTo(sutun('suruyor'));
+  assert.equal((await basla).postDataJSON().veri.kimlik, 'g1');
+  assert.deepEqual(await gorev('İkinci parça').locator('option').evaluateAll(o => o.map(x => x.value)), ['', 'bitti']);
+  const tasi = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().islem === 'gorev_tasi');
+  await gorev('Hatayı bul').locator('select').selectOption('bitti');
+  assert.equal((await tasi).postDataJSON().veri.sutun, 'bitti');
+  await p.locator('#gorev-proje').selectOption('/diger');
+  assert.equal(await p.locator('.gorev').count(), 1);
+  await p.setViewportSize({ width: 360, height: 640 });
+  assert.ok(await p.locator('#govde').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await p.setViewportSize({ width: 1280, height: 800 });
   await p.locator('#kullanim').click();
   await p.getByText('Kalan %75').waitFor();
   await p.getByText('Token ve maliyet', { exact: true }).waitFor();
   assert.match(await p.locator('.maliyet-satir').innerText(), /47 token/);
   assert.match(await p.locator('.maliyet-satir').innerText(), /1\/3/);
-  assert.equal(await p.locator('.gunler span').count(), 2);
+  assert.equal(await p.locator('.gunler').first().locator('span').count(), 2);
+  assert.equal(await p.locator('.ajan-grafik .gunler').count(), 2);
   const istek = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().veri?.gun === 7);
   await p.locator('#filtre-gun').selectOption('7');
   await istek;

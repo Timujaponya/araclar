@@ -211,6 +211,23 @@ Kayıtlı proje varsa pencere **Genel bakış** ile açılır. Sol menüden veya
 
 **Asistanlar** bölümünde “Kurulu” komutun bilgisayarda bulunduğunu gösterir. Hesap bağlantısı ayrıca kontrol edilir. Çubuklar son ölçümde kalan kotayı gösterir. Yenilenme zamanı geçince yeni veri beklenir. Yerel AI için oturum boyunca tamamlanan denetimler, hata sayısı ve başarılı denetimlerin ortalama süresi gösterilir. Sunucu kapanınca bu sayaçlar sıfırlanır.
 
+### Görevler ve otomatik dağıtım
+
+Sol menüden **Görevler**’i aç, **Yeni görev** ile işi yaz. İstersen asistanı da seç, seçmezsen kotası uygun ve boşta olan seçilir. İş planının parçaları da bu panoda görünür.
+
+| Sütun | Anlamı |
+|---|---|
+| Yapılacak | Henüz başlamadı. Yukarıdaki önce verilir, sırayı sürükleyerek değiştir. |
+| Sürüyor | Asistan çalışıyor ya da onayını bekliyor. Görevi buraya bırakmak onu başlatır. |
+| Kontrol et | Yanıt geldi, durduruldu ya da yarım kaldı. Sohbeti açıp bak. |
+| Bitti | Kontrol edip kapattığın işler. Son 30 tanesi gösterilir. |
+
+Sürüklemek yerine karttaki **Taşı** listesini de kullanabilirsin.
+
+**Otomatik dağıt** açıkken Yapılacak sütunundaki işler bütün projelerde yukarıdan aşağı dağıtılır. Her asistan aynı anda tek iş alır, kotası eşiğin altındaki asistana iş verilmez. Görevler **Ayarlar**’daki varsayılan modla başlar, komut ve dosya onayları yine sana sorulur. Araçlar kapanınca dağıtım da kapanır.
+
+Git projelerinde her görev kendi dalında ve ayrı çalışma kopyasında ilerler. Commit edilmemiş değişikliklerin kopyaya gelmez, biten dalı birleştirmek sana kalır. Önceki parçayı bekleyen plan parçası, o parça **Bitti** olunca sıraya girer.
+
 ### Canlı işler ve terminal raporları
 
 **Kullanım → Canlı işler** ile tüm projelerden bekleyen onayları, çalışan istekleri, testleri ve son on kota devrini gör. **Ctrl+K** ile “Canlı işler” araması da bu sekmeyi açar. **Onayı incele** ilgili sohbeti açar. Onay kararı ayrıca verilir.
@@ -234,7 +251,7 @@ Her iki komut da `--json` kabul eder. Çıktılar proje yolları ve asistan adla
 
 Sol menüden **Kullanım**’ı aç veya **Ctrl+K** ile ara. Dönem, asistan ve proje filtreleri birlikte çalışır. İstek, kaydedilmiş bir asistan turudur. Telefonda başlatılanlar da sayılır. **Hepsine sor** her asistan için ayrı tur oluşturur. Ortalama süre yalnızca süresi kaydedilen turları kapsar.
 
-**Tüm zamanlar** saklanan sohbetlerin tamamını, altındaki grafik son 30 günü gösterir. Tarihi bilinmeyen eski turlar yalnızca toplamda yer alır. Sohbet silinince ona ait sayılar da düşer. Yeni sohbet dallarına kopyalanan geçmiş ikinci kez sayılmaz.
+En az iki asistan kullandıysan **Asistan başına günlük istekler** grafikleri aynı ölçekte yan yana görünür. **Tüm zamanlar** saklanan sohbetlerin tamamını, altındaki grafik son 30 günü gösterir. Tarihi bilinmeyen eski turlar yalnızca toplamda yer alır. Sohbet silinince ona ait sayılar da düşer. Yeni sohbet dallarına kopyalanan geçmiş ikinci kez sayılmaz.
 
 **Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur. Sağlayıcının son kotası yeni bilgi geldiğinde güncellenir.
 

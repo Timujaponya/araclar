@@ -10,7 +10,7 @@
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `ollama.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (genel bakış, görev kuyruğu, sohbet, mobil kontrol, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
+| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (genel bakış, görev kuyruğu, sohbet, mobil kontrol, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
 | Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
@@ -162,3 +162,9 @@
 - Change: Ana ekran görev kuyruğunu, onayları, asistan durumlarını, kalan kotaları ve yerel denetim sürelerini bir araya getiriyor.
 - Logic: Geçmiş kotalar yalnızca gösteriliyor. 121 Python ve 26 JS testi geçti. Son sorgu düzenlemesi 12 hedefli testle doğrulandı. Kurulu sürümde iki test asistanı arasında otomatik devir sonrası gerçek Ollama denetimi 4,19 saniyede tamamlandı ve panel güncellendi.
 - Debt: Yerel sayaçlar sunucu oturumu süresince tutuluyor. Tek ölçüm genel performansı temsil etmiyor.
+
+### [2026-12-20] Görev panosu, otomatik dağıtım ve asistan grafikleri
+
+- Change: Görevler ekranı eklendi. Kendi görevlerin ve iş planı parçaları Yapılacak, Sürüyor, Kontrol et ve Bitti sütunlarında görünür, sürükleyerek ya da kartın Taşı listesiyle taşınır. Otomatik dağıtım boştaki ve kotası uygun asistanlara sırayla iş verir. Kullanım ekranına asistan başına günlük grafikler eklendi.
+- Logic: Kartın sütunu sohbetinden okunur, ayrıca saklanmaz. Dağıtım varsayılan olarak kapalıdır ve Araçlar kapanınca durur. Her asistan aynı anda tek iş alır. Git projelerinde her görev ayrı kopyada çalışır. Onaylar kullanıcıda kalır. Plan parçasının bitti işareti sonraki parçayı açar.
+- Debt: Gerçek asistanlarla ve WSL’de denenmedi. Organizatör modu (bir asistanın planı önerip sonuçları toplaması) henüz yok. Sürükleme telefonda çalışmaz, Taşı listesi kullanılır.

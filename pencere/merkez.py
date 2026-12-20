@@ -30,6 +30,7 @@ from asistanlar.gecis import Sohbet
 from pano import cekirdek
 
 from . import gelismis, gerial, ileri, isakisi, isler, kayit, sifrele, temizlik, vscode_kopru, yardimci
+from .gorevler import GorevEk
 from .isplani import PlanEk
 from .sohbet_ek import EK_SAYISI, Hata, SohbetEk, sureci_bitir
 from .tarayici import AD as TARAYICI
@@ -125,6 +126,8 @@ def veritabani(yol):
         tur TEXT, baslik TEXT, karar TEXT, zaman REAL);
     CREATE TABLE IF NOT EXISTS kota_gecmisi(id INTEGER PRIMARY KEY, ajan TEXT, ad TEXT,
         kullanilan INTEGER, yenilenme INTEGER, zaman REAL);
+    CREATE TABLE IF NOT EXISTS gorev(id INTEGER PRIMARY KEY, yol TEXT, baslik TEXT, aciklama TEXT, ajan TEXT,
+        sohbet INTEGER, bitti INTEGER DEFAULT 0, sira REAL, engel TEXT, zaman REAL);
     CREATE INDEX IF NOT EXISTS tur_sohbet ON tur(sohbet,id);
     CREATE INDEX IF NOT EXISTS test_kaydi_yol ON test_kaydi(yol, zaman);
     CREATE INDEX IF NOT EXISTS denetim_sohbet ON denetim_kaydi(sohbet, zaman);
@@ -324,7 +327,7 @@ class Raporlar:
         ajanlar, projeler, sohbetler = {}, {}, set()
         durumlar = dict(tamam=0, durdu=0, aktif=0, eksik=0)
         sure = olculen = tarihsiz = 0
-        olcumler = {}
+        olcumler, gunler_ajan = {}, {}
         for no, proje, ad, tarih, durum, adet, sn, n, model, girdi, cikti, tokenli, usd, fiyatli in satirlar:
             ad = ajan_bul(ad)
             ajanlar.setdefault(ad, 0)
@@ -335,6 +338,7 @@ class Raporlar:
                 tarihsiz += adet
             if tarih in gunler:
                 gunler[tarih] += adet
+                gunler_ajan.setdefault(ad, dict.fromkeys(gunler, 0))[tarih] += adet
             elif gun:
                 continue
             ajanlar[ad] += adet
@@ -349,10 +353,11 @@ class Raporlar:
                                 ("usd", usd), ("fiyatli", fiyatli)):
                 satir[alan] += deger or 0
         return dict(olcumler=list(olcumler.values()), toplam=sum(durumlar.values()), sohbet=len(sohbetler), sure=sure if olculen else None,
-                    olculen=olculen, gunler=gunler, tarihsiz=tarihsiz, durumlar=durumlar,
+                    olculen=olculen, gunler=gunler, gunler_ajan=gunler_ajan, tarihsiz=tarihsiz, durumlar=durumlar,
                     ajanlar=ajanlar, projeler=projeler, kotalar=kotalar)
 
-class Merkez(SohbetEk, PlanEk):
+
+class Merkez(SohbetEk, PlanEk, GorevEk):
     ISLEMLER = ("acilis", "liste", "sohbet", "gonder", "durdur", "yanitla", "sec", "sil", "geri_al", "klasor_ekle",
                 "klasor_sec", "araclar", "bekleyenler", "devral_onizle", "devral", "bitir", "incele", "eksikler", "ayar_oku",
                 "ayar_yaz", "asistan_durumu", "modeller", "resim", "hepsini_sil", "skill_ac", "mcp_yaz", "taslak_yaz",
@@ -363,7 +368,8 @@ class Merkez(SohbetEk, PlanEk):
                 "proje_ekrani", "kayip_projeler", "rol_sec", "vscode_ac", "coklu_sor", "ek_yukle", "ek_sil", "ek_oku", "taslak_bilgi", "test_calistir",
                 "gorsel_fark", "yedek_al", "yedek_yukle", "yedek_vazgec", "is_planlari", "is_bol", "is_plani_kaydet",
                 "is_parcasi_basla", "is_parcasi_bitti", "is_plani_sil", "kapsam", "sinanabilir", "testi_sina", "sinamayi_durdur",
-                "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum")
+                "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum",
+                "gorevler", "gorev_yaz", "gorev_sil", "gorev_tasi", "gorev_basla", "oto_dagit")
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
@@ -393,6 +399,7 @@ class Merkez(SohbetEk, PlanEk):
         self.olay_no = 0
         self.acik = True
         self.kapaniyor = False
+        self._gorev_hazirla()
         self._eski_ekleri_sil()
         self.tepside = self.ayar_oku()["tepsi"]
 
@@ -421,6 +428,9 @@ class Merkez(SohbetEk, PlanEk):
     def kapat(self):
         with self.kilit:
             self.kapaniyor = True
+        self._dagitimi_uyar()
+        with self.dagitim_kilidi:
+            pass  # başlamakta olan görev canlılara girsin, aşağıda durdurulsun
         for c in list(self.canlilar.values()):
             self._durdur(c)
         for no in list(self.coklular):
@@ -940,14 +950,18 @@ class Merkez(SohbetEk, PlanEk):
                         return {"ajan": a, "model": model, "gerekce": "Metin görevi · yerel işlem, API ücreti yok"}
                     except (RuntimeError, OSError, ValueError):
                         continue
+        adaylar = [a for a in kurulu if not ADAPTORLER[a].YEREL and (not gorsel or ADAPTORLER[a].GORSEL)]
+        return self._karneden_sec(gorev, adaylar)
+
+    def _karneden_sec(self, gorev, adaylar):
+        ayar = self.ayar_oku()["asistan"]
         with self.kilit:
             karneler = isakisi.asistan_karnesi(self.db)
             for k in karneler:
                 k["ajan"] = ajan_bul(k["ajan"])
             kota = {a: [k for k in ks if not k.get("yenilenme") or k["yenilenme"] > time.time()]
                     for a, ks in self.kotalar.items()}
-        adaylar = [a for a in kurulu if not ADAPTORLER[a].YEREL and (not gorsel or ADAPTORLER[a].GORSEL)
-                   and not any(k["kullanilan"] >= 100 for k in kota.get(a, []))]
+        adaylar = [a for a in adaylar if not any(k["kullanilan"] >= 100 for k in kota.get(a, []))]
         sonuc = isakisi.asistan_oner(gorev, karneler, kota, adaylar)
         sonuc["model"] = ayar.get(sonuc["ajan"], {}).get("model")
         if not kota.get(sonuc["ajan"]):
@@ -1282,6 +1296,7 @@ class Merkez(SohbetEk, PlanEk):
                 self.canlilar.pop(no, None)
                 self.yayinla(tur="sohbet", sohbet=no)
                 self.yayinla(tur="liste")
+        self._dagitimi_uyar()
 
     def _yanitla(self, no, c, mesaj, gecmis, skill):
         durum, once = "tamam", None
@@ -1438,6 +1453,7 @@ class Merkez(SohbetEk, PlanEk):
                         (ajan, k.ad, int(k.kullanilan), int(k.yenilenme or 0), zaman),
                     )
             self.yayinla(tur="kota", ajan=ajan, kotalar=self.kotalar[ajan], yenilendi=yenilendi)
+        self._dagitimi_uyar()
 
     def kullanim(self, gun=0, ajan="", yol=""):
         return Raporlar(self.db, self.kilit, self.kotalar).kullanim(gun, ajan, yol)

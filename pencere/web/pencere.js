@@ -552,7 +552,7 @@ function listeCiz() {
   el('bitir').hidden = d.ekran !== 'sohbet' || !d.no || !['yarım', 'durduruldu', 'plan', 'yanıtladı', 'mesaj'].includes((d.sohbetler.find(x => x.no === d.no) || {}).hal);
   const kutu = el('sohbetler'), odak = document.activeElement && document.activeElement.dataset.no, p = proje();
   el('proje').replaceChildren(...(p ? [projeHarfi(p)] : []), h('span', {}, p ? ham(projeEtiketi(p)) : 'Proje seçilmedi'), simge('asagi'));
-  el('panel').setAttribute('aria-current', d.ekran === 'panel' ? 'page' : 'false');
+  if (d.ekran === 'panel') el('panel').setAttribute('aria-current', 'page'); else el('panel').removeAttribute('aria-current');
   el('yan-bos').hidden = !!p;
   el('ara').hidden = el('yeni').hidden = el('proje-ekrani').hidden = el('araclar').hidden = !p;
   const sohbetler = d.sohbetler.filter(s => s.yol === d.yol);
@@ -567,7 +567,7 @@ function listeCiz() {
   kutu.replaceChildren(...grup(cevir('Seni bekleyenler') + ' · ' + bekleyen.length, bekleyen),
     ...grup('Son sohbetler', sohbetler.filter(s => !ACIL.includes(s.hal))));
   if (odak) { const e = kutu.querySelector(`[data-no="${odak}"]`); if (e) e.focus(); }
-  for (const e of ['proje-ekrani', 'araclar', 'kullanim', 'ayarlar']) if (d.ekran === e) el(e).setAttribute('aria-current', 'true'); else el(e).removeAttribute('aria-current');
+  for (const e of ['gorevler', 'proje-ekrani', 'araclar', 'kullanim', 'ayarlar']) if (d.ekran === e) el(e).setAttribute('aria-current', 'true'); else el(e).removeAttribute('aria-current');
 }
 function yazmaCiz() {
   const a = asistan(d.ajan), c = canli();
@@ -794,7 +794,7 @@ function govdeCiz(kaydir) {
   el('alinti').hidden = true;
   if (d.oynat && d.oynat.no !== d.no) { oynatDur(); d.oynat = null; }
   const s = d.oynat && d.sohbet ? { ...d.sohbet, turlar: oynatKes(d.sohbet.turlar, d.oynat.adim) } : d.sohbet, kutu = el('icerik'), alttaydi = altta(), ust = el('govde').scrollTop, p = proje();
-  kutu.className = { araclar: 'genis', 'proje-ekrani': 'proje-kartlari', kullanim: 'ayar-kartlari rapor', ayarlar: 'ayar-kartlari' }[d.ekran] || '';
+  kutu.className = { araclar: 'genis', 'proje-ekrani': 'proje-kartlari', kullanim: 'ayar-kartlari rapor', gorevler: 'genis gorevler', ayarlar: 'ayar-kartlari' }[d.ekran] || '';
   el('sil').hidden = d.ekran !== 'sohbet' || !d.no;
   el('bul').hidden = el('aktar').hidden = el('sil').hidden;
   el('devret').hidden = el('sil').hidden || !!d.oynat;
@@ -805,6 +805,7 @@ function govdeCiz(kaydir) {
   if (d.ekran === 'proje-ekrani') return projeCiz();
   if (d.ekran === 'araclar') return araclarCiz();
   if (d.ekran === 'kullanim') return kullanimCiz();
+  if (d.ekran === 'gorevler') return gorevlerCiz();
   if (d.ekran === 'ayarlar') return ayarlarCiz();
   if (d.ekran === 'devral') return devralCiz();
   if (!d.no) {
@@ -1310,6 +1311,128 @@ function devralCiz() {
     }) }, `${asistan(v.ajan).baslik} devralsın`), h('button', { type: 'button', class: 'dugme', onclick: yeni }, 'Vazgeç')));
 }
 
+// --- görev panosu ---
+const SUTUNLAR = [['yapilacak', 'Yapılacak', 'Görev ekle ya da buraya geri taşı.'], ['suruyor', 'Sürüyor', 'Başlatmak için görevi buraya bırak.'],
+  ['kontrol', 'Kontrol et', 'Yanıtı gelen işler burada seni bekler.'], ['bitti', 'Bitti', 'Kontrol ettiğin işleri buraya taşı.']];
+// Kartın bırakılabileceği sütunlar; kurallar pencere/gorevler.py ile aynı.
+const gorevHedefleri = g => ({ yapilacak: g.bekledigi.length ? ['bitti'] : ['suruyor', 'bitti'], suruyor: [], kontrol: ['bitti'],
+  bitti: [g.sohbet ? 'kontrol' : 'yapilacak'] })[g.sutun];
+let tasinan = null, gorevSira = 0;
+async function gorevlerAc() {
+  taslakSakla(); d.ekran = 'gorevler'; document.body.classList.remove('yan-acik');
+  ciz(); el('govde').scrollTop = 0;
+  await gorevYukle();
+}
+async function gorevYukle() {
+  const sira = ++gorevSira, v = await iste('gorevler');
+  if (sira !== gorevSira) return;
+  d.gorevler = v;
+  if (d.ekran === 'gorevler' && !tasinan) panoCiz();
+}
+async function gorevBaslat(g) {
+  let y = await iste('gorev_basla', { kimlik: g.kimlik });
+  const onay = {};
+  while (y.sor) {  // kota ya da dosya uyarısı: her biri ayrı onaylanır
+    const ad = { kota: 'kota_onay', sizma: 'sizma_onay' }[y.sor.tur];
+    if (!ad || onay[ad]) throw new Error(y.sor.metin);
+    if (!onayla(y.sor.metin + '\n\n' + cevir('Yine de başlatılsın mı?'))) return;
+    onay[ad] = true;
+    y = await iste('gorev_basla', { kimlik: g.kimlik, ...onay });
+  }
+}
+async function gorevTasi(g, sutun, once) {
+  try {
+    if (sutun === 'suruyor') await gorevBaslat(g);
+    else await iste('gorev_tasi', { kimlik: g.kimlik, sutun, once });
+  } finally { await gorevYukle(); }
+}
+function gorevKarti(g) {
+  const dugme = (ad, is, ek = {}) => h('button', { type: 'button', class: 'dugme kucuk-dugme', onclick: dene(is), ...ek }, ad);
+  const ajan = g.calisan || g.ajan, hedefler = gorevHedefleri(g), kendi = g.kimlik.startsWith('g');
+  const tasi = hedefler.length ? h('select', { 'aria-label': 'Taşı', onchange: dene(e => gorevTasi(g, e.target.value)) },
+    h('option', { value: '' }, 'Taşı…'), SUTUNLAR.filter(([k]) => hedefler.includes(k)).map(([k, ad]) => h('option', { value: k }, ad))) : null;
+  const surukle = hedefler.length > 0;
+  return h('article', { class: 'gorev' + (g.hal === 'bekliyor' ? ' onay' : ''), 'data-kimlik': g.kimlik, draggable: surukle ? 'true' : null,
+    ondragstart: e => { tasinan = g; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', g.baslik); document.body.classList.add('gorev-tasiniyor'); },
+    ondragend: () => { tasinan = null; document.body.classList.remove('gorev-tasiniyor'); panoCiz(); } },
+    h('strong', {}, ham(g.baslik)),
+    g.aciklama ? h('p', { class: 'soluk kucuk gorev-metin' }, ham(g.aciklama)) : null,
+    h('div', { class: 'soluk kucuk' }, ham([projeAdi(g.yol), g.plan && cevir('Plan') + ': ' + g.plan].filter(Boolean).join(' · '))),
+    h('div', { class: 'gorev-kim kucuk' }, ajan ? rozet(ajan) : null, ajan ? ham(asistan(ajan).baslik) : g.sutun === 'yapilacak' ? h('span', { class: 'soluk' }, 'Uygun asistan seçilir') : null,
+      g.hal && g.sutun !== 'bitti' ? h('span', { class: g.sutun === 'suruyor' ? 'panel-aktif' : 'soluk' }, HAL[g.hal] || g.hal) : null),
+    g.bekledigi.length ? h('p', { class: 'soluk kucuk' }, `önce ${g.bekledigi.join(', ')}. parça`) : null,
+    g.engel ? h('p', { class: 'sorun kucuk' }, g.engel) : null,
+    h('div', { class: 'gorev-alt' },
+      g.sohbet ? dugme(g.hal === 'bekliyor' ? 'Onayı incele' : 'Sohbeti aç', () => sohbetAc(g.sohbet)) : null,
+      g.sutun === 'yapilacak' && kendi ? dugme('Düzenle', () => { d.gorevForm = { kimlik: g.kimlik, baslik: g.baslik, aciklama: g.aciklama, yol: g.yol, ajan: g.ajan }; gorevlerCiz(); el('gorev-baslik').focus(); }) : null,
+      kendi && g.sutun !== 'suruyor' ? dugme('Sil', async () => {
+        if (!onayla('Görev kartı silinsin mi? Sohbeti ve çalışma kopyası kalır.')) return;
+        await iste('gorev_sil', { kimlik: g.kimlik }); await gorevYukle();
+      }) : null, tasi));
+}
+function gorevFormu() {
+  const f = d.gorevForm;
+  if (!f) return h('button', { type: 'button', class: 'dugme ana', onclick: () => {
+    d.gorevForm = { baslik: '', aciklama: '', yol: d.gorevProje || d.yol || d.projeler[0]?.yol || '', ajan: '' }; gorevlerCiz(); el('gorev-baslik').focus();
+  } }, simge('arti'), 'Yeni görev');
+  const metin = h('textarea', { class: 'girdi', rows: '3', 'aria-label': 'Ayrıntı', placeholder: 'Ayrıntı (isteğe bağlı)', oninput: e => { f.aciklama = e.target.value; } });
+  metin.value = f.aciklama;
+  const kapat = () => { d.gorevForm = null; gorevlerCiz(); };
+  return h('form', { class: 'bolum gorev-form', onsubmit: e => { e.preventDefault(); dene(async () => {
+    await iste('gorev_yaz', { ...f }); kapat(); await gorevYukle();
+  })(); } },
+    h('h2', {}, f.kimlik ? 'Görevi düzenle' : 'Yeni görev'),
+    h('input', { id: 'gorev-baslik', class: 'girdi', 'aria-label': 'Görev', placeholder: 'Ne yapılacak?', maxlength: '300', value: f.baslik, oninput: e => { f.baslik = e.target.value; } }), metin,
+    h('div', { class: 'alan' },
+      h('select', { 'aria-label': 'Proje', onchange: e => { f.yol = e.target.value; } }, d.projeler.map(p => h('option', { value: p.yol, selected: p.yol === f.yol }, ham(projeEtiketi(p))))),
+      h('select', { 'aria-label': 'Asistan', onchange: e => { f.ajan = e.target.value; } }, h('option', { value: '' }, 'Uygun asistan seçilir'),
+        d.asistanlar.filter(a => !a.yerel && (a.kurulu || a.ad === f.ajan)).map(a => h('option', { value: a.ad, selected: a.ad === f.ajan }, a.baslik))),
+      h('button', { type: 'submit', class: 'dugme ana' }, 'Kaydet'), h('button', { type: 'button', class: 'dugme', onclick: kapat }, 'Vazgeç')));
+}
+function gorevlerCiz() {
+  el('baslik').textContent = cevir('Görevler');
+  el('alt').textContent = cevir('Tüm projelerin görevleri ve iş planı parçaları');
+  el('icerik').replaceChildren(gorevFormu(), h('div', { id: 'pano' }));
+  panoCiz();
+}
+function panoCiz() {
+  const v = d.gorevler, kutu = el('pano');
+  if (!kutu) return;
+  if (!v) return kutu.replaceChildren(cevir('Yükleniyor…'));
+  const odak = document.activeElement?.id;
+  const yollar = [...new Set(v.gorevler.map(g => g.yol))];
+  if (!yollar.includes(d.gorevProje)) d.gorevProje = '';
+  const gorunen = v.gorevler.filter(g => !d.gorevProje || g.yol === d.gorevProje);
+  const sutun = ([kod, ad, bos]) => {
+    const kartlar = gorunen.filter(g => g.sutun === kod);
+    const alinir = () => tasinan && (gorevHedefleri(tasinan).includes(kod) || kod === 'yapilacak' && tasinan.sutun === kod && tasinan.kimlik.startsWith('g'));
+    const s = h('section', { class: 'sutun', 'data-sutun': kod, 'aria-label': ad,
+      ondragover: e => { if (!alinir()) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move'; s.classList.add('hedef'); },
+      ondragleave: e => { if (!s.contains(e.relatedTarget)) s.classList.remove('hedef'); },
+      ondrop: e => {
+        if (!alinir()) return;
+        e.preventDefault(); e.stopPropagation();
+        const g = tasinan, once = e.target.closest?.('.gorev')?.dataset.kimlik;
+        dene(() => gorevTasi(g, kod, kod === 'yapilacak' ? once : undefined))();
+      } },
+      h('h2', {}, ad, h('span', { class: 'soluk' }, ' ', String(kartlar.length))),
+      kartlar.length ? kartlar.map(gorevKarti) : h('p', { class: 'soluk kucuk' }, bos));
+    return s;
+  };
+  kutu.replaceChildren(h('div', { class: 'alan pano-ust' },
+    h('select', { id: 'gorev-proje', 'aria-label': 'Proje', onchange: e => { d.gorevProje = e.target.value; panoCiz(); } },
+      [['', 'Tüm projeler'], ...yollar.map(y => [y, ham(projeAdi(y))])].map(([k, ad]) => h('option', { value: k, selected: k === (d.gorevProje || '') }, ad))),
+    h('label', { class: 'secenek' }, h('input', { id: 'oto-dagit', type: 'checkbox', checked: v.oto, onchange: dene(async e => {
+      const acik = e.target.checked;
+      if (acik && !onayla('Yapılacak sütunundaki görevler sırayla boştaki asistanlara verilsin mi? Asistanların kotasını kullanır. Komut ve dosya onayları yine sana sorulur.')) { e.target.checked = false; return; }
+      try { await iste('oto_dagit', { acik }); } finally { await gorevYukle(); }
+    }) }), 'Otomatik dağıt')),
+    h('p', { class: 'soluk kucuk' }, v.oto ? 'Açık: bütün projelerdeki görevler yukarıdan aşağı, boştaki ve kotası uygun asistanlara verilir. Her asistan aynı anda tek iş alır. Araçlar kapanınca durur.'
+      : 'Kapalı: görevi Sürüyor sütununa bırakınca başlar. Git projelerinde her görev ayrı kopyada çalışır, commit edilmemiş değişiklikler kopyaya gelmez.'),
+    h('div', { class: 'pano' }, SUTUNLAR.map(sutun)));
+  if (odak && odak !== 'pano' && kutu.contains(el(odak))) el(odak).focus({ preventScroll: true });
+}
+
 // --- kullanım ---
 let kullanimSira = 0;
 async function kullanimAc(canli = false, isTur = '') {
@@ -1427,6 +1550,21 @@ function kullanimCiz() {
     if (!n) cubuk.className = 'bos-gun';
     return cubuk;
   }));
+  // Aynı ölçekte küçük grafikler: asistanlar yan yana karşılaştırılır, renk kimlik taşımaz.
+  const ajanGunleri = Object.entries(v.gunler_ajan || {}).map(([a, g]) => [a, Object.entries(g), v.ajanlar[a]]).sort((a, b) => b[2] - a[2]);
+  const ajanTepe = Math.max(1, ...ajanGunleri.flatMap(([, g]) => g.map(([, n]) => n)));
+  const ajanGrafik = ajanGunleri.length > 1 ? kart('Asistan başına günlük istekler', not('Grafikler aynı ölçekte', ' · ', 'Zirve', ' · ', say(ajanTepe)),
+    h('div', { class: 'ajan-grafikleri' }, ajanGunleri.map(([a, g, n]) => {
+      const token = (v.olcumler || []).filter(r => r.ajan === a).reduce((t, r) => t + r.girdi + r.cikti, 0);
+      return h('div', { class: 'ajan-grafik' }, h('div', { class: 'ajan-grafik-ad' }, rozet(a), h('strong', {}, ham(asistan(a).baslik))),
+        not(say(n), ' ', 'istek', token ? [' · ', say(token), ' token'] : null),
+        h('div', { class: 'gunler' }, g.map(([gun, k]) => {
+          const bilgi = asistan(a).baslik + ' · ' + gunAdi(gun) + ' · ' + say(k);
+          const cubuk = h('span', { role: 'img', title: bilgi, 'aria-label': bilgi, class: k ? null : 'bos-gun' });
+          cubuk.style.height = Math.max(2, k / ajanTepe * 100) + '%';
+          return cubuk;
+        })), h('div', { class: 'eksen' }, h('span', {}, gunAdi(g[0][0])), h('span', {}, gunAdi(g.at(-1)[0]))));
+    }))) : '';
   const dagilim = (ad, veri, etiket) => kart(ad, Object.entries(veri).filter(([, n]) => n)
     .sort((a, b) => b[1] - a[1]).map(([k, n]) => h('div', { class: 'pay', title: k },
       ham(etiket(k)), h('strong', {}, say(n)), h('progress', { value: n, max: v.toplam, 'aria-label': etiket(k) }))));
@@ -1458,6 +1596,7 @@ function kullanimCiz() {
       tepe ? h('div', { class: 'eksen' }, gunAdi(gunler[0][0]), h('span', {}, 'Zirve', ' · ', say(tepe)), gunAdi(gunler.at(-1)[0])) : null,
       v.tarihsiz ? not('Tarihsiz eski kayıtlar yalnızca tüm zamanlara dahildir.', ' (', say(v.tarihsiz), ')') : null,
       not('Devam eden', ' ', say(durum.aktif), '   ·   ', 'Durdurulan', ' ', say(durum.durdu), '   ·   ', 'Hatalı veya yarım', ' ', say(durum.eksik))),
+    ajanGrafik,
     v.toplam ? h('div', { class: 'dagilim' }, dagilim('Asistanlar', v.ajanlar, a => asistan(a).baslik), dagilim('Projeler', v.projeler, projeAdi)) : '',
     v.toplam ? maliyet : '',
     kart('Hesap kotaları', not('Son bildirilen değerler tüm projeler içindir. Filtreler uygulanmaz.'),
@@ -2081,6 +2220,7 @@ el('panel').onclick = () => {
   ciz(); el('govde').scrollTop = 0; bekleyenYukle();
 };
 el('kullanim').onclick = dene(kullanimAc);
+el('gorevler').onclick = dene(gorevlerAc);
 el('ayarlar').onclick = dene(ayarlarAc);
 el('tema').onclick = () => {
   const sira = ['sistem', 'acik', 'koyu'];
@@ -2245,6 +2385,7 @@ function komutListesi() {
   const liste = [];
   const ekle = (ad, id, ipucu = '') => liste.push({ ad, tur: 'İşlem', ipucu, ac: () => el(id).click() });
   ekle('Genel bakış', 'panel', 'Görev kuyruğu ve asistanlar');
+  ekle('Görevler', 'gorevler', 'Görev panosu ve otomatik dağıtım');
   ekle('Yeni sohbet', 'yeni');
   if (d.yol) ekle('Proje', 'proje-ekrani', 'Notlar, git yardımı ve işler');
   if (d.yol) ekle('Araçlar', 'araclar', 'Skill, MCP ve Pano');
@@ -2478,8 +2619,10 @@ function bildir(baslik, metin) {
 async function olay(o) {
   if (o.tur === 'liste') { Object.assign(d, await iste('liste')); listeCiz(); if (d.ekran === 'panel' || (d.ekran === 'sohbet' && !d.no)) govdeCiz();
     if (d.ekran === 'kullanim') await kullanimYukle();
+    if (d.ekran === 'gorevler') await gorevYukle();
     return;
   }
+  if (o.tur === 'gorev') { if (d.ekran === 'gorevler') await gorevYukle(); return; }
   if (o.tur === 'kota_devri') {
     bildir('Kota devri', o.metin);
     if (o.sohbet === d.no) {

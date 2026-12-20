@@ -104,7 +104,7 @@ def sohbet_coz(db, parola: str) -> int:
 
 ON_EK2 = "enc:v2:"
 ALANLAR = {"tur": ("mesaj", "yanit", "ogeler"), "sohbet": ("baslik",), "taslak": ("metin",),
-           "denetim_kaydi": ("baslik",), "test_kaydi": ("cikti",)}
+           "denetim_kaydi": ("baslik",), "test_kaydi": ("cikti",), "gorev": ("baslik", "aciklama")}
 KILITLI = "(kilitli)"
 
 
@@ -146,7 +146,21 @@ class Kasa:
         if not hmac.compare_digest(hmac.new(anahtar[1], b"araclar", hashlib.sha256).hexdigest(), self.bilgi["sinama"]):
             return False
         self.anahtar = anahtar
+        var = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
+        with self.db:  # parola kurulduktan sonra eklenen tablolar
+            for tablo in ALANLAR:
+                if f"sifre_{tablo}_ekle" not in var:
+                    self._koru(tablo)
         return True
+
+    def _koru(self, tablo):
+        alanlar = ALANLAR[tablo]
+        degerler = ", ".join(f"{a}=metin_sifrele({a})" for a in alanlar)
+        self.db.execute(f"UPDATE {tablo} SET {degerler}")
+        self.db.execute(f"CREATE TRIGGER sifre_{tablo}_ekle AFTER INSERT ON {tablo} "
+                        f"BEGIN UPDATE {tablo} SET {degerler} WHERE rowid=NEW.rowid; END")
+        self.db.execute(f"CREATE TRIGGER sifre_{tablo}_yaz AFTER UPDATE OF {', '.join(alanlar)} ON {tablo} "
+                        f"BEGIN UPDATE {tablo} SET {degerler} WHERE rowid=NEW.rowid; END")
 
     @staticmethod
     def _karistir(anahtar, nonce, veri):
@@ -184,13 +198,8 @@ class Kasa:
         try:
             with self.db:
                 self.db.execute("INSERT OR REPLACE INTO ayar VALUES ('sifre',?)", (json.dumps(bilgi),))
-                for tablo, alanlar in ALANLAR.items():
-                    degerler = ", ".join(f"{a}=metin_sifrele({a})" for a in alanlar)
-                    self.db.execute(f"UPDATE {tablo} SET {degerler}")
-                    self.db.execute(f"CREATE TRIGGER sifre_{tablo}_ekle AFTER INSERT ON {tablo} "
-                                    f"BEGIN UPDATE {tablo} SET {degerler} WHERE rowid=NEW.rowid; END")
-                    self.db.execute(f"CREATE TRIGGER sifre_{tablo}_yaz AFTER UPDATE OF {', '.join(alanlar)} ON {tablo} "
-                                    f"BEGIN UPDATE {tablo} SET {degerler} WHERE rowid=NEW.rowid; END")
+                for tablo in ALANLAR:
+                    self._koru(tablo)
         except sqlite3.Error:
             self.anahtar = None
             raise

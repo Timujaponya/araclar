@@ -1154,6 +1154,138 @@ class SohbeteBaglananTestler(Temel):
         self.assertEqual([base64.b64decode(v[k].split(",")[1]) for k in ("eski", "yeni")], [b"eski", b"yeni"])
 
 
+class GorevPanosuTestleri(Temel):
+    def kart(self, m, kimlik):
+        return next(k for k in m.gorevler()["gorevler"] if k["kimlik"] == kimlik)
+
+    def sutun(self, m, kimlik):
+        return self.kart(m, kimlik)["sutun"]
+
+    def test_kart_sohbetine_gore_ilerler(self):
+        m = self.ac()
+        kok = str(self.kok)
+        with self.assertRaises(merkez.Hata):
+            m.gorev_yaz("  ", kok)
+        g = m.gorev_yaz("bekle", kok, ajan="sahte")["kimlik"]
+        self.assertEqual(self.sutun(m, g), "yapilacak")
+        with self.assertRaises(merkez.Hata):
+            m.gorev_tasi(g, "kontrol")
+        no = m.gorev_basla(g)["no"]
+        self.assertNotEqual(Path(m.sohbet(no)["yol"]), self.kok)  # ayrı kopya
+        self.assertEqual(self.sutun(m, g), "suruyor")
+        for is_ in (lambda: m.gorev_tasi(g, "bitti"), lambda: m.gorev_sil(g), lambda: m.gorev_basla(g)):
+            with self.assertRaises(merkez.Hata):
+                is_()
+        self.bekle(lambda: "bekle" in "".join(Sahte.gelen))
+        m.durdur(no)
+        self.bitir(m)
+        self.assertEqual(self.sutun(m, g), "kontrol")
+        m.gorev_tasi(g, "bitti")
+        self.assertEqual((self.sutun(m, g), m.liste()["sohbetler"][0]["hal"]), ("bitti", "bitti"))
+        with self.assertRaises(merkez.Hata):
+            m.gorev_tasi(g, "yapilacak")
+        m.gorev_tasi(g, "kontrol")
+        self.assertEqual(self.sutun(m, g), "kontrol")
+        m.sil(no)
+        self.assertIn("silinmiş", self.kart(m, g)["engel"])
+        m.gorev_sil(g)
+        self.assertEqual(m.gorevler()["gorevler"], [])
+
+    def test_sira_ve_sohbetsiz_bitirme(self):
+        m = self.ac()
+        a, b, c = (m.gorev_yaz(ad, str(self.kok))["kimlik"] for ad in "abc")
+        m.gorev_tasi(c, "yapilacak", once=a)
+        self.assertEqual([k["kimlik"] for k in m.gorevler()["gorevler"]], [c, a, b])
+        m.gorev_tasi(c, "yapilacak")
+        self.assertEqual([k["kimlik"] for k in m.gorevler()["gorevler"]], [a, b, c])
+        m.gorev_tasi(a, "bitti")
+        self.assertEqual(self.sutun(m, a), "bitti")
+        m.gorev_tasi(a, "yapilacak", once=b)
+        self.assertEqual(m.gorevler()["gorevler"][0]["kimlik"], a)
+
+    def test_otomatik_dagitim_asistan_basina_tek_is(self):
+        m = self.ac()
+        isler_ = [m.gorev_yaz("bekle", str(self.kok))["kimlik"] for _ in range(3)]
+        time.sleep(0.1)
+        self.assertFalse(m.canlilar)  # açılmadan hiçbir şey başlamaz
+        m.oto_dagit(True)
+        self.bekle(lambda: len(m.canlilar) == 2)
+        self.assertEqual({c.ajan for c in m.canlilar.values()}, {"sahte", "ikinci"})
+        self.assertEqual([self.sutun(m, g) for g in isler_], ["suruyor", "suruyor", "yapilacak"])
+        ilk = self.kart(m, isler_[0])["sohbet"]
+        self.bekle(lambda: m.canlilar[ilk].oturum)
+        m.durdur(ilk)
+        self.bekle(lambda: self.sutun(m, isler_[2]) == "suruyor")
+        m.oto_dagit(False)
+        for no in list(m.canlilar):
+            m.durdur(no)
+        self.bitir(m)
+        self.assertEqual([self.sutun(m, g) for g in isler_], ["kontrol"] * 3)
+        m.kapat()
+        self.assertFalse(self.ac().gorevler()["oto"])
+
+    def test_dagitim_kotayi_ve_secilen_asistani_gozetir(self):
+        m = self.ac()
+        m.kotalar["sahte"] = [{"ad": "Hafta", "kullanilan": 95, "yenilenme": time.time() + 3600}]
+        dolu = m.gorev_yaz("dolu", str(self.kok), ajan="sahte")["kimlik"]
+        serbest = m.gorev_yaz("serbest", str(self.kok))["kimlik"]
+        m.oto_dagit(True)
+        self.bekle(lambda: self.sutun(m, serbest) == "kontrol")
+        self.assertEqual((self.kart(m, serbest)["calisan"], self.sutun(m, dolu)), ("ikinci", "yapilacak"))
+        m._kota("sahte", [Kota("Hafta", 5, 0)])  # yenilendi
+        self.bekle(lambda: self.sutun(m, dolu) == "kontrol")
+
+    def test_baslatilamayan_gorev_nedenini_yazar_digerlerini_tutmaz(self):
+        m = self.ac()
+        kayip = self.kok.parent / "kayip"
+        kayip.mkdir()
+        a = m.gorev_yaz("kayıp", str(kayip))["kimlik"]
+        b = m.gorev_yaz("olur", str(self.kok))["kimlik"]
+        kayip.rmdir()
+        m.oto_dagit(True)
+        self.bekle(lambda: self.sutun(m, b) == "kontrol")
+        self.assertIn("klasör", self.kart(m, a)["engel"])
+
+    def test_plan_parcalari_sirayla_dagitilir(self):
+        m = self.ac()
+        kok = str(self.kok)
+        plan = m.is_plani_kaydet("büyük iş", [{"gorev": "temel", "yol": kok}, {"gorev": "üst", "yol": kok, "once": [0]}])["no"]
+        ilk, son = f"p{plan}.0", f"p{plan}.1"
+        self.assertEqual(self.kart(m, son)["bekledigi"], [1])
+        m.oto_dagit(True)
+        self.bekle(lambda: self.sutun(m, ilk) == "kontrol")
+        self.assertEqual(self.sutun(m, son), "yapilacak")
+        m.bitir(self.kart(m, ilk)["sohbet"])
+        self.assertEqual(self.sutun(m, ilk), "kontrol")  # sonrakini yalnızca parçanın bitişi açar
+        m.gorev_tasi(ilk, "bitti")
+        self.bekle(lambda: self.sutun(m, son) == "kontrol")
+
+    def test_gorev_metni_sonradan_eklenen_tabloda_da_sifrelenir(self):
+        m = self.ac()
+        m.sifreleme_ac("uzun parola")
+        with m.db:  # tablo eklenmeden önce kurulmuş parola
+            m.db.execute("DROP TRIGGER sifre_gorev_ekle")
+            m.db.execute("DROP TRIGGER sifre_gorev_yaz")
+        m.gorev_yaz("gizli görev", str(self.kok), "gizli ayrıntı")
+        m.kapat()
+        m = self.ac()
+        m.kilit_ac("uzun parola")
+        m.gorev_yaz("ikinci gizli", str(self.kok))
+        ham = sqlite3.connect(self.kayit / "sohbetler.sqlite3")
+        self.addCleanup(ham.close)
+        self.assertTrue(all(r[0].startswith("enc:v2:") for r in ham.execute("SELECT baslik FROM gorev")))
+        self.assertEqual([k["baslik"] for k in m.gorevler()["gorevler"]], ["gizli görev", "ikinci gizli"])
+
+    def test_kullanim_asistan_basina_gunler(self):
+        m = self.ac()
+        for ajan in ("sahte", "ikinci", "ikinci"):
+            m.gonder("selam", yol=str(self.kok), ajan=ajan)
+            self.bitir(m)
+        v = m.kullanim(7)
+        self.assertEqual({a: sum(g.values()) for a, g in v["gunler_ajan"].items()}, {"sahte": 1, "ikinci": 2})
+        self.assertEqual(list(v["gunler_ajan"]["sahte"]), list(v["gunler"]))
+
+
 class SunucuTestleri(Temel):
     def setUp(self):
         super().setUp()
