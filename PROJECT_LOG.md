@@ -6,7 +6,7 @@
 |---|---|
 | Başlatma | `tools/surumler/secici.py` ortak test, iş dalları ve eski sürümlerin konsolsuz Git sorguları, `araclar.py` menü, doktor ve terminal raporları, `ortak_menu.py` ortak ekranlar, `kur.py` kurulum |
 | Git ve projeler | `pano/cekirdek.py`, `komutlar.py`, `arayuz.py`, `ekranlar.py`, `gitislem.py`, `gitekran.py` |
-| Skills | `pano/skill.py` kütüphane ve kurulum, `pano/skill_ekrani.py` seçimler |
+| Skills | `pano/skill.py` kütüphane, kurulum ve skill klasörleri (konum, oluştur, düzenle, kopyala, sil), `pano/skill_ekrani.py` seçimler, pencerede Skills ekranı |
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `ollama.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
@@ -247,9 +247,14 @@
 - Logic: Claude kotayı yalnızca yanıt akışında (`rate_limit_event`) bildiriyordu; Araçlar dışında kullanılan Claude'un kotası saatlerce eski kalabiliyordu. Aynı iş için iki ayrı API tutulmasın diye main'deki arayüz korundu.
 - Debt: Uç nokta belgelenmemiş ve sık sorguda 429 dönebilir; aralık bu yüzden 5 dakika. macOS'ta anahtar zincirindeki oturum okunmaz. Gerçek hesapla Windows'ta denenmedi.
 
+### [2026-12-20] Sohbet penceresine Skills ekranı
+
+- Change: `pano/skill.py` içine skill klasörleri için `konumlar`, `dosya_oku`, `dosya_yaz`, `olustur`, `kopyala` ve `sil` eklendi. `pencere/merkez.py` bunları `skill_konumlari`, `skill_dosya`, `skill_dosya_yaz`, `skill_olustur`, `skill_kopyala`, `skill_sil` ve `skill_kutuphaneye_al` işlemleriyle açıyor. Pencerede sol alta **Skills** ekranı eklendi: asistan sütunlu tablo, ayrıntıda düzenle, kopyala, kütüphaneye al ve sil; kütüphane ve paket bölümü Araçlar'dan buraya taşındı. Testler: devir, pano (yeni `test_skill_dosyalari_olustur_kopyala_duzenle_sil`), bakım, kök (`test_skills_ekrani_asistanlar_arasinda_kopyalar`), `test_akis.js` (yeni Skills ekranı testi) ve `test_ekran.js` Linux'ta geçti. Ekran gerçek sunucu ve Chromium'la sahte ev klasöründe denendi.
+- Logic: Skill yönetimi Araçlar'ın içinde, kapalı bir bölümde ve yalnızca kütüphane üzerinden vardı; hangi asistanda hangi skill'in olduğu ve kütüphane dışı skill'ler yönetilemiyordu. Antigravity kullanıcı klasörü olarak `~/.gemini/antigravity/skills`, projede `.agent/skills` kullanılıyor.
+- Debt: Silinen skill'i pencereden geri getirme yok (çöp klasöründen elle alınır). Windows'ta ve gerçek asistanlarla denenmedi. Ad değiştirme kopyala ve sil ile yapılıyor.
+
 ### [2026-12-20] Asistanların kendi sohbet geçmişi ve Ayarlar → Sohbetler
 
 - Change: Sol menüye **Asistan geçmişi** eklendi. Claude Code, Codex ve Antigravity'nin bu bilgisayardaki sohbetleri başlık ve içerikte aranır, önizlenir ve Araçlar'a alınır. Alınan sohbet aynı asistan oturumuyla sürer. Araçlar sohbetleri Claude'da `--name`, Codex'te `thread/name/set` ile başlığıyla görünür. Antigravity sohbetleri her turdan sonra `~/.gemini/antigravity-cli` ana kaydına kopyalanır. Ayarlar'a sohbet arama, seçme, yeniden adlandırma ve toplu silme bölümü eklendi, Görünüm ayarları alt alta dizildi. Linux’ta 147 kök Python testi (2 atlandı), devir, pano ve bakım paketleri, 25 akış ve 2 Chromium ekran testi geçti. Ekran gerçek sunucuyla Chromium'da denendi: Claude ve Antigravity kayıtları ile Codex 0.179.0 `app-server` geçmişi listelendi, arandı, alındı.
 - Logic: Biçimler adaptörlerde kalır, pencere ortak sözleşmeyi kullanır. Codex geçmişi dosyadan değil kendi API'sinden okunur, sürüm değişince bozulmasın diye. Antigravity'de kullanıcının ayarlarına dokunmamak için ayrı ayar klasörü korunur, yalnızca sohbet dosyası eşitlenir. Çakışmada Antigravity'deki daha yeni hal kazanır.
 - Debt: Antigravity'nin kopyalanan sohbeti kendi listesine aldığı, kayıttaki `reconcile_summaries` satırına dayanıyor; gerçek `agy` ile Windows'ta denenmedi. Antigravity IDE (`~/.gemini/antigravity`) kapsanmıyor, yalnızca `agy` CLI. Claude masaüstü uygulamasının listesi doğrulanmadı; `claude --resume` ve VS Code eklentisi aynı kayıttan okur. Araçlar'ın iç yardımcı oturumları (öneri, inceleme) asistanların listesinde de görünebilir.
-

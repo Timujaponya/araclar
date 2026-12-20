@@ -111,7 +111,7 @@ Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `tes
 
 ### Bakım ve Git
 
-`bakim/merkez.py` eklentileri bir araya getirir. `bakim/arayuz.py` işlemleri kullanıcıya sunar. Pano'da `gecmis.py`, `eylemler.py` ve `gitislem.py` Git işlemlerini, `ekranlar.py` ve `gitekran.py` görünümleri yönetir. Skill kurulumu `pano/skill.py` ile `pano/skill_ekrani.py` arasında ayrılır.
+`bakim/merkez.py` eklentileri bir araya getirir. `bakim/arayuz.py` işlemleri kullanıcıya sunar. Pano'da `gecmis.py`, `eylemler.py` ve `gitislem.py` Git işlemlerini, `ekranlar.py` ve `gitekran.py` görünümleri yönetir. Skill kurulumu `pano/skill.py` ile `pano/skill_ekrani.py` arasında ayrılır. Sohbet penceresinin Skills ekranı da skill klasörlerini (kullanıcı, proje, eklenti önbelleği) `pano/skill.py` üzerinden okur ve değiştirir; silinen klasörler ayar klasöründeki `skill-cop/` altına taşınır.
 
 ## Geliştirme ve doğrulama
 

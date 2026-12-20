@@ -1513,6 +1513,13 @@ div.plan { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .sohbet-yonetimi .is { align-items: flex-start; }
 .sohbet-yonetimi .is > input[type="checkbox"] { margin-top: 4px; }
 .sohbet-yonetimi .is strong { overflow-wrap: anywhere; }
+/* Skills ekranı */
+button.baglanti { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+button.baglanti:hover strong, button.baglanti:focus-visible strong { text-decoration: underline; }
+button.baglanti[aria-expanded="true"] strong { color: var(--dugme); }
+.skill-konum > div.alan { flex: 0 1 auto; flex-direction: row; justify-content: flex-end; margin-top: 0; }
+.skill-konum > div:first-child { flex: 1 1 260px; }
+.skill-ek { padding: 12px 15px; }
 /* Yerleşik seçim davranışı ve klavye kısayolları korunur. */
 @supports (appearance: base-select) {
   body:not(.mobil) select:not([multiple]), body:not(.mobil) select:not([multiple])::picker(select) { appearance: base-select; }

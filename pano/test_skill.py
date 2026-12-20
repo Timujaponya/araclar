@@ -69,6 +69,48 @@ class SkillTestleri(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((self.kok / ".agents").exists())
         self.assertEqual(("bir", "Deneme", "Merhaba"), s.ayristir(s.belge("bir", self.v["skiller"]["bir"])))
 
+    def test_skill_dosyalari_olustur_kopyala_duzenle_sil(self):
+        ev = self.ev / "ev"
+        ev.mkdir()
+        yollar = s.olustur("ozet", "Özet çıkarır", "Kısa özetle.", "kullanici", ["claude", "antigravity"], ev=ev)
+        self.assertEqual(2, len(yollar))
+        self.assertTrue((ev / ".claude/skills/ozet/SKILL.md").is_file())
+        self.assertTrue((ev / ".gemini/antigravity/skills/ozet/SKILL.md").is_file())
+        with self.assertRaises(c.Hata):  # aynı ad ikinci kez oluşturulmaz
+            s.olustur("ozet", "x", "y", "kullanici", ["claude"], ev=ev)
+        (ev / ".claude/skills/ozet/betik.py").write_text("print(1)", encoding="utf-8")
+        konum = {(k["kapsam"], k["goreli"]): k for k in s.konumlar(self.kok, ev)}
+        self.assertEqual(["claude"], konum["kullanici", ".claude/skills/ozet"]["ajanlar"])
+        self.assertEqual("Özet çıkarır", konum["kullanici", ".claude/skills/ozet"]["aciklama"])
+        # ek dosyalarıyla Codex'e ve projeye kopyalanır
+        s.kopyala("kullanici", ".claude/skills/ozet", "proje", ["codex"], proje=self.kok, ev=ev, ayar=self.ayar)
+        self.assertTrue((self.kok / ".agents/skills/ozet/betik.py").is_file())
+        with self.assertRaises(c.Hata):  # üzerine yazma istenmeden korunur
+            s.kopyala("kullanici", ".claude/skills/ozet", "proje", ["codex"], proje=self.kok, ev=ev, ayar=self.ayar)
+        s.kopyala("kullanici", ".claude/skills/ozet", "kullanici", ["claude"], yeni_ad="ozet-iki", ev=ev, ayar=self.ayar)
+        self.assertIn("name: ozet-iki", (ev / ".claude/skills/ozet-iki/SKILL.md").read_text("utf-8"))
+        # düzenleme: üstbilgi ve ad korunur, önceki hal çöpe kopyalanır
+        bilgi = s.dosya_oku("kullanici", ".claude/skills/ozet", ev=ev)
+        self.assertEqual(["betik.py"], bilgi["ekler"])
+        with self.assertRaises(c.Hata):
+            s.dosya_yaz("kullanici", ".claude/skills/ozet", "üstbilgi yok", ev=ev, ayar=self.ayar)
+        s.dosya_yaz("kullanici", ".claude/skills/ozet", bilgi["metin"].replace("Kısa", "Çok kısa"), ev=ev, ayar=self.ayar)
+        self.assertIn("Çok kısa", (ev / ".claude/skills/ozet/SKILL.md").read_text("utf-8"))
+        self.assertTrue(list((self.ayar.parent / "skill-cop").rglob("SKILL.md")))
+        # dışarı çıkan ya da bilinmeyen yollar reddedilir
+        for kapsam, goreli in (("kullanici", "../ozet"), ("kullanici", ".claude/skills"), ("kullanici", "belgeler/ozet"), ("proje", ".claude/skills/ozet")):
+            with self.assertRaises(c.Hata):
+                s.dosya_oku(kapsam, goreli, ev=ev)
+        # eklentiden gelen yalnızca okunur, silme çöpe taşır
+        eklenti = ev / ".claude/plugins/cache/p/1/skills/hazir"
+        eklenti.mkdir(parents=True)
+        (eklenti / "SKILL.md").write_text("---\nname: hazir\ndescription: x\n---\nmetin\n", encoding="utf-8")
+        with self.assertRaises(c.Hata):
+            s.sil("eklenti", ".claude/plugins/cache/p/1/skills/hazir", ev=ev, ayar=self.ayar)
+        cop = Path(s.sil("kullanici", ".claude/skills/ozet", ev=ev, ayar=self.ayar))
+        self.assertFalse((ev / ".claude/skills/ozet").exists())
+        self.assertTrue((cop / "betik.py").is_file())
+
     @unittest.skipUnless(PanoUygulamasi, "Textual gerekli")
     async def test_panel(self):
         c.proje_ekle(str(self.kok), dosya=self.ayar)

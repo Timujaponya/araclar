@@ -80,6 +80,8 @@ Proje klasöründe `araclar baglanti` ile yerel istemcilerin durumunu kontrol et
 
 `pano` içinde **6 Skills → + Yeni skill** ile talimat yapıştır, kategori ve asistan seç. Kaynak filtresiyle yalnızca projedeki veya kütüphanendeki kayıtları göster. **Preset / Kur** ile özel seçim yap veya bir preset kaydet. **Proje eklerken kur** seçeneği o preseti varsayılan yapar. [Ayrıntılı kullanım](REHBER.md#skills)
 
+Sohbet penceresinde **Skills** ekranı hangi asistanda hangi skill'in (kullanıcı, proje ya da eklenti) kurulu olduğunu tek tabloda gösterir; skill oluşturma, düzenleme, asistanlar arasında kopyalama, silme ve kütüphaneye alma oradan yapılır.
+
 ```powershell
 pano skills --ajan claude
 pano kur --onizle

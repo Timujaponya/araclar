@@ -223,6 +223,21 @@ const EN = {
   'Asistanlardaki sohbetleri tara ve ekle': 'Scan and add chats from assistants', 'Önce bir proje seç': 'Choose a project first', 'Yeni başlık': 'New title',
   'Yeniden adlandır': 'Rename', 'Görünenlerin hepsini seç': 'Select all shown', 'Seçilenleri sil': 'Delete selected', '{0} sohbet silinsin mi? Geri getirilemez. Proje dosyaları değişmez.': 'Delete {0} chats? This can\'t be undone. Project files stay as they are.',
   'İlk 200 sohbet gösteriliyor. Aramayla daralt.': 'Showing the first 200 chats. Narrow it down with search.', 'Başlık boş olamaz.': 'The title can\'t be empty.',
+  // Skills ekranı
+  'Kullanıcı klasörün ve {0} projesi': 'Your user folder and the {0} project', 'Kullanıcı klasörün. Proje skill’leri için bir proje seç.': 'Your user folder. Pick a project to see its skills.',
+  'Skill klasörleri okunuyor…': 'Reading skill folders…', 'Nereye': 'Where', '{0} (bütün projeler)': '{0} (all projects)', 'Eklenti': 'Plugin',
+  'Asistan bu skill’i kullanınca ne yapsın?': 'What should the assistant do when it uses this skill?', 'Oluştur': 'Create', 'Yenile': 'Refresh',
+  'Skill’ler ve asistanlar': 'Skills and assistants', 'Aç ve düzenle': 'Open and edit', 'Göster': 'Show', 'Kütüphaneye al': 'Add to library',
+  '{0} kütüphaneye alındı.': '{0} was added to the library.', 'Ek dosyalar ({0}) kütüphaneye girmez.': 'Extra files ({0}) are not stored in the library.',
+  '{0} skill’i {1} için silinsin mi? Klasör skill çöpüne taşınır.': 'Delete the {0} skill for {1}? The folder is moved to the skill trash.',
+  '{0} silindi. Geri almak için: {1}': '{0} was deleted. To restore it: {1}', 'Yeni ad (boşsa aynı ad)': 'New name (empty keeps the name)',
+  'Nereye kopyalansın?': 'Where should it be copied?', 'Aynı adlı skill varsa üzerine yaz (eskisi çöpe gider)': 'Overwrite a skill with the same name (the old one goes to the trash)',
+  'Kopyalandı:': 'Copied:', 'Klasördeki diğer dosyalar:': 'Other files in the folder:', 'Eklentiyle geldi, burada değiştirilemez. Düzenlemek için kopyala.': 'Came with a plugin and cannot be changed here. Copy it to edit.',
+  '{0} kaydedildi.': '{0} was saved.', 'Hiç skill bulunamadı. Yeni skill ile başla.': 'No skills found. Start with New skill.',
+  'Codex ve Antigravity projede .agents/skills klasörünü ortak okur. Kullanıcı skill’leri bütün projelerde, proje skill’leri yalnızca o projede görünür. Silinen skill çöpe taşınır.': 'Codex and Antigravity share the .agents/skills folder in a project. User skills appear in every project, project skills only in that project. Deleted skills go to the trash.',
+  'Skill’ler': 'Skills', 'Oluşturma, düzenleme, kopyalama, silme, kütüphane ve paketler Skills ekranında.': 'Create, edit, copy, delete, library and bundles are on the Skills screen.',
+  'Skills ekranını aç': 'Open the Skills screen', 'Kütüphane, paketler ve karşılaştırma': 'Library, bundles and comparison', 'Kütüphaneye yeni skill': 'New library skill',
+  'Kurmak için önce bir proje seç.': 'Pick a project before installing.', 'MCP, eklentiler ve Pano': 'MCP, plugins and Pano', 'Hangi asistanda hangi skill var; oluştur, kopyala, sil': 'Which assistant has which skill; create, copy, delete',
 };
 // En belirgin kalıp önce denenir.
 const EN_KALIP = Object.entries(EN).filter(([tr]) => tr.includes('{')).sort((a, b) => b[0].length - a[0].length);
