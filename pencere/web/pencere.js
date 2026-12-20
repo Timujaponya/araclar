@@ -1516,7 +1516,14 @@ async function kullanimAc(canli = false, isTur = '') {
   Object.assign(d, { ekran: 'kullanim', isGorunumu: canli === true, isAra: '', isTur, bekleyenFiltre: null, filtre: { gun: 0, ajan: '', yol: '' }, rapor: null });
   document.body.classList.remove('yan-acik');
   ciz(); el('govde').scrollTop = 0;
+  if (!canli) kotaYenile();
   await kullanimYukle();
+}
+// Asistana mesaj göndermeden hesap kotasını yeniden okur; yeni değerler 'kota' olayıyla gelir.
+async function kotaYenile() {
+  try { d.kotaHatalari = (await iste('kota_yenile')).hatalar || {}; }
+  catch (e) { d.kotaHatalari = { '': e.message }; }
+  if (d.ekran === 'kullanim' && !d.isGorunumu && d.rapor) kullanimCiz();
 }
 async function kullanimYukle(degisiklik = {}) {
   const sira = ++kullanimSira, filtre = { ...(d.bekleyenFiltre || d.filtre), ...degisiklik };
@@ -1610,7 +1617,7 @@ function kullanimCiz() {
     sec('gun', 'Dönem', [[0, 'Tüm zamanlar'], [1, 'Bugün'], [7, 'Son 7 gün'], [30, 'Son 30 gün'], [90, 'Son 90 gün']]),
     sec('ajan', 'Asistan', [['', 'Tüm asistanlar'], ...Object.keys(v.ajanlar).map(a => [a, ham(asistan(a).baslik)])]),
     sec('yol', 'Proje', [['', 'Tüm projeler'], ...Object.keys(v.projeler).map(y => [y, ham(projeAdi(y))])]),
-    h('button', { class: 'dugme', id: 'rapor-yenile', onclick: dene(() => kullanimYukle()) }, 'Yenile'));
+    h('button', { class: 'dugme', id: 'rapor-yenile', onclick: dene(() => Promise.all([kotaYenile(), kullanimYukle()])) }, 'Yenile'));
   const kart = (ad, ...icerik) => h('section', { class: 'bolum' }, h('h2', {}, ad), ...icerik);
   const not = (...metin) => h('div', { class: 'soluk kucuk' }, ...metin);
   const metrik = (ad, deger) => h('div', {}, not(ad), h('strong', {}, deger));
@@ -1676,7 +1683,8 @@ function kullanimCiz() {
     v.toplam ? h('div', { class: 'dagilim' }, dagilim('Asistanlar', v.ajanlar, a => asistan(a).baslik), dagilim('Projeler', v.projeler, projeAdi)) : '',
     v.toplam ? maliyet : '',
     kart('Hesap kotaları', not('Son bildirilen değerler tüm projeler içindir. Filtreler uygulanmaz.'),
-      kotalar.length ? kotalar : not('Asistanlar henüz kota bilgisi göndermedi.')));
+      kotalar.length ? kotalar : not('Asistanlar henüz kota bilgisi göndermedi.'),
+      Object.entries(d.kotaHatalari || {}).map(([a, m]) => not(a ? ham(asistan(a).baslik) : '', a ? ' · ' : '', ham(m)))));
   if (odak && kutu.contains(el(odak))) el(odak).focus({ preventScroll: true });
 }
 

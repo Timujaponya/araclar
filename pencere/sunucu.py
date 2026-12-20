@@ -388,6 +388,7 @@ def calistir(klasor, kayit, adres, guvenli=False, hedef=""):
     merkez = Merkez(klasor, guvenli=guvenli)
     sunucu = Sunucu(merkez)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    merkez.kota_yoklamasini_baslat()
     if gun := merkez.ayar_oku()["saklama_gun"]:
         merkez.eski_sohbetleri_temizle(gun)
     kayit_yaz(kayit, {"port": sunucu.server_port, "anahtar": sunucu.anahtar})

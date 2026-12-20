@@ -263,7 +263,7 @@ Sol menüden **Kullanım**’ı aç veya **Ctrl+K** ile ara. Dönem, asistan ve 
 
 En az iki asistan kullandıysan **Asistan başına günlük istekler** grafikleri aynı ölçekte yan yana görünür. **Tüm zamanlar** saklanan sohbetlerin tamamını, altındaki grafik son 30 günü gösterir. Tarihi bilinmeyen eski turlar yalnızca toplamda yer alır. Sohbet silinince ona ait sayılar da düşer. Yeni sohbet dallarına kopyalanan geçmiş ikinci kez sayılmaz.
 
-**Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur. Sağlayıcının son kotası yeni bilgi geldiğinde güncellenir.
+**Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur ve kotayı okuyabilen asistanlardan güncel bilgiyi ister; bu modele mesaj göndermez, kota harcamaz. Art arda basışlarda aynı asistana 30 saniyede bir sorulur. Claude’un kotası pencere açıkken beş dakikada bir de okunur; Claude Code’un bilgisayardaki oturum anahtarı kullanılır. Anahtarın süresi geçmişse ya da dosyada değilse (macOS anahtar zinciri) son bilgi kalır, okunamama nedeni kartın altında yazar ve Claude bir kez yanıt verince güncellenir.
 
 **Ayarlar** içinde bir bölüm seçebilir veya tüm bölümlerde arayabilirsin. Örneğin `gorunum` ile Görünüm’e, `saklama` ile Kayıtlar’a ulaşabilirsin.
 

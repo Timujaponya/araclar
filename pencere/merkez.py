@@ -365,7 +365,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
                 "gecis_ozeti", "durum_satiri", "test_ozeti", "ara", "istem_yaz", "proje_bilgi_oku", "proje_bilgi_yaz",
                 "acilis_dogrula", "rapor", "karne", "pano_gorunumu", "git_yardimci", "ortak_not_oku", "ortak_not_yaz",
                 "kart_islem", "asistan_oner", "dal_ac", "duzenle_gonder", "geri_al_onizle", "denetim_gecmisi",
-                "gecici_izinleri_iptal", "hata_raporu_paketle", "proje_yeniden_bagla", "dosya_ara", "kota_gecmisi", "kullanim", "is_durumu", "yerel_denetle",
+                "gecici_izinleri_iptal", "hata_raporu_paketle", "proje_yeniden_bagla", "dosya_ara", "kota_gecmisi", "kota_yenile", "kullanim", "is_durumu", "yerel_denetle",
                 "proje_ekrani", "kayip_projeler", "rol_sec", "vscode_ac", "coklu_sor", "ek_yukle", "ek_sil", "ek_oku", "taslak_bilgi", "test_calistir",
                 "gorsel_fark", "yedek_al", "yedek_yukle", "yedek_vazgec", "is_planlari", "is_bol", "is_plani_kaydet",
                 "is_parcasi_basla", "is_parcasi_bitti", "is_plani_sil", "kapsam", "sinanabilir", "testi_sina", "sinamayi_durdur",
@@ -393,6 +393,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
         self.arac_onbellek, self.skill_satirlari = {}, []
         self.yerel_olcum = {}
         self.canlilar, self.oturumlar, self.kotalar = {}, {}, {}
+        self.kota_okunan = {}  # ajan -> son kota_oku denemesi (monotonic); sık istekleri birleştirir
         self.coklular, self.testler, self.sinamalar = {}, {}, {}  # birkaç asistana sorulan sohbetler; çalışan test süreçleri
         self.gecici_izinler = {}
         self.temizlik_iptal, self.temizlik_adaylari = threading.Event(), {}
@@ -1433,9 +1434,63 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
             return devam
         if not c.kota_geldi and "kota" in ADAPTORLER[c.ajan].ozellikler():  # akışta bildirmeyen asistan
             try:
-                self._kota(c.ajan, oturum_ac(c.ajan, c.kok, kayit=self.klasor).kota_oku())
+                self._kota_oku(c.ajan, c.kok)
             except Exception:
                 pass  # kota bilgisi yardımcıdır, sohbeti etkilemez
+
+    KOTA_EN_SIK = 30  # saniye; Yenile'ye art arda basılınca asistana yeniden sorulmaz
+
+    def _kota_oku(self, ajan, kok=None):
+        """Asistana mesaj göndermeden hesabın kotasını okur ve yayınlar."""
+        with self.kilit:
+            self.kota_okunan[ajan] = time.monotonic()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici, \
+                oturum_ac(ajan, kok or gecici, mod="planla", kayit=gecici) as oturum:
+            kotalar = oturum.liste("kota")
+        self._kota(ajan, kotalar)
+        return kotalar
+
+    def kota_yenile(self, ajan="", zorla=False):
+        """Kotayı okuyabilen asistanlardan güncel bilgiyi ister (Yenile düğmesi). Okunamayan asistan son bilgisini korur."""
+        adaylar = [a for a in gorunenler() if (not ajan or a == ajan) and "kota" in ADAPTORLER[a].ozellikler()
+                   and shutil.which(ADAPTORLER[a].KOMUT)]
+        simdi = time.monotonic()
+        with self.kilit:
+            adaylar = [a for a in adaylar if zorla or simdi - self.kota_okunan.get(a, -1e9) >= self.KOTA_EN_SIK]
+
+        def oku(a):
+            try:
+                self._kota_oku(a)
+                return a, ""
+            except Exception as hata:  # kota bilgisi yardımcıdır
+                return a, str(hata) or type(hata).__name__
+        hatalar = {}
+        if adaylar:
+            with ThreadPoolExecutor(len(adaylar)) as havuz:
+                hatalar = {a: h for a, h in havuz.map(oku, adaylar) if h}
+        with self.kilit:
+            return {"kotalar": dict(self.kotalar), "okunan": adaylar, "hatalar": hatalar}
+
+    def kota_yoklamasini_baslat(self):
+        """Pencere açıkken KOTA_ARALIGI tanımlı asistanların kotasını düzenli okur (Claude: 5 dk)."""
+        yoklananlar = [a for a in gorunenler() if ADAPTORLER[a].KOTA_ARALIGI > 0 and "kota" in ADAPTORLER[a].ozellikler()]
+        if not yoklananlar:
+            return
+
+        def dongu():
+            while self.acik and not self.kapaniyor:
+                simdi = time.monotonic()
+                for a in yoklananlar:
+                    with self.kilit:
+                        son, mesgul = self.kota_okunan.get(a, -1e9), any(c.ajan == a for c in self.canlilar.values())
+                    if mesgul or simdi - son < ADAPTORLER[a].KOTA_ARALIGI or not shutil.which(ADAPTORLER[a].KOMUT):
+                        continue  # çalışan asistan kotayı yanıtla birlikte bildirir
+                    try:
+                        self._kota_oku(a)
+                    except Exception:
+                        pass
+                time.sleep(30)
+        threading.Thread(target=dongu, daemon=True, name="kota-yoklama").start()
 
     def _kota(self, ajan, kotalar):
         if not kotalar:

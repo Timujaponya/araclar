@@ -186,3 +186,9 @@
 - Change: PR 7'deki otomatik onay bu tasarıma taşındı (`yardimci.oto_onay_engeli`, `Merkez._izin`, Ayarlar). Codex silmeyi `Izin.silme` ile bildiriyor. Veri gönderen `curl` komutları da onay bekliyor. Otomatik dağıtım testindeki zamanlama yarışı giderildi. 303 Python testi (31 atlanan) ve 26 JavaScript testi geçti.
 - Logic: Arda tasarımda PR 6'yı, telefon kontrolünde `mobil.py` çözümünü seçti. Bu yüzden PR 7'nin `telefon.py` dosyası ve PR 8 alınmadı.
 - Debt: Gerçek asistanlarla ve gerçek telefonla denenmedi. Bir betiğin içinde ne yaptığı ve tarayıcıdaki tıklamanın sonucu görülemez.
+
+### [2026-12-20] Claude kotası Yenile ile güncelleniyor
+
+- Change: Claude adaptörüne `kota_oku` eklendi (hesap kullanım uç noktası, modele mesaj yok). Merkezde `kota_yenile` işlemi ve Claude için beş dakikalık yoklama var; Kullanım ekranı açılınca ve **Yenile**'ye basınca kota istenir, okunamama nedeni Hesap kotaları kartında görünür. Sohbet bitiminde akışta kota bildirmeyen asistanın okuması artık oturumu açarak yapılıyor (önceden Codex'te sessizce başarısız oluyordu). Bütün Python testleri ve 2 JavaScript testi geçti.
+- Logic: Claude kotayı yalnızca yanıt akışında (`rate_limit_event`) bildiriyordu; Yenile yalnızca SQLite'taki son ölçümü yeniden gösterdiği için, Araçlar dışında kullanılan Claude'un kotası saatlerce eski kalabiliyordu.
+- Debt: Uç nokta belgelenmemiş ve sık sorguda 429 dönebilir; aralık bu yüzden 5 dakika. macOS'ta anahtar zincirindeki oturum okunmaz. Gerçek hesapla Windows'ta denenmedi.
