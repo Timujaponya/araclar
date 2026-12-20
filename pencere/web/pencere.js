@@ -493,7 +493,8 @@ function degisenKarti(oge, tur, son) {
     ['Genel', 'Hata riski', 'Test kapsamı', 'Performans', 'Erişilebilirlik'].map(ad => h('option', {}, ad)));
   return h('section', { class: 'kart', 'data-atla': 'fark' }, h('div', { class: 'kart-ust' },
     h('span', { class: 'durum' }, simge('tamam'), h('span', {}, h('strong', {}, oge.geri_alindi ? 'Geri alındı' : 'Değişti'), ' ', oge.sayi === 1 ? oge.dosyalar[0] : `${oge.sayi} dosya`)),
-    oge.geri && !oge.geri_alindi ? h('button', { type: 'button', class: 'dugme', disabled: !!canli(), onclick: dene(() => geriAl(tur.no, son)) }, son ? (oge.geri_alinan ? 'Kalanları geri al' : 'Geri al') : 'Bu yanıttan öncesine dön') : null),
+    oge.geri && !oge.geri_alindi ? h('button', { type: 'button', class: 'dugme', disabled: !!canli(), onclick: dene(() => geriAl(tur.no, son)) }, son ? (oge.geri_alinan ? 'Kalanları geri al' : 'Geri al') : 'Bu yanıttan öncesine dön') : null,
+    oge.yinele ? h('button', { type: 'button', class: 'dugme', disabled: !!canli(), title: 'Geri almayı iptal et, değişiklikleri yeniden uygula', onclick: dene(async () => { await iste('yinele', { no: d.no, tur: tur.no }); tost('Değişiklikler yeniden uygulandı'); }) }, 'Yinele') : null),
     oge.geri && !oge.geri_alindi && son && oge.sayi > 1 && oge.sayi === oge.dosyalar.length ? dosyaSecimi(oge, tur) : null,
     oge.sayi > 1 ? h('div', { class: 'metin soluk' }, oge.dosyalar.join(', ') + (oge.sayi > oge.dosyalar.length ? ' …' : '')) : null,
     d.vscode && tur.no && !oge.geri_alindi ? h('details', { class: 'metin' }, h('summary', {}, 'VS Code’da farkı aç'),
@@ -521,8 +522,12 @@ async function geriAl(tur, son, dosyalar) {
   const elle = Object.entries(degisen).filter(([y]) => dosyalar ? dosyalar.includes(y) : !kalan.includes(y));
   if (elle.length) throw new Error('Sonradan düzenlenen dosya var, hiçbirine dokunulmadı: ' +
     elle.slice(0, 3).map(([y, s]) => `${y} (satır ${s.slice(0, 5).join(', ')}${s.length > 5 ? ' …' : ''})`).join(', ') + '. Diğer dosyaları seçerek geri alabilirsin.');
-  await iste('geri_al', { no, tur, ...(dosyalar ? { dosyalar } : {}) });
-  tost('Geri alındı');
+  const sonuc = await iste('geri_al', { no, tur, ...(dosyalar ? { dosyalar } : {}) });
+  const kutu = el('mesaj');
+  if (son && sonuc.mesaj && d.no === no && kutu && !kutu.value.trim()) {  // OpenCode'daki gibi: isteği düzenleyip yeniden göndermek için
+    kutu.value = sonuc.mesaj; kutu.dispatchEvent(new Event('input')); kutu.focus();
+    tost('Geri alındı. İsteğin yazma kutusuna kondu.');
+  } else tost('Geri alındı');
 }
 const resimler = {};
 function resimKarti(oge) {

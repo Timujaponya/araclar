@@ -381,7 +381,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
                 "organizator_basla", "organizator_ozet", "plan_dagit", "plan_oneri_ekle", "plan_parca_sil",
                 "dis_sohbetler", "dis_sohbet_oku", "dis_sohbet_al", "sohbet_adlandir", "servis_baslat",
                 "talimat_sablonlari_oku", "talimat_sablon_yaz", "talimat_sablon_sil", "talimat_ayar_yaz", "talimat_projeye_kur",
-                "git_analiz", "git_analiz_commit", "git_analiz_fetch") + KuralEk.ISLEMLER
+                "git_analiz", "git_analiz_commit", "git_analiz_fetch", "yinele") + KuralEk.ISLEMLER
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
@@ -1923,18 +1923,62 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
                 if dosyalar is None and len(turlar) == 1 and turlar[0][2].get("geri_alinan"):  # önce bir kısmı seçilip geri alınmış
                     o, s = json.loads(turlar[0][0]["once"]), json.loads(turlar[0][0]["sonra"])
                     dosyalar = sorted(set(gerial.degisenler(r["yol"], o, s)[0]) - set(turlar[0][2]["geri_alinan"]))
+                oncesi = gerial.goruntu(r["yol"])
                 yollar = gerial.geri_al(r["yol"], *gerial.zincir([(json.loads(t["once"]), json.loads(t["sonra"])) for t, _, _ in turlar]),
                                         secilen=dosyalar)
+                sonrasi = gerial.goruntu(r["yol"])
             except (OSError, RuntimeError, ValueError) as hata:
                 raise Hata(str(hata)) from hata
             self._durumu_yaz(no, **{"not": "(Not: Şu dosyalardaki değişiklikleri kullanıcı geri aldı: " + ", ".join(yollar[:20]) + ")"})
+            degisen = turlar if dosyalar is None else turlar[:1]
+            if oncesi and sonrasi:  # Yinele için: geri almadan önceki ve sonraki hal, kartların eski işaretleri
+                turlar[0][2]["yinele"] = {"once": oncesi, "sonra": sonrasi, "dosyalar": yollar, "kartlar": {
+                    str(t["id"]): {k: o.get(k) for k in ("geri_alindi", "geri_alinan")} for t, _, o in degisen}}
             with self.db:
-                for t, ogeler, oge in turlar if dosyalar is None else turlar[:1]:
+                for t, ogeler, oge in degisen:
                     if dosyalar is not None:
                         oge["geri_alinan"] = sorted({*oge.get("geri_alinan", []), *yollar})
                     if dosyalar is None or len(oge["geri_alinan"]) >= oge["sayi"]:
                         oge["geri_alindi"] = True
                     self.db.execute("UPDATE tur SET ogeler=? WHERE id=?", (json.dumps(ogeler, ensure_ascii=False), t["id"]))
+        self.yayinla(tur="sohbet", sohbet=no)
+        return {"dosyalar": yollar, "mesaj": turlar[0][0]["mesaj"] if dosyalar is None else None}
+
+    def yinele(self, no, tur):
+        """Son geri almayı iptal eder: dosyalar geri almadan önceki haline döner (OpenCode'un /redo'su)."""
+        with self.kilit:
+            r = self._satir(no)
+            satir = self.db.execute("SELECT ogeler FROM tur WHERE sohbet=? AND id=?", (no, tur)).fetchone()
+            ogeler = json.loads(satir["ogeler"]) if satir else []
+            oge = next((o for o in ogeler if o["tur"] == "degisen"), None)
+            if not oge or not oge.get("yinele"):
+                raise Hata("Yinelenecek bir geri alma yok.")
+            if any(c.kok.resolve() == Path(r["yol"]).resolve() for c in self.canlilar.values()):
+                raise Hata("Bu klasörde bir asistan çalışıyor. Bitmesini bekle.")
+            y = oge.pop("yinele")
+            try:
+                yollar = gerial.geri_al(r["yol"], y["once"], y["sonra"], secilen=y["dosyalar"])
+            except (OSError, RuntimeError, ValueError) as hata:
+                raise Hata(str(hata)) from hata
+            self._durumu_yaz(no, **{"not": "(Not: Kullanıcı geri almayı iptal etti, şu dosyalar yeniden değişti: " + ", ".join(yollar[:20]) + ")"})
+            with self.db:
+                for kimlik, eski in y["kartlar"].items():
+                    if int(kimlik) == tur:
+                        hedef = ogeler
+                    else:
+                        s = self.db.execute("SELECT ogeler FROM tur WHERE sohbet=? AND id=?", (no, int(kimlik))).fetchone()
+                        if not s:
+                            continue
+                        hedef = json.loads(s["ogeler"])
+                    kart = next(o for o in hedef if o["tur"] == "degisen")
+                    for k, v in eski.items():
+                        if v is None:
+                            kart.pop(k, None)
+                        else:
+                            kart[k] = v
+                    if int(kimlik) != tur:
+                        self.db.execute("UPDATE tur SET ogeler=? WHERE id=?", (json.dumps(hedef, ensure_ascii=False), int(kimlik)))
+                self.db.execute("UPDATE tur SET ogeler=? WHERE id=?", (json.dumps(ogeler, ensure_ascii=False), tur))
         self.yayinla(tur="sohbet", sohbet=no)
         return {"dosyalar": yollar}
 
