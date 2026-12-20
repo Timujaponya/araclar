@@ -6,12 +6,17 @@
 <meta name="color-scheme" content="light dark">
 <title>Araçlar</title>
 <link rel="stylesheet" href="pencere.css">
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2040%2040%27%3E%3Crect%20width%3D%2740%27%20height%3D%2740%27%20rx%3D%2711%27%20fill%3D%27%23ff7946%27%2F%3E%3Cpath%20d%3D%27M5%2031%2017%208h7L12%2031zm10%200%203.8-7H25l-3.1-6.2%203.7-7.1L36%2031z%27%20fill%3D%27%23161d22%27%2F%3E%3Cpath%20d%3D%27m15%2031%203.8-7H25l3.4%207z%27%20fill%3D%27%23fff1d5%27%2F%3E%3C%2Fsvg%3E">
 <script src="en.js" defer></script>
 <script src="pencere.js" defer></script>
 </head>
 <body>
 <svg hidden>
+<symbol id="i-nabiz" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+<symbol id="i-devam" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 5v5h5M11 9l4 3-4 3z"/></symbol>
+<symbol id="i-kalkan" viewBox="0 0 24 24"><path d="M12 2 3.5 6v6c0 4.5 4 8 8.5 10 4.5-2 8.5-5.5 8.5-10V6zM12 8v4m0 4h.01"/></symbol>
+<symbol id="i-telefon" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+<symbol id="i-ajanlar" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 3v4M8 12v2m8-2v2"/></symbol>
 <symbol id="i-klasor" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
 <symbol id="i-arti" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-asagi" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
@@ -32,16 +37,18 @@
 <symbol id="i-kopyala" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
 </svg>
 <nav id="yan" aria-label="Sohbetler">
+<button type="button" id="marka" class="marka" aria-label="Genel bakış"><span class="amblem" aria-hidden="true"></span><strong translate="no">Araçlar</strong></button>
 <div class="konumlu"><button type="button" id="proje" class="proje" aria-haspopup="true" aria-expanded="false"></button><div id="proje-menu" class="menu asagi" hidden></div></div>
-<button type="button" id="panel" class="satir"><svg aria-hidden="true"><use href="#i-panel"/></svg>Genel bakış</button>
-<button type="button" id="gorevler" class="satir"><svg aria-hidden="true"><use href="#i-gorev"/></svg>Görevler</button>
 <div class="yan-ust">
 <button type="button" id="yeni" class="dugme sola"><svg aria-hidden="true"><use href="#i-arti"/></svg>Yeni sohbet</button>
 <button type="button" id="ara" class="dugme" aria-label="Ara ve çalıştır" aria-haspopup="dialog" aria-keyshortcuts="Control+k" title="Ara ve çalıştır (Ctrl+K)"><svg aria-hidden="true"><use href="#i-ara"/></svg></button>
 </div>
 <p id="yan-bos" class="soluk" hidden>Sohbetlerin proje seçince burada listelenir.</p>
 <div id="sohbetler"></div>
-<div class="yan-alt"><button type="button" id="proje-ekrani" class="satir"><svg aria-hidden="true"><use href="#i-klasor"/></svg>Proje</button>
+<div class="yan-alt">
+<button type="button" id="panel" class="satir"><svg aria-hidden="true"><use href="#i-panel"/></svg>Genel bakış</button>
+<button type="button" id="gorevler" class="satir"><svg aria-hidden="true"><use href="#i-gorev"/></svg>Görevler</button>
+<button type="button" id="proje-ekrani" class="satir"><svg aria-hidden="true"><use href="#i-klasor"/></svg>Proje</button>
 <button type="button" id="araclar" class="satir"><svg aria-hidden="true"><use href="#i-kutu"/></svg>Araçlar</button>
 <button type="button" id="kullanim" class="satir"><svg aria-hidden="true"><use href="#i-kullanim"/></svg>Kullanım</button>
 <button type="button" id="ayarlar" class="satir"><svg aria-hidden="true"><use href="#i-ayar"/></svg>Ayarlar</button></div>
@@ -82,6 +89,11 @@
 <section id="hata-ozeti" class="kart" aria-label="Son test veya derleme hatası" hidden></section>
 <section id="soru" class="kart acik" aria-label="Onay gerekiyor" hidden></section>
 <div class="kutu">
+<div class="yazma-ust">
+<button type="button" id="dosya-kisayol" class="yazma-kisayol"><span aria-hidden="true">@</span>Dosya</button>
+<button type="button" id="skill-kisayol" class="yazma-kisayol"><span aria-hidden="true">/</span>Skill</button>
+<span id="yazma-hal" role="status" hidden></span>
+</div>
 <div id="skill-menu" class="menu" hidden></div>
 <div id="ajan-menu" class="menu" hidden></div><div id="mod-menu" class="menu" hidden></div>
 <p id="bilgi" role="status" hidden></p>

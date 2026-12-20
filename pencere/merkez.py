@@ -391,6 +391,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
         self.tarayici = Tarayici(self.klasor)
         self.tarayici_sahibi = None  # tarayıcıyı en son kullanan sohbet; ekran görüntüleri ona gider
         self.arac_onbellek, self.skill_satirlari = {}, []
+        self.kota_sorgusu = threading.Lock()
         self.yerel_olcum = {}
         self.canlilar, self.oturumlar, self.kotalar = {}, {}, {}
         self.kota_okunan = {}  # ajan -> son kota_oku denemesi (monotonic); sık istekleri birleştirir
@@ -1434,61 +1435,59 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
             return devam
         if not c.kota_geldi and "kota" in ADAPTORLER[c.ajan].ozellikler():  # akışta bildirmeyen asistan
             try:
-                self._kota_oku(c.ajan, c.kok)
+                with oturum_ac(c.ajan, c.kok, kayit=self.klasor) as oturum:
+                    self._kota(c.ajan, oturum.kota_oku())
             except Exception:
                 pass  # kota bilgisi yardımcıdır, sohbeti etkilemez
 
-    KOTA_EN_SIK = 30  # saniye; Yenile'ye art arda basılınca asistana yeniden sorulmaz
-
-    def _kota_oku(self, ajan, kok=None):
-        """Asistana mesaj göndermeden hesabın kotasını okur ve yayınlar."""
-        with self.kilit:
-            self.kota_okunan[ajan] = time.monotonic()
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici, \
-                oturum_ac(ajan, kok or gecici, mod="planla", kayit=gecici) as oturum:
-            kotalar = oturum.liste("kota")
-        self._kota(ajan, kotalar)
-        return kotalar
-
-    def kota_yenile(self, ajan="", zorla=False):
-        """Kotayı okuyabilen asistanlardan güncel bilgiyi ister (Yenile düğmesi). Okunamayan asistan son bilgisini korur."""
-        adaylar = [a for a in gorunenler() if (not ajan or a == ajan) and "kota" in ADAPTORLER[a].ozellikler()
-                   and shutil.which(ADAPTORLER[a].KOMUT)]
-        simdi = time.monotonic()
-        with self.kilit:
-            adaylar = [a for a in adaylar if zorla or simdi - self.kota_okunan.get(a, -1e9) >= self.KOTA_EN_SIK]
-
-        def oku(a):
+    def kota_yenile(self):
+        """Canlı sohbet kanalını kullanmadan her hesabı bir kere sorgula."""
+        def oku(ajan):
+            if "kota" not in ADAPTORLER[ajan].ozellikler():
+                return "akis"
+            with self.kilit:
+                self.kota_okunan[ajan] = time.monotonic()
             try:
-                self._kota_oku(a)
-                return a, ""
-            except Exception as hata:  # kota bilgisi yardımcıdır
-                return a, str(hata) or type(hata).__name__
-        hatalar = {}
-        if adaylar:
-            with ThreadPoolExecutor(len(adaylar)) as havuz:
-                hatalar = {a: h for a, h in havuz.map(oku, adaylar) if h}
-        with self.kilit:
-            return {"kotalar": dict(self.kotalar), "okunan": adaylar, "hatalar": hatalar}
+                with oturum_ac(ajan, self.klasor, kayit=self.klasor) as oturum:
+                    sonuc = oturum.kota_oku()
+            except Exception:
+                return "hata"
+            if not sonuc:
+                return "hata"
+            self._kota(ajan, sonuc)
+            return "ok"
+
+        if not self.kota_sorgusu.acquire(blocking=False):
+            raise Hata("Kota sorgusu zaten sürüyor.")
+        try:
+            ajanlar = [a for a in gorunenler() if not ADAPTORLER[a].YEREL and shutil.which(ADAPTORLER[a].KOMUT)]
+            with ThreadPoolExecutor(max_workers=4) as havuz:
+                return dict(zip(ajanlar, havuz.map(oku, ajanlar)))
+        finally:
+            self.kota_sorgusu.release()
 
     def kota_yoklamasini_baslat(self):
-        """Pencere açıkken KOTA_ARALIGI tanımlı asistanların kotasını düzenli okur (Claude: 5 dk)."""
+        """Pencere açıkken KOTA_ARALIGI tanımlı asistanların kotasını mesaj göndermeden düzenli okur (Claude: 5 dk)."""
         yoklananlar = [a for a in gorunenler() if ADAPTORLER[a].KOTA_ARALIGI > 0 and "kota" in ADAPTORLER[a].ozellikler()]
         if not yoklananlar:
             return
 
         def dongu():
             while self.acik and not self.kapaniyor:
-                simdi = time.monotonic()
                 for a in yoklananlar:
                     with self.kilit:
                         son, mesgul = self.kota_okunan.get(a, -1e9), any(c.ajan == a for c in self.canlilar.values())
-                    if mesgul or simdi - son < ADAPTORLER[a].KOTA_ARALIGI or not shutil.which(ADAPTORLER[a].KOMUT):
+                    if mesgul or time.monotonic() - son < ADAPTORLER[a].KOTA_ARALIGI or not shutil.which(ADAPTORLER[a].KOMUT):
                         continue  # çalışan asistan kotayı yanıtla birlikte bildirir
+                    with self.kilit:
+                        self.kota_okunan[a] = time.monotonic()
                     try:
-                        self._kota_oku(a)
+                        with oturum_ac(a, self.klasor, kayit=self.klasor) as oturum:
+                            sonuc = oturum.kota_oku()
+                        if sonuc:
+                            self._kota(a, sonuc)
                     except Exception:
-                        pass
+                        pass  # kota bilgisi yardımcıdır; okunamazsa son ölçüm korunur
                 time.sleep(30)
         threading.Thread(target=dongu, daemon=True, name="kota-yoklama").start()
 
@@ -1503,10 +1502,12 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
             with self.db:
                 self.db.execute("DELETE FROM kota_gecmisi WHERE zaman<?", (zaman - 90 * 86400,))
                 for k in kotalar:
-                    son = self.db.execute("SELECT kullanilan FROM kota_gecmisi WHERE ajan=? AND ad=? ORDER BY id DESC LIMIT 1",
+                    son = self.db.execute("SELECT id,kullanilan FROM kota_gecmisi WHERE ajan=? AND ad=? ORDER BY id DESC LIMIT 1",
                                           (ajan, k.ad)).fetchone()
-                    if son and son[0] == int(k.kullanilan):
-                        continue  # yalnızca değişimler saklanır
+                    if son and son["kullanilan"] == int(k.kullanilan):
+                        self.db.execute("UPDATE kota_gecmisi SET zaman=?, yenilenme=? WHERE id=?",
+                                        (zaman, int(k.yenilenme or 0), son["id"]))
+                        continue  # Aynı yüzde için son doğrulama zamanını sakla.
                     self.db.execute(
                         "INSERT INTO kota_gecmisi(ajan, ad, kullanilan, yenilenme, zaman) VALUES (?,?,?,?,?)",
                         (ajan, k.ad, int(k.kullanilan), int(k.yenilenme or 0), zaman),

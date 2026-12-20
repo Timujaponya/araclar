@@ -368,29 +368,36 @@ class MerkezTestleri(Temel):
             self.assertEqual(m.sohbet(no)["ajan"], "sahte")
 
     def test_kota_yenile(self):
-        class Okuyan(Ikinci):
-            KOMUT, KANALSIZ, KOTA_ARALIGI = Path(sys.executable).name, ("kota",), 300
-            okuma = 0
-
-            def kota_oku(self):
-                type(self).okuma += 1
-                if type(self).okuma > 2:
-                    raise RuntimeError("okunamadı")
-                return [Kota("5 saat", 10 * type(self).okuma, 99)]
-        for hedef in ("pencere.merkez.ADAPTORLER", "asistanlar.ADAPTORLER"):
-            yama = patch.dict(hedef, {"okuyan": Okuyan})
-            yama.start()
-            self.addCleanup(yama.stop)
         m = self.ac()
-        kuyruk = m.abone()
-        y = m.kota_yenile()
-        self.assertEqual((y["okunan"], y["kotalar"]["okuyan"][0]["kullanilan"], y["hatalar"]), (["okuyan"], 10, {}))
-        self.assertEqual(kuyruk.get(timeout=5)["tur"], "kota")
-        self.assertEqual(m.kota_yenile()["okunan"], [])  # art arda basış asistana yeniden sormaz
-        self.assertEqual(m.kota_yenile(ajan="okuyan", zorla=True)["kotalar"]["okuyan"][0]["kullanilan"], 20)
-        y = m.kota_yenile(zorla=True)
-        self.assertEqual((y["hatalar"], y["kotalar"]["okuyan"][0]["kullanilan"]), ({"okuyan": "okunamadı"}, 20))  # eski bilgi korunur
-        self.assertEqual(m.kota_gecmisi(ajan="okuyan")["kayitlar"][-1]["kullanilan"], 20)
+        class Okuyan(Sahte):
+            def kota_oku(self):
+                return [Kota("Hafta", 30, 500)]
+        with patch.dict(merkez.ADAPTORLER, {"sahte": Okuyan}), patch("pencere.merkez.shutil.which", return_value="python"):
+            self.assertEqual(m.islem("kota_yenile", {}), {"sahte": "ok", "ikinci": "akis"})
+            m.db.execute("UPDATE kota_gecmisi SET zaman=zaman-100, yenilenme=0")
+            m.kota_yenile()
+            son = merkez.son_kota_olcumleri(m.db)["sahte"][0]
+            self.assertEqual(son["yenilenme"], 500)
+            self.assertEqual(son["okundu"], m.kotalar["sahte"][0]["okundu"])
+            with patch.object(Okuyan, "kota_oku", side_effect=RuntimeError):
+                self.assertEqual(m.kota_yenile()["sahte"], "hata")
+            self.assertEqual(son, merkez.son_kota_olcumleri(m.db)["sahte"][0])
+            self.assertFalse(Sahte.gelen)
+
+    def test_kota_yoklamasi(self):
+        m = self.ac()
+        class Okuyan(Sahte):
+            KOTA_ARALIGI = 300
+            def kota_oku(self):
+                return [Kota("5 saat", 12, 99)]
+        with patch.dict(merkez.ADAPTORLER, {"sahte": Okuyan}), patch("pencere.merkez.shutil.which", return_value="python"):
+            kuyruk = m.abone()
+            m.kota_yoklamasini_baslat()
+            while (olay := kuyruk.get(timeout=5))["tur"] != "kota":
+                pass
+            self.assertEqual(m.kotalar["sahte"][0]["kullanilan"], 12)
+            self.assertIn("sahte", m.kota_okunan)  # aralık dolmadan yeniden sorulmaz
+            self.assertFalse(Sahte.gelen)  # asistana mesaj gönderilmedi
 
     def test_kota_ve_plan(self):
         m = self.ac()

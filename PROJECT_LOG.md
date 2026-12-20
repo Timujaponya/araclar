@@ -4,13 +4,13 @@
 
 | Alan | Kaynak ve görev |
 |---|---|
-| Başlatma | `araclar.py` menü, doktor ve terminal raporları, `ortak_menu.py` ortak ekranlar, `kur.py` kurulum |
+| Başlatma | `tools/surumler/secici.py` ortak test, iş dalları ve eski sürümlerin konsolsuz Git sorguları, `araclar.py` menü, doktor ve terminal raporları, `ortak_menu.py` ortak ekranlar, `kur.py` kurulum |
 | Git ve projeler | `pano/cekirdek.py`, `komutlar.py`, `arayuz.py`, `ekranlar.py`, `gitislem.py`, `gitekran.py` |
 | Skills | `pano/skill.py` kütüphane ve kurulum, `pano/skill_ekrani.py` seçimler |
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `ollama.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (genel bakış, görev kuyruğu, sohbet, mobil kontrol, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
+| Sohbet | `pencere/merkez.py` hesap kotası yenileme, `pencere/web/pencere.js` proje seçimini kaldırma, şeffaf asistan logoları, seçim kontrolleri ve nötr durum metinleri ve hesap bazlı kota grupları,, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (Araçlar simgesi ve tema renkleri, genel bakış, görev kuyruğu, sohbet ve yazma kısayolları, kategorili ayarlar, mobil eşleştirme ve onaylar, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
 | Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
@@ -187,6 +187,54 @@
 - Logic: Arda tasarımda PR 6'yı, telefon kontrolünde `mobil.py` çözümünü seçti. Bu yüzden PR 7'nin `telefon.py` dosyası ve PR 8 alınmadı.
 - Debt: Gerçek asistanlarla ve gerçek telefonla denenmedi. Bir betiğin içinde ne yaptığı ve tarayıcıdaki tıklamanın sonucu görülemez.
 
+### [2026-12-20] Sohbet, ayarlar ve mobil arayüz revizyonu
+
+- Change: PR 10 üstünde simge şeridi ve tema renkleri uyarlandı. Dosya ve skill kısayolları, işlem durumu, ayarlarda kategori gezinmesi ve telefon eşleştirme düzeni yenilendi.
+- Logic: Beceri seçimi taslağı korur. Onay isteği simge ve başlıkla vurgulanır. Durdur ve Gönder ayrı renk ve etiketlerle gösterilir. 27 JS ve Edge testi ile 32 Python testi geçti. Kurulum dosyaları doğrulandı. Geçici sunucuda dosya menüsü, organizatör ve ayar araması açıldı.
+- Debt: Mobil kontrol 360 piksel genişliğinde Edge ile sınandı. Gerçek telefonda denenmedi. Açık masaüstü oturumu kesilmedi.
+
+### [2026-12-20] Araçlar görsel kimliği
+
+- Change: Araçlar işareti, bakır vurgu renkleri, açık ve koyu yüzeyler, ana ekran çizimi ve simgeli durum sayaçları eklendi.
+- Logic: Durumlar metin ve simgelerle ayrılır. Yüksek karşıtlıkta çizim gizlenir. 27 JavaScript ve Edge testi geçti. Windows kurulumundaki altı web dosyası kaynakla eşleşti. Geçici projede iki tema ve gezinme denendi.
+- Debt: Mobil ekranlar Edge üzerinde sınandı. Fiziksel telefon testi yapılmadı.
+
+### [2026-12-20] Prod ve test ayrımı
+
+- Özgün temalar main üzerinde. Test dalında ayarlar ve genel bakış üzerindeki tekrarlı kutular azaltıldı.
+- Windows seçicisi, dal başına profil ve test penceresinden dal değiştirme eklendi.
+- Test profili, asistan hesabını veya proje dosyalarını yalıtmaz. Yeni sunucu sürümlerinde profil yolu eşlemesi kontrol edilmeli.
+
+### [2026-12-20] Ortak test sürümü ve kota yenileme
+
+- Change — Ortak test tabanı, proje seçimini kaldırma, panel ve kullanım ekranlarından elle kota okuma eklendi.
+- Logic — Proje kaydını silmeden seçimi temizle. Aynı yüzde tekrar ölçülürse son doğrulama zamanını güncelle.
+- Debt — Claude kotası yalnız sohbet akışından okunuyor.
+
+### [2026-12-20] Test kontrolleri ve konsolsuz Git sorguları
+
+- Change — Ayarlara anahtarlar, tema uyumlu menüler ve yerleşik LobeHub logoları eklendi. Codex SVG simgesinin beyaz zemini kaldırıldı ve iki temada doğrulandı.
+- Logic — Windows arka plan Git komutlarını CREATE_NO_WINDOW ile başlat. Eski dallarda yalnız geçici test kopyasına uygula.
+- Debt — base-select desteklemeyen tarayıcılar yerleşik listeyi kullanır. Geçici uyumluluk kuralı bilinen eski Git çağrılarına özgüdür.
+
+### [2026-12-20] Durum metinleri
+
+- Change — Sohbet listesi, genel bakış, yazma alanı ve asistan kurulum durumları ikincil metin rengine geçti.
+- Logic — Onay ve çalışmayı metinle birlikte küçük bir halka veya dolu nokta ayırır.
+- Debt — İki temada örnek durumlar Edge ile doğrulandı. Telefonun fiziksel ekranında kontrol edilmedi.
+
+### [2026-12-20] Hesap kotaları
+
+- Change — Asistan ve model ailesi başlıkları altında dönemleri karşılaştırmalı göster.
+- Logic — Ortak ölçüm zamanı başlıkta, farklı ölçümler ve yenilenme saatleri ilgili dönemde yer alır.
+- Debt — Model ailesi için bilinen dönem son ekleri ayrılır. Bilinmeyen etiketler aynen gösterilir.
+
+### [2026-12-20] GitHub güvenlik ve açık kaynak hazırlığı
+
+- Change — Depo ve git geçmişi sır için tarandı (yalnızca maskeleme düzenli ifadeleri çıktı). `REHBER.md` içindeki kişisel kullanıcı yolu genel örnekle değişti. `LICENSE` (MIT), `SECURITY.md`, `.github/dependabot.yml`, `codeql.yml` (depo herkese açılınca çalışır) ve `sir-taramasi.yml` (gitleaks) eklendi, README'ye lisans bölümü girdi.
+- Logic — Herkese açmadan önce asgari koruma: bağımlılık ve action güncellemesi, kod taraması, sır taraması, özel açık bildirimi.
+- Debt — Dependabot uyarıları ve `main` dal koruması (testler ve gitleaks zorunlu) açıldı. Özel depoda GitHub sır taraması ve CodeQL yok, depo herkese açılınca açılabilir.
+
 ### [2026-12-20] Mobil erişim: Tailscale Serve kapalıyken açık hata
 
 - Change: `pencere/mobil.py` içine `serve_baslat` ve `surec_bitir` eklendi. `tailscale serve` çıktısı okunuyor; Serve tailnet'te kapalıysa süreç kapatılıp etkinleştirme linki hata olarak dönüyor, pencere linki **Tailscale sayfasını aç** düğmesiyle gösteriyor. Serve hemen çıkarsa son satırı gösteriliyor. `test_pencere.py` içine sahte serve süreçleriyle test eklendi.
@@ -195,6 +243,7 @@
 
 ### [2026-12-20] Claude kotası Yenile ile güncelleniyor
 
-- Change: Claude adaptörüne `kota_oku` eklendi (hesap kullanım uç noktası, modele mesaj yok). Merkezde `kota_yenile` işlemi ve Claude için beş dakikalık yoklama var; Kullanım ekranı açılınca ve **Yenile**'ye basınca kota istenir, okunamama nedeni Hesap kotaları kartında görünür. Sohbet bitiminde akışta kota bildirmeyen asistanın okuması artık oturumu açarak yapılıyor (önceden Codex'te sessizce başarısız oluyordu). Bütün Python testleri ve 2 JavaScript testi geçti.
-- Logic: Claude kotayı yalnızca yanıt akışında (`rate_limit_event`) bildiriyordu; Yenile yalnızca SQLite'taki son ölçümü yeniden gösterdiği için, Araçlar dışında kullanılan Claude'un kotası saatlerce eski kalabiliyordu.
+- Change: Claude adaptörüne `kota_oku` eklendi (hesap kullanım uç noktası, modele mesaj yok). Pencere açıkken `KOTA_ARALIGI` tanımlı asistanlar (Claude: 5 dk) `kota_yoklamasini_baslat` ile kendiliğinden okunur; çalışan asistan atlanır. **Yenile** düğmesi ve `kota_yenile` işlemi main'deki ortak sürümdür (Codex), Claude artık orada `akis` yerine `ok` döner. main ile birleştirmede PR'ın ayrı `kota_yenile` sürümü ve Kullanım açılışındaki otomatik sorgu bırakıldı, yoklama main'in okuma yoluna taşındı ve `test_kota_yoklamasi` eklendi.
+- Logic: Claude kotayı yalnızca yanıt akışında (`rate_limit_event`) bildiriyordu; Araçlar dışında kullanılan Claude'un kotası saatlerce eski kalabiliyordu. Aynı iş için iki ayrı API tutulmasın diye main'deki arayüz korundu.
 - Debt: Uç nokta belgelenmemiş ve sık sorguda 429 dönebilir; aralık bu yüzden 5 dakika. macOS'ta anahtar zincirindeki oturum okunmaz. Gerçek hesapla Windows'ta denenmedi.
+

@@ -19,7 +19,7 @@ Komutlar PowerShell'de, Git Bash'te ve WSL'de aynıdır. Kurulumdan sonra ilk ke
 ## 1. İlk kez: projeleri panoya ekle
 
 ```powershell
-pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
+pano ekle "C:\Users\kullanici\Documents\Godot Projects\project"
 ```
 
 - İstediğin klasörü ver; worktree verirsen ana depo eklenir.
@@ -31,7 +31,7 @@ pano ekle "C:\Users\Timucin\Documents\Godot Projects\project"
 - Zaten kayıtlı bir projede `pano ekle` (yol ya da ad ile) yalnızca eksik devir dosyalarını tamamlar. Panoda eksikleri olan projenin Ne yapmalı? sütununda "devir dosyaları eksik: i ile kur" yazar; `i` onay sorup kurar.
 - Proje içindeysen yol vermene gerek yok: `cd` ile gir, `pano ekle` yaz.
 - Klasör henüz git deposu değilse `pano ekle` uyarır ve terminalde "Burada git deposu oluşturulsun mu?" diye sorar; `e` dersen `git init -b main` yapar, ardından ekler. Sormadan yapmak için `pano ekle --depo-yap`, yalnızca depo yapmak için `pano depo`. Dosyalara dokunulmaz, commit atılmaz; ilk commit'i lazygit'te yaparsın. Ev klasörü ve sürücü kökü depo yapılmaz. Panoda `a` ile eklerken de aynı soru çıkar.
-- Bir klasördeki bütün depoları bulmak için: `pano tara C:\Users\Timucin\Documents` (yalnızca listeler; `--ekle` ile yenilerin hepsini ekler). Panoda `T` aynı işi, seçtiklerini ekleyerek yapar.
+- Bir klasördeki bütün depoları bulmak için: `pano tara C:\Users\kullanici\Documents` (yalnızca listeler; `--ekle` ile yenilerin hepsini ekler). Panoda `T` aynı işi, seçtiklerini ekleyerek yapar.
 - Liste Windows'ta ve WSL'de ortaktır. Birinde eklediğin proje diğerinde de görünür.
 - `pano liste` kayıtlı projeleri gösterir. `pano cikar project` projeyi listeden çıkarır, dosyalara dokunmaz. Panoda: `a` ekle (devir kutusu ve altındaki "yalnızca bu bilgisayarda" kutusu işaretli gelir), `x` çıkar.
 
@@ -205,7 +205,17 @@ Yerel AI, **Sor** ve **Planla** modlarında metinle çalışır. Kendisi komut �
 
 **Kullanım → Token ve maliyet** model başına bildirilen giriş, çıkış ve ücret bilgilerini gösterir. Kapsam, ölçülen istek sayısının toplam isteklere oranıdır. Ollama yerel API ücreti sıfırdır. Claude tahmini fatura değildir. Fiyat gelmeyen isteklerin maliyeti bilinmiyor olarak kalır.
 
+### Sohbet ve ayarlar
+
+Yazma kutusundaki **@ Dosya** ile imlecin olduğu yere proje dosyası ekleyebilirsin. **/ Skill** seçili asistanın becerilerini açar. Bir beceri seçtiğinde yazdığın taslak korunur. Esc ile seçimden vazgeçebilirsin.
+
+Ayarlar’da soldaki kategoriler dar ekranda yatay kaydırılır. Arama bütün kategorilerde çalışır. Asistanlar bölümünde model, düşünme düzeyi ve kota tercihlerini asistanın altındaki oklu değerlerden değiştirebilirsin.
+
+Telefonda sekiz haneli eşleştirme kodunu boşluklu veya tireli olarak da yapıştırabilirsin. Onay bekleyen işlemler sarı başlıkla görünür. **Durdur** çalışan isteği keser, **Reddet** ise yalnızca bekleyen izni reddeder.
+
 ### Genel bakış
+
+Sol üstteki **Araçlar** simgesi seni Genel bakış ekranına götürür. Kalkan onayları, nabız çizgisi çalışan sohbetleri, geri dönüş oku devam edebileceğin işleri gösterir. İlgili listeye gitmek için sayaca tıkla.
 
 Kayıtlı proje varsa pencere **Genel bakış** ile açılır. Sol menüden veya Ctrl+K ile panele dönebilirsin. Son projelerden birini seçerek sohbet başlat. **Görev kuyruğu** önce onayları, ardından çalışan sohbetleri, devir kartlarını ve yarım kalan işleri gösterir. **Yenile** diğer asistanların iş kartlarını yeniden okur. Bir onayı incelemek ilgili sohbeti açar. Kararını sohbetten ver.
 
@@ -263,7 +273,7 @@ Sol menüden **Kullanım**’ı aç veya **Ctrl+K** ile ara. Dönem, asistan ve 
 
 En az iki asistan kullandıysan **Asistan başına günlük istekler** grafikleri aynı ölçekte yan yana görünür. **Tüm zamanlar** saklanan sohbetlerin tamamını, altındaki grafik son 30 günü gösterir. Tarihi bilinmeyen eski turlar yalnızca toplamda yer alır. Sohbet silinince ona ait sayılar da düşer. Yeni sohbet dallarına kopyalanan geçmiş ikinci kez sayılmaz.
 
-**Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur ve kotayı okuyabilen asistanlardan güncel bilgiyi ister; bu modele mesaj göndermez, kota harcamaz. Art arda basışlarda aynı asistana 30 saniyede bir sorulur. Claude’un kotası pencere açıkken beş dakikada bir de okunur; Claude Code’un bilgisayardaki oturum anahtarı kullanılır. Anahtarın süresi geçmişse ya da dosyada değilse (macOS anahtar zinciri) son bilgi kalır, okunamama nedeni kartın altında yazar ve Claude bir kez yanıt verince güncellenir.
+**Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur ve kotayı okuyabilen asistanlardan güncel bilgiyi ister; bu modele mesaj göndermez, kota harcamaz. Claude’un kotası pencere açıkken beş dakikada bir de okunur; Claude Code’un bilgisayardaki oturum anahtarı kullanılır. Anahtarın süresi geçmişse ya da dosyada değilse (macOS anahtar zinciri) son bilgi kalır ve Claude bir kez yanıt verince güncellenir.
 
 **Ayarlar** içinde bir bölüm seçebilir veya tüm bölümlerde arayabilirsin. Örneğin `gorunum` ile Görünüm’e, `saklama` ile Kayıtlar’a ulaşabilirsin.
 
@@ -475,3 +485,15 @@ Uzaktaki değişiklikleri görmek için `f` (fetch): uzak depoları okur, yerel 
 | fetch "başarısız" | Uzak depo parola istiyor olabilir; bir kez lazygit'te `p` ile çek ya da kimlik bilgisini kaydet |
 | Liste bozuldu | `pano ayar` dosyanın yerini söyler; JSON'u düzelt ya da sil ve projeleri yeniden ekle |
 | Araçları güncellemek | araclar klasöründe `git pull` (varsa), sonra `python kur.py yukle` (WSL'de `python3`) |
+
+## Windows'ta prod ve test
+
+Masaüstündeki **Araçlar Prod**, main dalından son kurulan sürümü açar. **Araçlar Test** önce dal seçtirir. Yeni denemeler için `git branch test/deneme test/base` kullanabilirsin. Yerel test dalları ve karşılaştırma için main listelenir. Main her zaman son yerel commit üzerinden test edilir. Test dalının açık çalışma klasöründeki kaydedilmiş dosya değişiklikleri de kopyaya alınır.
+
+Testte sol üstteki dal adına tıklayınca seçici tekrar açılır. Diğer dal ayrı pencerede açılır. Aynı dal zaten açıksa mevcut oturum kullanılır. Yeniden yüklemek için o dalı tepsiden de kapatıp sunucunun kapanmasını bekle.
+
+Her dalın sohbetleri, tercihleri ve proje listesi ayrıdır. Asistan hesapları ve seçtiğin gerçek proje dosyaları ortaktır. Yalnızca güvendiğin dalları çalıştır. Test seçicisini güncellemek için test dalında PowerShell ile `./tools/surumler/kur.ps1` çalıştır.
+
+Seçicide **test**, ortak `test/base` dalını açar. İşe göre `test/ui` ve `test/proje-kota` gibi dallar bu tabandan ayrılır. Eski arayüz denemelerinin profili `test/ui` adıyla korunur.
+
+Proje menüsünde **Proje seçimini kaldır** genel bakışa döner. Asistanlar bölümünde veya Kullanım ekranında **Yenile** ile Codex, Antigravity ve Claude hesaplarını sorgulayabilirsin. Claude, Claude Code’un oturum anahtarıyla okunur; okunamazsa son ölçümünü sohbet sırasında bildirir. Başarısız sorgu eski ölçümün saatini değiştirmez.
