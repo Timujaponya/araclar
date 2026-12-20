@@ -55,6 +55,13 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
         await app.workers.wait_for_complete()
         await pilot.pause()
 
+    async def kosul_bekle(self, pilot, kosul, sure=10):
+        """Yavaş makinelerde (Windows CI) tuş olayları tek pause içinde işlenmeyebilir."""
+        for _ in range(int(sure / 0.05)):
+            if kosul():
+                return
+            await pilot.pause(0.05)
+
     def satir(self, app, kimlik, i):
         return [str(x) for x in app.query_one(kimlik).get_row_at(i)]
 
@@ -76,7 +83,7 @@ class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(9, len(tablo.columns))
             await pilot.press("f4", "slash", "z", "z")
-            await pilot.pause()
+            await self.kosul_bekle(pilot, lambda: app.filtre == "zz" and app.hedef_yol() is None)
             self.assertEqual(5, len(tablo.columns))
             self.assertIsNone(app.hedef_yol())
             self.assertIn("Eşleşen proje yok", str(app.query_one("#durum").render()))
