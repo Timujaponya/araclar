@@ -29,7 +29,7 @@ function sayfa() {
   const kaynak = fs.readFileSync(path.join(__dirname, 'pencere/web/pencere.js'), 'utf8');
   const alanlar = {};
   const oge = () => ({
-    style: {}, value: '', alt: [], setAttribute() {}, removeAttribute() {}, focus() {},
+    style: {}, value: '', alt: [], nit: {}, setAttribute(k, v) { this.nit[k] = v; }, removeAttribute(k) { delete this.nit[k]; }, focus() {},
     addEventListener(ad, f) { this[ad] = f; },
     querySelector() { return null; }, append(...a) { this.alt.push(...a); }, replaceChildren(...a) { this.alt = a; }
   });
@@ -402,4 +402,23 @@ test('Ekler gönderilir, sızma uyarısı onaylanınca aynı eklerle yeniden gid
   assert.deepEqual([...giden[0].ekler], ['e1']);
   assert.equal(giden[1]?.sizma_onay, true);
   assert.deepEqual([...giden[1].ekler], ['e1']);
+});
+
+test('Canlı turda geçen süre görünür, yeni tur yalnızca bir kez kayarak gelir', () => {
+  const { ctx, el, d } = sayfa();
+  d.sohbet = { baslik: 's', turlar: [{ ajan: 'a', mesaj: 'ilk', ogeler: [], durum: 'tamam' }] };
+  ctx.govdeCiz();
+  const siniflar = () => el('icerik').alt.filter(e => e.nit?.class).map(e => e.nit.class);
+  assert.ok(!siniflar().some(c => c.includes('gir')), 'sohbet açılırken kayma yok');
+  d.sohbet.turlar.push({ ajan: 'a', mesaj: 'ikinci', ogeler: [], canli: true, durum: '' });
+  ctx.govdeCiz();
+  assert.deepEqual(siniflar().filter(c => c.includes('gir')), ['ben gir', 'yanit gir']);
+  const bul = e => e?.nit?.['data-bas'] ? e : (e?.alt || []).map(bul).find(Boolean);
+  assert.match(yazi(el('icerik')), /Çalışıyor/);
+  assert.equal(bul(el('icerik')).textContent, '0 sn');
+  ctx.govdeCiz();
+  assert.ok(!siniflar().some(c => c.includes('gir')), 'yeniden çizimde tekrar kaymaz');
+  d.sohbet.turlar[1].ogeler.push({ tur: 'izin', izin: 'komut', karar: 'bekliyor', baslik: 'ls' });
+  ctx.govdeCiz();
+  assert.doesNotMatch(yazi(el('icerik')), /Çalışıyor/);
 });

@@ -74,6 +74,26 @@ const canli = () => d.sohbet && d.sohbet.turlar.find(t => t.canli);
 const bekleyenVar = t => t.ogeler.some(o => o.karar === 'bekliyor');
 function rozet(ad) { const a = asistan(ad), e = h('span', { class: 'rozet', 'aria-hidden': 'true' }, a.harf); e.style.background = a.renk; return e; }
 function uyar(metin) { el('uyari').textContent = cevir(metin || ''); el('uyari').hidden = !metin; }
+let tostSaati;
+function tost(metin) {  // kısa onay bildirimi; ekran okuyucuya da okunur
+  const e = el('tost');
+  e.replaceChildren(simge('tamam'), h('span', {}, metin));
+  e.hidden = false;
+  if (typeof setTimeout === 'function') { clearTimeout(tostSaati); tostSaati = setTimeout(() => { e.hidden = true; }, 2600); }
+}
+const iskelet = (...satirlar) => h('div', { class: 'iskelet-kutu', role: 'status', 'aria-label': cevir('Yükleniyor') },  // satır: [boy, adet]; boy kisa | orta | uzun
+  satirlar.map(([boy, adet = 1]) => adet > 1
+    ? h('div', { class: 'iskelet-sira' }, Array.from({ length: adet }, () => h('div', { class: 'iskelet ' + boy })))
+    : h('div', { class: 'iskelet ' + boy })));
+const turBaslangic = {};  // canlı turun bu pencerede ilk görüldüğü an; geçen süre için
+function sureSayaci(anahtar) {
+  turBaslangic[anahtar] = turBaslangic[anahtar] || Date.now();
+  const e = h('span', { class: 'sure-sayac', 'data-bas': String(turBaslangic[anahtar]) });
+  e.textContent = sayacMetni(turBaslangic[anahtar]);
+  return e;
+}
+const sayacMetni = bas => { const sn = Math.max(0, Math.floor((Date.now() - bas) / 1000)); return sn < 60 ? `${sn} sn` : `${Math.floor(sn / 60)} dk ${sn % 60} sn`; };
+if (typeof setInterval === 'function') setInterval(() => { for (const e of document.querySelectorAll?.('.sure-sayac[data-bas]') || []) e.textContent = sayacMetni(Number(e.dataset.bas)); }, 1000);
 
 async function iste(islem, veri = {}) {
   let y;
@@ -326,9 +346,11 @@ function izinKarti(oge) {
     return h('details', { class: 'kart' }, h('summary', {}, h('strong', {}, ad), ' ', h('span', { class: 'soluk' }, oge.baslik.split('\n')[0].slice(0, 160))), icerik);
   }
   const yanitla = kabul => dene(async e => {
-    const dugmeler = [...e.target.closest('.kart').querySelectorAll('button')];
+    const dugmeler = [...e.target.closest('.kart').querySelectorAll('button')], basilan = e.target.closest('button');
     for (const b of dugmeler) b.disabled = true;
-    try { await iste('yanitla', { no: d.no, izin: oge.no, kabul }); } catch (hata) { for (const b of dugmeler) b.disabled = false; throw hata; }
+    basilan?.setAttribute('aria-busy', 'true');
+    try { await iste('yanitla', { no: d.no, izin: oge.no, kabul }); } catch (hata) { for (const b of dugmeler) b.disabled = false; basilan?.removeAttribute('aria-busy'); throw hata; }
+    if (kabul) tost(dosya ? 'Değişiklik uygulandı' : komut ? 'Komut çalıştırılıyor' : 'İzin verildi');
     el('mesaj').focus();
   });
   const ozet = dosya ? oge.baslik + (oge.eklenen + oge.silinen ? ` · ${oge.eklenen} satır eklendi, ${oge.silinen} silindi` : '') : komut ? '' : oge.baslik;
@@ -386,6 +408,7 @@ async function geriAl(tur, son, dosyalar) {
   if (elle.length) throw new Error('Sonradan düzenlenen dosya var, hiçbirine dokunulmadı: ' +
     elle.slice(0, 3).map(([y, s]) => `${y} (satır ${s.slice(0, 5).join(', ')}${s.length > 5 ? ' …' : ''})`).join(', ') + '. Diğer dosyaları seçerek geri alabilirsin.');
   await iste('geri_al', { no, tur, ...(dosyalar ? { dosyalar } : {}) });
+  tost('Geri alındı');
 }
 const resimler = {};
 function resimKarti(oge) {
@@ -416,8 +439,15 @@ async function yerelDenetle(no, tur) {
   if (d.no === no && d.ekran === 'sohbet' && d.yerelNot === sonuc) govdeCiz();
 }
 function turCiz(t, son, sira = 0) {
-  const govde = h('div', {}, h('strong', {}, asistan(t.ajan).baslik), t.ogeler.map(o => ogeCiz(o, t, son)));
-  if (t.canli) { if (!bekleyenVar(t)) govde.append(h('p', { class: 'soluk calisiyor' }, 'Çalışıyor…')); }
+  const ogeler = t.ogeler.map(o => ogeCiz(o, t, son));
+  const govde = h('div', {}, h('strong', {}, asistan(t.ajan).baslik), ogeler);
+  if (t.canli) {
+    const sonOge = t.ogeler.at(-1), sonEl = ogeler.at(-1);
+    if (bekleyenVar(t)) { /* onay kartı yeterli */ }
+    else if (sonOge?.tur === 'metin' && sonEl?.classList) sonEl.classList.add('akiyor');  // yanıt akarken satır sonunda imleç
+    else govde.append(h('p', { class: 'dusunuyor', role: 'status' }, h('span', { class: 'noktalar', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
+      h('span', {}, 'Çalışıyor'), sureSayaci(`${d.cizilen || d.no}:${sira}`)));
+  }
   else if (!son && t.durum.includes('kotası doldu')) govde.append(h('p', { class: 'soluk' }, 'Kota doldu.'));
   else if (t.durum.startsWith('Hata')) govde.append(h('p', { class: 'hata', 'data-atla': 'hata' }, t.durum.replace('Hata · ', '')));
   else if (t.durum !== 'tamam') govde.append(h('p', { class: 'soluk' }, t.durum === 'Durduruldu' ? 'Durduruldu.' : 'Yanıt yarım kaldı. Devam etmesi için mesaj yazabilirsin.'));
@@ -463,12 +493,20 @@ function turCiz(t, son, sira = 0) {
         h('p', { class: 'sar' }, ham(d.yerelNot.metin))));
   }
   const ekOge = t.ogeler.find(o => o.tur === 'ek');
+  const yeni = yeniTur(sira);
   const devir = t.ogeler.find(o => o.tur === 'kota_devri');
   const bas = devir ? h('div', { class: 'devir-serit', role: 'status' }, 'Kota devri', ' · ',
     ham(asistan(devir.ajan).baslik + ' → ' + asistan(t.ajan).baslik)) :
-    h('div', { class: 'ben' }, ham(t.mesaj), ekOge ? ekOgesi(ekOge) : null);
-  return [bas, h('div', { class: 'yanit' }, rozet(t.ajan), govde)];
+    h('div', { class: yeni ? 'ben gir' : 'ben' }, ham(t.mesaj), ekOge ? ekOgesi(ekOge) : null);
+  return [bas, h('div', { class: yeni ? 'yanit gir' : 'yanit' }, rozet(t.ajan), govde)];
 }
+// Açık sohbete yeni eklenen tur bir kez kayarak gelir; sohbet açılırken ya da yeniden çizilirken gelmez.
+const gorulenTur = { no: null, sayi: 0, sinir: Infinity };
+function yeniTurlariSay(no, sayi) {
+  if (gorulenTur.no !== no) Object.assign(gorulenTur, { no, sayi, sinir: Infinity });
+  else if (sayi > gorulenTur.sayi) Object.assign(gorulenTur, { sinir: gorulenTur.sayi, sayi });
+}
+const yeniTur = sira => sira > gorulenTur.sinir;
 
 // --- sohbeti baştan oynatma ---
 // Her adım bir mesaj ya da yanıttaki bir öge; kayıt değişmez.
@@ -582,6 +620,7 @@ function yazmaCiz() {
   if (!d.skill) el('mesaj').placeholder += cevir(' · / ile skill, @ ile dosya');
   el('gonder').replaceChildren(simge(c ? 'dur' : 'gonder'));
   el('gonder').classList?.toggle('dur', !!c);
+  gonderDurumu();
   el('gonder').setAttribute('aria-label', cevir(c ? 'Durdur' : 'Gönder'));
   el('gonder').title = cevir(c ? 'Durdur' : 'Gönder');
   const bilgiler = [], son = d.sohbet && d.sohbet.turlar.at(-1);
@@ -830,8 +869,10 @@ function govdeCiz(kaydir) {
   const gorunenSinir = d.gorunenSinir || 80;
   const baslangic = s.turlar.length > gorunenSinir ? s.turlar.length - gorunenSinir : 0;
   const gorunenTurlar = s.turlar.slice(baslangic);
+  if (!d.oynat) yeniTurlariSay(d.no, s.turlar.length);
   const oncekiDugme = baslangic > 0 ? [h('button', { type: 'button', class: 'dugme', onclick: () => { d.gorunenSinir = gorunenSinir + 80; govdeCiz(); } }, `Önceki ${baslangic} mesajı göster`)] : [];
   kutu.replaceChildren(...(d.oynat ? [oynatCubugu(d.sohbet)] : atla ? [atla] : []), ...(gecisler.length ? [h('details', {}, h('summary', {}, 'Devir geçmişi · ' + gecisler.length), h('ol', {}, gecisler))] : []), ...oncekiDugme, ...gorunenTurlar.flatMap((t, i) => turCiz(t, baslangic + i === s.turlar.length - 1, baslangic + i + 1)));
+  gorulenTur.sinir = Infinity;  // kayma yalnızca bu çizimde
   if (!canli() && s.turlar.at(-1)?.ajan !== d.ajan && d.ozet?.no === d.no) {
     const satirlar = [...(d.ozet.satirlar || []), ...(d.ozet.devredilmeyen || [])];
     if (d.ozet.baglam?.toplam) {
@@ -994,7 +1035,7 @@ const SORULUR = ['cakisma', 'bagimlilik', 'commit_oncesi', 'sir_tara'];
 function projeCiz() {
   const v = d.pe, p = proje(), kutu = el('icerik');
   el('baslik').textContent = cevir('Proje'); el('alt').textContent = cevir(p ? `${p.ad} · ${p.yol}` : d.yol || '');
-  if (!v) return kutu.replaceChildren(h('p', { class: 'soluk calisiyor', role: 'status' }, 'Projeye bakılıyor…'));
+  if (!v) return kutu.replaceChildren(iskelet(['kisa', 4], ['uzun'], ['orta']));
   const bolum = (ad, ...ic) => h('section', { class: 'bolum' }, h('h2', {}, ad), ic);
   const liste = (satirlar, yok) => satirlar.length ? h('ul', { class: 'sade' }, satirlar.map(s => h('li', {}, s))) : yok ? h('p', { class: 'soluk' }, yok) : null;
   const pr = v.profil;
@@ -1271,7 +1312,7 @@ function bekleyenCiz() {
     b.isler.filter(i => i.yol === p.yol).map(i => h('button', { type: 'button', class: 'dugme',
       title: i.baslik, onclick: dene(() => devralAc(i)) }, 'Devral · ' + i.kart)),
     p.yol === d.yol ? null : h('button', { type: 'button', class: 'dugme', onclick: () => projeSec(p.yol) }, 'Aç'))))));
-  else if (!b) sonuc.push(h('p', { class: 'soluk calisiyor' }, 'Projelere bakılıyor…'));
+  else if (!b) sonuc.push(iskelet(['kisa'], ['kisa']));
   return sonuc;
 }
 let bekleyenIstek = false;
@@ -1953,6 +1994,9 @@ function ayarlarCiz() {
 }
 
 // --- işlemler ---
+function gonderDurumu() {  // boşken soluk; yine de tıklanabilir (boş gönderim zaten bir şey yapmaz)
+  el('gonder').classList?.toggle('bos', !canli() && !el('mesaj').value.trim() && !d.skill && !ekler().length);
+}
 function boyutla() { const m = el('mesaj'); m.style.height = 'auto'; m.style.height = Math.min(m.scrollHeight, 220) + 'px'; }
 let sira = Promise.resolve(), gonderiliyor = false;
 function taslakSakla() {
@@ -2406,7 +2450,7 @@ el('mesaj').addEventListener('paste', e => {
   boyutla(); taslakSakla();
   uyar(`Yapıştırılan metindeki ${sayi} olası sır maskelendi.`);
 });
-el('mesaj').oninput = () => { boyutla(); taslakSakla(); skillMenu(); taslakBilgi(); };
+el('mesaj').oninput = () => { boyutla(); taslakSakla(); skillMenu(); taslakBilgi(); gonderDurumu(); };
 el('ekle').onclick = () => el('ek-sec').click();
 el('ek-sec').onchange = dene(async () => { const f = [...el('ek-sec').files]; el('ek-sec').value = ''; await ekEkle(f); });
 const dosyaSurukleniyor = e => d.ekran === 'sohbet' && d.yol && !d.oynat && [...(e.dataTransfer?.types || [])].includes('Files');

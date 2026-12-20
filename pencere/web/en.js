@@ -114,6 +114,7 @@ const EN = {
   // genel düğmeler
   'Kopyala': 'Copy', 'Kopyalandı': 'Copied', 'Kopyalanamadı.': 'Could not copy.', 'Kodu kopyala': 'Copy code', 'Kapat': 'Close', 'Aç': 'Open', 'Vazgeç': 'Cancel', 'Kaydet': 'Save', 'Kaydedildi': 'Saved', 'Kaydedildi.': 'Saved.',
   'Sil': 'Delete', 'Kaldır': 'Remove', 'Ekle': 'Add', 'Gizle': 'Hide', 'Düzenle': 'Edit', 'Durdur': 'Stop', 'Gönder': 'Send', 'Uygula': 'Apply', 'Çalıştır': 'Run', 'İzin ver': 'Allow', 'Reddet': 'Deny',
+  'Değişiklik uygulandı': 'Change applied', 'Komut çalıştırılıyor': 'Running the command', 'Yükleniyor': 'Loading', 'Çalışıyor': 'Working',
   'Geri al': 'Undo', 'Geri alındı': 'Undone', 'Devam et': 'Continue', 'Yanıtla': 'Answer', 'Başlat': 'Start', 'Bitti': 'Done', 'Yeniden aç': 'Reopen', 'Yeniden sor': 'Ask again', 'Sor': 'Ask', 'Ad': 'Name', 'Yok': 'None', 'Ayrıntı': 'Details', 'İndir': 'Download', 'Gözat': 'Browse', 'İsteğe bağlı': 'Optional',
   'İşlem tamamlanamadı.': 'The action could not be completed.', 'Araçlar kapanmış. Terminalde “araclar sohbet” ile yeniden aç.': 'Araçlar has closed. Open it again with “araclar sohbet” in a terminal.',
   // pencere çerçevesi
