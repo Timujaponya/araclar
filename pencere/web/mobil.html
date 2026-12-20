@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Araçlar · Mobil</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2040%2040%27%3E%3Crect%20width%3D%2740%27%20height%3D%2740%27%20rx%3D%2711%27%20fill%3D%27%23ff7946%27%2F%3E%3Cpath%20d%3D%27M5%2031%2017%208h7L12%2031zm10%200%203.8-7H25l-3.1-6.2%203.7-7.1L36%2031z%27%20fill%3D%27%23161d22%27%2F%3E%3Cpath%20d%3D%27m15%2031%203.8-7H25l3.4%207z%27%20fill%3D%27%23fff1d5%27%2F%3E%3C%2Fsvg%3E">
 <link rel="stylesheet" href="/pencere.css">
 <script src="/mobil.js" defer></script>
 </head>
@@ -12,15 +13,17 @@
 <main>
 <header>
 <button id="geri" class="dugme" hidden>← Liste</button>
-<h1>Araçlar</h1>
+<span class="amblem" aria-hidden="true"></span><h1>Araçlar</h1>
 <button id="ayril" class="dugme" hidden>Bağlantıyı kes</button>
 </header>
 <p id="uyari" role="alert" hidden></p>
 <div id="govde">
 <form id="esles" class="kutu">
+<div class="esles-simge" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="2" y="5" width="23" height="17" rx="3"/><path d="M13 22v4m-5 0h9"/><rect x="19" y="12" width="11" height="17" rx="2" fill="var(--vurgu-zemin)"/><path d="M24 26h1"/></svg></div>
+<span class="ust-etiket">Mobil erişim</span>
 <h2>Bilgisayarına bağlan</h2>
-<label for="kod">Araçlar’da Ayarlar → Mobil erişim bölümündeki 8 haneli kodu gir.</label>
-<input class="girdi" id="kod" required inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="00000000">
+<label for="kod">Bilgisayarında Ayarlar → Mobil erişim bölümünü aç. Oradaki 8 haneli kodu gir.</label>
+<input class="girdi" id="kod" required inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="••••••••">
 <button class="dugme ana">Bağlan</button>
 </form>
 <div id="icerik" hidden></div>

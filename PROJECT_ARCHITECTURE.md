@@ -58,6 +58,10 @@ Sunucu geri döngü adresini dinler. Pencere anahtarlı JSON isteklerini `/islem
 
 Proje ekranı `proje_ekrani` ile dalı ve son test sonucunu okur. `test_calistir` sohbet numarasıyla veya kayıtlı bir projenin yoluyla çağrılır. İki durumda da sunucuda kayıtlı komut çalışır. Test olayındaki yol, proje kartının ilgili sonucu göstermesini sağlar. Ortak not düzenlemeleri `ortak_not_yaz` çağrısıyla sırayla kaydedilir.
 
+Sohbet kutusu dosya önerilerini `dosya_ara` ile, beceri listesini mevcut `araclar` verisiyle açar. Bir beceri seçimi tek başına mesaj göndermez. Masaüstü ve mobil onay ekranları aynı renk ve tipografi kurallarını paylaşır. Kararların denetimi sunucuda kalır.
+
+Araçlar simgesi ve ana ekran çizimi tarayıcı içinde SVG olarak gösterilir. Çizim ilk gösterimde oluşturulur ve liste güncellemelerinde yeniden kullanılır. Yüksek karşıtlık modunda dekoratif çizim gizlenir. Harici yazı tipi veya görsel isteği gerekmez.
+
 Genel bakış, açılıştaki asistan ve proje listesini, canlı `liste` olaylarını ve `bekleyenler` iş kartlarını birleştirir. Son kota kayıtlarını yalnızca gösterim için `son_kotalar` alanında taşır. Yerel denetimlerin aktif, başarılı ve hatalı çağrı sayıları ile başarılı çağrıların toplam süresi merkez kilidi altında bellekte tutulur. Paneli açmak modele istek göndermez.
 
 Görev panosu `gorev` tablosu ile iş planı parçalarını ortak karta çevirir. Sütun, bağlı sohbetin durumundan hesaplanır. `gorev_basla` ve dağıtım döngüsü aynı kilidi kullanır, böylece bir kart iki kez başlamaz. Döngü tur bitince, kota değişince, görev eklenince ve dakikada bir uyanır. Başlatılamayan kart nedeniyle birlikte bekler, kullanıcı düzenleyene veya kendisi başlatana kadar yeniden denenmez. Genel anahtar yalnızca bellekte tutulur.
@@ -109,3 +113,9 @@ Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `tes
 - Kaynaktan çalıştırmak için `python araclar.py`, `python araclar.py sohbet` veya `python araclar.py doktor` kullan. WSL'de `python3` kullanılır.
 - Python test komutları [AGENTS.md](AGENTS.md) içinde. `node --test test_akis.js` arayüz mantığını, `node --test test_ekran.js` Playwright ile tarayıcı davranışını sınar. `python test_acilis.py` ilk sohbet verisine kadar geçen süreyi ölçer.
 - `python devir/devir.py kur` bu depodaki devir kopyalarını yeniler. Bilgisayara uygulama kurmak için ayrı olarak `python kur.py yukle` gerekir. Kaynak değişikliği kurulu kopyayı kendiliğinden güncellemez.
+
+### Windows test başlatıcısı
+
+`tools/surumler/kur.ps1` seçiciyi LocalAppData altında araclar-test dizinine kopyalar. secici.py yerel test/* ve main kaynaklarından geçici çalışma kopyası üretir. Yalnız o kopyada profil yolları ayrılır ve kenar çubuğuna seçici eklenir. /dal-sec yalnız masaüstü sunucusunun oturum denetiminden sonra sabit seçiciyi açar. Prod, main dalındaki kur.py ile kurulur.
+
+Ortak test sürümü test/base dalıdır. Seçici bunu test etiketiyle gösterir. kota_yenile, kurulu adaptörlerden bağımsız sorgu destekleyenleri ayrı bağlantılarda okur. Codex oturum açmadan initialize ve account/rateLimits/read kullanır. Başarılı okumalar kota olayı ve raporla gösterilir.

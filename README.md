@@ -258,3 +258,7 @@ python -m unittest test_kur.py
 WSL'de aynı komutlar `python3` ile. Arayüz testleri Textual ister, yoksa atlanır; bir geliştirme venv'iyle çalıştır (`python -m venv .venv` ve `.venv\Scripts\pip install -r gereksinimler.txt`). WSL'de Windows'un açtığı worktree testi `/mnt/c/Users/<ad>` altında geçici depo kurar: `PANO_TEST_WIN_KULLANICI=<ad>` (varsayılan `Public`).
 
 Düzen: `devir/devir.py` (tek dosya, standart kütüphane); `pano/` altında standart kütüphaneyle `cekirdek.py` (git ayrıştırma, yollar, proje listesi, öneriler), `gecmis.py` (commit grafiği), `eylemler.py` (aç, fetch, temizlik, tarama), `komutlar.py` (komut satırı); Textual ile `arayuz.py` ve `ekranlar.py` (açılır pencereler); `bakim/` altında `merkez.py` (metin menüsü, komut satırı, eklenti keşfi), `arayuz.py` (Textual arayüzü) ve `eklentiler/` (pano, devir, sistem, gelistirici, kurulum; standart kütüphane); `kur.py` (kurulum).
+
+## Lisans ve güvenlik
+
+MIT lisansı ([LICENSE](LICENSE)). Güvenlik açığı bildirmek için [SECURITY.md](SECURITY.md).
