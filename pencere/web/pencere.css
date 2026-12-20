@@ -1212,3 +1212,10 @@ div.plan { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .plan-serit { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 12px 14px; background: var(--zemin-ust); border: 1px solid var(--cizgi); border-radius: var(--yaricap-l); }
 .plan-bilgi { flex: 1 1 240px; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .plan-bilgi ul { margin: 6px 0 0; padding-left: 18px; }
+/* Skills ekranı */
+button.baglanti { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+button.baglanti:hover strong, button.baglanti:focus-visible strong { text-decoration: underline; }
+button.baglanti[aria-expanded="true"] strong { color: var(--dugme); }
+.skill-konum > div.alan { flex: 0 1 auto; flex-direction: row; justify-content: flex-end; margin-top: 0; }
+.skill-konum > div:first-child { flex: 1 1 260px; }
+.skill-ek { padding: 12px 15px; }

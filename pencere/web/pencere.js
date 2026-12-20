@@ -606,7 +606,7 @@ function listeCiz() {
   kutu.replaceChildren(...grup(cevir('Seni bekleyenler') + ' · ' + bekleyen.length, bekleyen),
     ...grup('Son sohbetler', sohbetler.filter(s => !ACIL.includes(s.hal))));
   if (odak) { const e = kutu.querySelector(`[data-no="${odak}"]`); if (e) e.focus(); }
-  for (const e of ['gorevler', 'proje-ekrani', 'araclar', 'kullanim', 'ayarlar']) if (d.ekran === e) el(e).setAttribute('aria-current', 'true'); else el(e).removeAttribute('aria-current');
+  for (const e of ['gorevler', 'proje-ekrani', 'araclar', 'skills', 'kullanim', 'ayarlar']) if (d.ekran === e) el(e).setAttribute('aria-current', 'true'); else el(e).removeAttribute('aria-current');
 }
 function yazmaCiz() {
   const a = asistan(d.ajan), c = canli();
@@ -834,7 +834,7 @@ function govdeCiz(kaydir) {
   el('alinti').hidden = true;
   if (d.oynat && d.oynat.no !== d.no) { oynatDur(); d.oynat = null; }
   const s = d.oynat && d.sohbet ? { ...d.sohbet, turlar: oynatKes(d.sohbet.turlar, d.oynat.adim) } : d.sohbet, kutu = el('icerik'), alttaydi = altta(), ust = el('govde').scrollTop, p = proje();
-  kutu.className = { araclar: 'genis', 'proje-ekrani': 'proje-kartlari', kullanim: 'ayar-kartlari rapor', gorevler: 'genis gorevler', ayarlar: 'ayar-kartlari' }[d.ekran] || '';
+  kutu.className = { araclar: 'genis', skills: 'genis', 'proje-ekrani': 'proje-kartlari', kullanim: 'ayar-kartlari rapor', gorevler: 'genis gorevler', ayarlar: 'ayar-kartlari' }[d.ekran] || '';
   el('sil').hidden = d.ekran !== 'sohbet' || !d.no;
   el('bul').hidden = el('aktar').hidden = el('sil').hidden;
   el('devret').hidden = el('sil').hidden || !!d.oynat;
@@ -844,6 +844,7 @@ function govdeCiz(kaydir) {
   if (d.ekran === 'panel') return ilkAcilis(kutu);
   if (d.ekran === 'proje-ekrani') return projeCiz();
   if (d.ekran === 'araclar') return araclarCiz();
+  if (d.ekran === 'skills') return skillsCiz();
   if (d.ekran === 'kullanim') return kullanimCiz();
   if (d.ekran === 'gorevler') return gorevlerCiz();
   if (d.ekran === 'ayarlar') return ayarlarCiz();
@@ -911,18 +912,22 @@ function araclarCiz() {
       ortak.map(([a, m]) => h('div', { class: 'is' }, h('div', {}, h('strong', {}, a), h('span', { class: 'soluk' }, m.url)), acKapa(m.acik, a, acik => mcpYaz({ ad: a, acik })),
         h('button', { type: 'button', class: 'dugme', onclick: dene(() => mcpYaz({ ad: a, sil: true })) }, 'Kaldır')))),
     h('div', { class: 'alan' }, ad, url, h('button', { type: 'button', class: 'dugme', onclick: dene(() => mcpYaz({ ad: ad.value.trim(), url: url.value.trim() })) }, 'Ekle')));
-  kutu.replaceChildren(kutuphane || '', skillBolumu(), eklentiBolumu() || '', ortakBolum, ...Object.entries(v.hatalar).map(([a, m]) => h('p', { class: 'hata' }, `${asistan(a).baslik}: ${m}`)), tablo('Asistanların gördüğü skill’ler', v.skill), tablo('Asistanların kendi MCP sunucuları', v.mcp),
+  const skillGit = h('section', { class: 'bolum' }, h('h2', {}, 'Skill’ler'), h('p', { class: 'soluk kucuk' }, 'Oluşturma, düzenleme, kopyalama, silme, kütüphane ve paketler Skills ekranında.'),
+    h('div', {}, h('button', { type: 'button', class: 'dugme', onclick: skillsAc }, 'Skills ekranını aç')));
+  kutu.replaceChildren(kutuphane || '', skillGit, eklentiBolumu() || '', ortakBolum, ...Object.entries(v.hatalar).map(([a, m]) => h('p', { class: 'hata' }, `${asistan(a).baslik}: ${m}`)), tablo('Asistanların gördüğü skill’ler', v.skill), tablo('Asistanların kendi MCP sunucuları', v.mcp),
     h('div', {}, h('button', { type: 'button', class: 'dugme', onclick: dene(() => araclarYukle(true)) }, 'Yeniden sor')));
 }
 const acKapa = (acik, ad, is) => h('button', { type: 'button', class: 'anahtar', role: 'switch', 'aria-checked': String(!!acik), 'aria-label': ad, onclick: dene(() => is(!acik)) }, acik ? 'Açık' : 'Kapalı');
 async function tarayiciAc(acik) { d.ayar = await iste('ayar_yaz', { tarayici: acik }); ciz(); }
 
 // --- skill kütüphanesi ---
-async function skillYukle() { d.sk = { ...(d.sk || {}), yol: d.yol, t: await iste('skill_tablosu', { yol: d.yol }) }; if (d.ekran === 'araclar') araclarCiz(); }
+async function skillYukle() { d.sk = { ...(d.sk || {}), yol: d.yol, t: await iste('skill_tablosu', { yol: d.yol }) }; skillCizYeniden(); }
+function skillCizYeniden() { if (d.ekran === 'skills') skillsCiz(); else if (d.ekran === 'araclar') araclarCiz(); }
+async function skillDegisti() { d.araclar = null; if (d.ekran === 'skills' && d.skl) d.skl.v = await iste('skill_konumlari', { yol: d.yol || '' }); }
 const etkilenenMetni = l => l.length ? `Bu skill’leri kullanan projeler: ${l.map(p => p.proje).join(', ')}. Yeni sürümü almaları için o projelerde yeniden kur.` : 'Kurulu olduğu proje yok.';
 function skillBolumu() {
   const k = d.sk?.yol === d.yol ? d.sk : null;
-  const kutu = h('details', { class: 'bolum', open: !!k?.acik }, h('summary', {}, 'Skill ekle, karşılaştır ve paketle'));
+  const kutu = h('details', { class: 'bolum', open: !!k?.acik }, h('summary', {}, 'Kütüphane, paketler ve karşılaştırma'));
   kutu.ontoggle = dene(async () => {
     if (!kutu.open) { if (d.sk) d.sk.acik = false; return; }
     if (!k?.t) { d.sk = { yol: d.yol, acik: true }; await skillYukle(); } else k.acik = true;
@@ -936,36 +941,36 @@ function skillBolumu() {
     const metin = h('textarea', { class: 'girdi', rows: '8', 'aria-label': 'Talimat', placeholder: 'Talimatı ya da bir SKILL.md dosyasının içeriğini yapıştır', oninput: e => { f.metin = e.target.value; } });
     metin.value = f.metin || '';
     kutu.append(h('div', { class: 'bilgi-alani' }, h('strong', {}, f.eski ? `${f.eski} skill’ini düzenle` : 'Yeni skill'), metin,
-      f.eski ? null : h('div', {}, dugme('Taslak hazırla', async () => { Object.assign(f, await iste('skill_taslak', { metin: f.metin || '', ad: f.ad || '' })); araclarCiz(); })),
+      f.eski ? null : h('div', {}, dugme('Taslak hazırla', async () => { Object.assign(f, await iste('skill_taslak', { metin: f.metin || '', ad: f.ad || '' })); skillCizYeniden(); })),
       girdi('Kısa ad, ör. test-yaz', 'ad', { disabled: !!f.eski }), girdi('Ne zaman kullanılsın?', 'aciklama'), girdi('Kategori', 'kategori'),
       h('div', { class: 'alan' }, Object.entries(t.asistanlar).map(([a, b]) => h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: f.ajanlar.includes(a),
         onchange: e => { f.ajanlar = e.target.checked ? [...f.ajanlar, a] : f.ajanlar.filter(x => x !== a); } }), b))),
       h('div', { class: 'alan' }, dugme('Kaydet', async () => {
         const y = await iste('skill_kaydet', { ad: f.eski || (f.ad || '').trim(), aciklama: f.aciklama || '', metin: f.metin || '', kategori: f.kategori || '', ajanlar: f.ajanlar, yeni: !f.eski });
         k.form = null; k.ileti = f.eski ? `${f.eski} güncellendi. ${etkilenenMetni(y.etkilenen)}` : `${f.ad} kütüphaneye eklendi.`;
-        Object.assign(d.araclar, await iste('araclar', { yol: d.yol })); await skillYukle();
-      }), dugme('Vazgeç', () => { k.form = null; araclarCiz(); }))));
+        await skillDegisti(); await skillYukle();
+      }), dugme('Vazgeç', () => { k.form = null; skillCizYeniden(); }))));
     return kutu;
   }
-  kutu.append(h('div', { class: 'alan' }, dugme('Yeni skill', () => { k.form = { ajanlar: Object.keys(t.asistanlar) }; k.ileti = ''; araclarCiz(); })));
+  kutu.append(h('div', { class: 'alan' }, dugme('Kütüphaneye yeni skill', () => { k.form = { ajanlar: Object.keys(t.asistanlar) }; k.ileti = ''; skillCizYeniden(); })));
   // Paketler
   const adlar = Object.keys(t.kutuphane);
   if (adlar.length) {
     const paket = k.paket in t.paketler ? k.paket : '', secili = k.secili ||= new Set(t.paketler[paket] || []);
-    const sec = h('select', { 'aria-label': 'Paket', onchange: e => { k.paket = e.target.value; k.secili = new Set(t.paketler[k.paket] || []); k.plan = null; araclarCiz(); } },
+    const sec = h('select', { 'aria-label': 'Paket', onchange: e => { k.paket = e.target.value; k.secili = new Set(t.paketler[k.paket] || []); k.plan = null; skillCizYeniden(); } },
       h('option', { value: '' }, 'Paket seçilmedi'), Object.keys(t.paketler).map(p => h('option', { value: p, selected: p === paket }, p + (p === t.varsayilan ? ' (yeni projelere kurulur)' : ''))));
     const yeniAd = h('input', { class: 'girdi', 'aria-label': 'Yeni paketin adı', placeholder: 'Yeni paketin adı' });
     const plan = (liste, uygula) => async () => {
       const y = await iste('skill_kur', { yol: d.yol, adlar: liste, uygula });
       const diger = uygula && k.plan ? k.plan.sonuclar.filter(s => !liste.includes(s.ad)) : [];
       k.plan = { uygula, sonuclar: [...diger, ...y.sonuclar] };
-      if (uygula) Object.assign(d.araclar, await iste('araclar', { yol: d.yol }));
-      araclarCiz();
+      if (uygula) await skillDegisti();
+      skillCizYeniden();
     };
     const kalan = k.plan?.uygula ? k.plan.sonuclar.filter(s => !s.basarili).map(s => s.ad) : [];
     kutu.append(h('h3', {}, 'Paketler'), h('p', { class: 'soluk kucuk' }, 'Birlikte kurduğun skill’leri bir pakette topla. Kurulum yalnızca bu bilgisayarda kalır, git’e girmez.'), h('div', { class: 'alan' }, sec),
-      h('div', { class: 'alan' }, adlar.map(a => h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: secili.has(a), onchange: e => { if (e.target.checked) secili.add(a); else secili.delete(a); k.plan = null; araclarCiz(); } }), a))),
-      h('div', { class: 'alan' }, dugme('Kurulumu önizle', plan([...secili], false), { disabled: !secili.size }),
+      h('div', { class: 'alan' }, adlar.map(a => h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: secili.has(a), onchange: e => { if (e.target.checked) secili.add(a); else secili.delete(a); k.plan = null; skillCizYeniden(); } }), a))),
+      h('div', { class: 'alan' }, dugme('Kurulumu önizle', plan([...secili], false), { disabled: !secili.size || !d.yol, title: d.yol ? null : cevir('Kurmak için önce bir proje seç.') }),
         paket ? dugme('Paketi kaydet', async () => { const y = await iste('skill_paket_yaz', { ad: paket, skiller: [...secili] }); k.ileti = `${paket} kaydedildi. ${etkilenenMetni(y.etkilenen)}`; await skillYukle(); }, { disabled: !secili.size }) : null,
         yeniAd, dugme(paket ? 'Kopyasını oluştur' : 'Paket oluştur', async () => {
           const ad = yeniAd.value.trim(); await iste('skill_paket_yaz', { ad, skiller: [...secili], kaynak: paket || undefined }); k.paket = ad; k.ileti = `${ad} oluşturuldu.`; await skillYukle();
@@ -986,7 +991,7 @@ function skillBolumu() {
       const kayitli = x.kaynak === 'Kütüphane' ? t.kutuphane[x.ad] : null;
       return h('div', { class: 'is' }, h('div', {}, h('strong', {}, x.ad), h('span', { class: 'soluk', title: x.dosya }, [x.kategori, x.kaynak, x.ajanlar.map(a => t.asistanlar[a]).join(', ')].join(' · ')),
         k.fark?.no === x.no ? (k.fark.ayni ? h('p', { class: 'soluk' }, 'İçerikleri aynı.') : farkGoster({ fark: k.fark.satirlar.flatMap(r => r.farkli ? [[r.no, '-', r.a], [r.no, '+', r.b]] : [[r.no, ' ', r.a]]) }, { yanYana: true })) : null,
-        h('div', { class: 'alan' }, kayitli ? dugme('Düzenle', () => { k.form = { ...kayitli, ad: x.ad, eski: x.ad, ajanlar: [...kayitli.ajanlar] }; k.ileti = ''; araclarCiz(); }) : null,
+        h('div', { class: 'alan' }, kayitli ? dugme('Düzenle', () => { k.form = { ...kayitli, ad: x.ad, eski: x.ad, ajanlar: [...kayitli.ajanlar] }; k.ileti = ''; skillCizYeniden(); }) : null,
           kayitli?.onceki ? dugme('Önceki sürüme dön', async () => { const y = await iste('skill_onceki', { ad: x.ad }); k.ileti = `${x.ad} önceki sürümüne döndü. ${etkilenenMetni(y.etkilenen)}`; await skillYukle(); }) : null,
           x.digerleri.length ? [diger, dugme('Karşılaştır', async () => { k.fark = { no: x.no, ...await iste('skill_karsilastir', { yol: d.yol, a: x.no, b: Number(diger.value) }) }; listele(); })] : null)));
     }), ...(uyan.length > 200 ? [h('p', { class: 'soluk' }, `${uyan.length - 200} kayıt daha var. Aramayı daralt.`)] : uyan.length ? [] : [h('p', { class: 'soluk' }, 'Eşleşen skill yok.')]));
@@ -995,6 +1000,108 @@ function skillBolumu() {
   kutu.append(h('h3', {}, 'Bütün skill’ler'), h('div', { class: 'alan' }, h('input', { class: 'girdi', type: 'search', 'aria-label': 'Skill ara', placeholder: 'Skill ara', value: s.ara, oninput: e => { s.ara = e.target.value; listele(); } }),
     suz('ajan', 'Bütün asistanlar', Object.entries(t.asistanlar)), suz('kategori', 'Bütün kategoriler', ayri('kategori')), suz('kaynak', 'Bütün kaynaklar', ayri('kaynak'))), liste);
   return kutu;
+}
+
+// --- Skills ekranı: hangi asistanda hangi skill var; oluştur, düzenle, kopyala, sil ---
+const skillsAc = dene(async () => {
+  taslakSakla(); d.ekran = 'skills'; document.body.classList.remove('yan-acik');
+  if (d.skl?.yol !== (d.yol || '')) d.skl = { yol: d.yol || '', ara: '' };
+  ciz(); el('govde').scrollTop = 0;
+  await skillsYukle();
+});
+async function skillsYukle() {
+  const yol = d.yol || '', v = await iste('skill_konumlari', { yol });
+  if ((d.yol || '') !== yol || !d.skl) return;
+  d.skl.v = v;
+  if (d.ekran === 'skills') skillsCiz();
+}
+const konumKimlik = k => `${k.kapsam}:${k.goreli}`;
+function skillsCiz() {
+  const k = d.skl ||= { yol: d.yol || '', ara: '' }, kutu = el('icerik'), p = proje();
+  el('baslik').textContent = cevir('Skills');
+  el('alt').textContent = p ? cevir(`Kullanıcı klasörün ve ${p.ad} projesi`) : cevir('Kullanıcı klasörün. Proje skill’leri için bir proje seç.');
+  if (!k.v) return kutu.replaceChildren(h('p', { class: 'soluk calisiyor', role: 'status' }, 'Skill klasörleri okunuyor…'));
+  const v = k.v, ajanlar = Object.entries(v.asistanlar), kapsamAdi = x => v.kapsamlar[x] || x;
+  const dugme = (ad, is, ek = {}) => h('button', { type: 'button', class: 'dugme', onclick: dene(is), ...ek }, ad);
+  const sonuc = async (y, ileti) => { if (y) k.v = { ...k.v, ...y }; k.ileti = ileti; d.araclar = null; if (d.sk) { d.sk.t = null; if (d.sk.acik) skillYukle(); } skillsCiz(); };
+  const ajanSec = (secili, ad) => h('div', { class: 'alan', role: 'group', 'aria-label': ad }, ajanlar.map(([a, b]) => h('label', { class: 'secenek' },
+    h('input', { type: 'checkbox', checked: secili.includes(a), onchange: e => { const i = secili.indexOf(a); if (e.target.checked && i < 0) secili.push(a); if (!e.target.checked && i >= 0) secili.splice(i, 1); } }), b)));
+  const kapsamSec = (nesne, alan) => h('select', { 'aria-label': 'Nereye', onchange: e => { nesne[alan] = e.target.value; } },
+    ['kullanici', ...(d.yol ? ['proje'] : [])].map(x => h('option', { value: x, selected: nesne[alan] === x }, x === 'proje' ? `${kapsamAdi(x)} (${p ? p.ad : ''})` : `${kapsamAdi(x)} (bütün projeler)`)));
+  const ust = [];
+  if (k.ileti) ust.push(h('p', { role: 'status' }, k.ileti));
+  // Yeni skill
+  if (k.form) {
+    const f = k.form, girdi = (ad, alan) => h('input', { class: 'girdi', 'aria-label': ad, placeholder: ad, value: f[alan] || '', oninput: e => { f[alan] = e.target.value; } });
+    const metin = h('textarea', { class: 'girdi', rows: '8', 'aria-label': 'Talimat', placeholder: 'Asistan bu skill’i kullanınca ne yapsın?', oninput: e => { f.metin = e.target.value; } });
+    metin.value = f.metin || '';
+    ust.push(h('section', { class: 'bilgi-alani' }, h('strong', {}, 'Yeni skill'), girdi('Kısa ad, ör. test-yaz', 'ad'), girdi('Ne zaman kullanılsın?', 'aciklama'), metin,
+      h('div', { class: 'alan' }, kapsamSec(f, 'kapsam')), ajanSec(f.ajanlar, 'Asistanlar'),
+      h('div', { class: 'alan' }, dugme('Oluştur', async () => {
+        const y = await iste('skill_olustur', { ad: f.ad || '', aciklama: f.aciklama || '', metin: f.metin || '', kapsam: f.kapsam, ajanlar: f.ajanlar, yol: d.yol || '' });
+        k.form = null; k.acik = (f.ad || '').trim(); await sonuc(y, `${k.acik} oluşturuldu.`);
+      }), dugme('Vazgeç', () => { k.form = null; skillsCiz(); }))));
+  }
+  ust.push(h('div', { class: 'alan' }, h('input', { class: 'girdi', type: 'search', 'aria-label': 'Skill ara', placeholder: 'Skill ara', value: k.ara, oninput: e => { k.ara = e.target.value; tabloCiz(); } }),
+    k.form ? null : dugme('Yeni skill', () => { k.form = { kapsam: 'kullanici', ajanlar: ajanlar.map(([a]) => a) }; k.ileti = ''; skillsCiz(); }),
+    dugme('Yenile', async () => { k.v = null; skillsCiz(); await skillsYukle(); })));
+  // Ad başına bir satır, asistan başına bir sütun
+  const gruplar = new Map();
+  for (const x of v.konumlar) { if (!gruplar.has(x.ad)) gruplar.set(x.ad, []); gruplar.get(x.ad).push(x); }
+  const tablo = h('div', { class: 'tablo', tabindex: '0', role: 'group', 'aria-label': 'Skill’ler ve asistanlar' });
+  const ayrinti = (ad, liste) => h('td', { colspan: String(ajanlar.length + 1) }, h('div', { class: 'liste' }, liste.map(x => {
+    const kimlik = konumKimlik(x), dosya = k.dosya?.kimlik === kimlik ? k.dosya : null, kopya = k.kopya?.kimlik === kimlik ? k.kopya : null;
+    const satir = h('div', { class: 'is skill-konum' }, h('div', {}, h('strong', {}, `${x.ajanlar.map(a => v.asistanlar[a]).join(', ')} · ${kapsamAdi(x.kapsam)}`), h('span', { class: 'soluk', title: x.yol }, x.yol)),
+      h('div', { class: 'alan' },
+        dugme(dosya ? 'Kapat' : x.salt_okunur ? 'Göster' : 'Aç ve düzenle', async () => {
+          if (dosya) k.dosya = null; else { const y = await iste('skill_dosya', { kapsam: x.kapsam, goreli: x.goreli, yol: d.yol || '' }); k.dosya = { kimlik, ...y }; }
+          skillsCiz();
+        }),
+        dugme('Kopyala', () => { k.kopya = kopya ? null : { kimlik, hedef: 'kullanici', ajanlar: ajanlar.map(([a]) => a).filter(a => !x.ajanlar.includes(a)), ad: '', uzerine: false }; skillsCiz(); }),
+        v.kutuphane.includes(x.ad) ? null : dugme('Kütüphaneye al', async () => { const y = await iste('skill_kutuphaneye_al', { kapsam: x.kapsam, goreli: x.goreli, yol: d.yol || '' });
+          v.kutuphane = [...v.kutuphane, y.ad]; await sonuc(null, `${y.ad} kütüphaneye alındı.` + (y.ekler.length ? ' ' + cevir(`Ek dosyalar (${y.ekler.length}) kütüphaneye girmez.`) : '')); }),
+        x.salt_okunur ? null : dugme('Sil', async () => {
+          if (!onayla(`${x.ad} skill’i ${x.ajanlar.map(a => v.asistanlar[a]).join(', ')} için silinsin mi? Klasör skill çöpüne taşınır.`)) return;
+          const y = await iste('skill_sil', { kapsam: x.kapsam, goreli: x.goreli, yol: d.yol || '' }); k.dosya = null; await sonuc(y, cevir(`${x.ad} silindi. Geri almak için: ${y.cop}`));
+        })));
+    const ek = [];
+    if (kopya) {
+      const yeniAd = h('input', { class: 'girdi', 'aria-label': 'Yeni ad (boşsa aynı ad)', placeholder: 'Yeni ad (boşsa aynı ad)', value: kopya.ad, oninput: e => { kopya.ad = e.target.value; } });
+      ek.push(h('div', { class: 'bilgi-alani skill-ek' }, h('strong', {}, 'Nereye kopyalansın?'), h('div', { class: 'alan' }, kapsamSec(kopya, 'hedef'), yeniAd), ajanSec(kopya.ajanlar, 'Asistanlar'),
+        h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: kopya.uzerine, onchange: e => { kopya.uzerine = e.target.checked; } }), 'Aynı adlı skill varsa üzerine yaz (eskisi çöpe gider)'),
+        h('div', { class: 'alan' }, dugme('Kopyala', async () => {
+          const y = await iste('skill_kopyala', { kapsam: x.kapsam, goreli: x.goreli, hedef_kapsam: kopya.hedef, ajanlar: kopya.ajanlar, yeni_ad: kopya.ad, uzerine: kopya.uzerine, yol: d.yol || '' });
+          k.kopya = null; if (kopya.ad.trim()) k.acik = kopya.ad.trim(); await sonuc(y, cevir(`Kopyalandı: ${y.yazilan.join(', ')}`));
+        }), dugme('Vazgeç', () => { k.kopya = null; skillsCiz(); }))));
+    }
+    if (dosya) {
+      const alan = h('textarea', { class: 'girdi', rows: '16', 'aria-label': `${x.ad} SKILL.md`, readonly: x.salt_okunur ? '' : null, spellcheck: 'false', oninput: e => { dosya.metin = e.target.value; } });
+      alan.value = dosya.metin;
+      ek.push(h('div', { class: 'bilgi-alani skill-ek' }, alan, dosya.ekler.length ? h('p', { class: 'soluk kucuk' }, cevir(`Klasördeki diğer dosyalar: ${dosya.ekler.join(', ')}`)) : null,
+        x.salt_okunur ? h('p', { class: 'soluk kucuk' }, 'Eklentiyle geldi, burada değiştirilemez. Düzenlemek için kopyala.') :
+          h('div', { class: 'alan' }, dugme('Kaydet', async () => {
+            const y = await iste('skill_dosya_yaz', { kapsam: x.kapsam, goreli: x.goreli, metin: dosya.metin, yol: d.yol || '' }); k.dosya = null; await sonuc(y, `${x.ad} kaydedildi.`);
+          }))));
+    }
+    return [satir, ...ek];
+  })));
+  const tabloCiz = () => {
+    const ara = arama(k.ara || '');
+    const adlar = [...gruplar.keys()].filter(ad => !ara || arama(ad + ' ' + gruplar.get(ad).map(x => x.aciklama).join(' ')).includes(ara));
+    if (!adlar.length) return tablo.replaceChildren(h('p', { class: 'soluk' }, gruplar.size ? 'Eşleşen skill yok.' : 'Hiç skill bulunamadı. Yeni skill ile başla.'));
+    tablo.replaceChildren(h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Ad'), ajanlar.map(([, b]) => h('th', { scope: 'col' }, b)))),
+      h('tbody', {}, adlar.flatMap(ad => {
+        const liste = gruplar.get(ad), acik = k.acik === ad, aciklama = liste.find(x => x.aciklama)?.aciklama || '';
+        const satir = h('tr', {}, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'baglanti', 'aria-expanded': String(acik), onclick: () => { k.acik = acik ? null : ad; k.dosya = k.kopya = null; tabloCiz(); } }, h('strong', {}, ad)),
+            h('span', { class: 'aciklama', title: aciklama }, aciklama)),
+          ajanlar.map(([a]) => { const yer = [...new Set(liste.filter(x => x.ajanlar.includes(a)).map(x => kapsamAdi(x.kapsam)))];
+            return h('td', { class: yer.length ? null : 'soluk' }, yer.length ? h('span', { class: 'durum' }, simge('tamam'), yer.join(' · ')) : '—'); }));
+        return acik ? [satir, h('tr', {}, ayrinti(ad, liste))] : [satir];
+      }))));
+  };
+  tabloCiz();
+  const bilgi = h('p', { class: 'soluk kucuk' }, 'Codex ve Antigravity projede .agents/skills klasörünü ortak okur. Kullanıcı skill’leri bütün projelerde, proje skill’leri yalnızca o projede görünür. Silinen skill çöpe taşınır.');
+  kutu.replaceChildren(...ust, bilgi, tablo, skillBolumu());
 }
 
 // --- proje ekranı ---
@@ -2261,11 +2368,11 @@ async function skillMenu() {
 }
 function projeSec(yol) {
   duzenleKapat(); taslakSakla();
-  const araclarda = d.ekran === 'araclar', projede = d.ekran === 'proje-ekrani';
+  const araclarda = d.ekran === 'araclar', projede = d.ekran === 'proje-ekrani', skillde = d.ekran === 'skills';
   Object.assign(d, { no: null, sohbet: null, yol, araclar: null });
   localStorage.setItem('proje', yol);
   taslakYukle();
-  if (araclarda) araclarAc(); else if (projede) projeEkraniAc(); else yeni();
+  if (araclarda) araclarAc(); else if (projede) projeEkraniAc(); else if (skillde) skillsAc(); else yeni();
 }
 async function klasorEkle(yol) {
   const s = await iste('klasor_ekle', { yol });
@@ -2318,6 +2425,7 @@ el('tema').onclick = () => {
 };
 el('bitir').onclick = dene(async () => { await iste('bitir', { no: d.no }); Object.assign(d, await iste('liste')); yeni(); });
 el('araclar').onclick = araclarAc;
+el('skills').onclick = skillsAc;
 el('proje-ekrani').onclick = projeEkraniAc;
 el('yeni').onclick = yeni;
 el('aktar').onclick = dene(disaAktar);
@@ -2477,7 +2585,8 @@ function komutListesi() {
   ekle('Görevler', 'gorevler', 'Görev panosu ve otomatik dağıtım');
   ekle('Yeni sohbet', 'yeni');
   if (d.yol) ekle('Proje', 'proje-ekrani', 'Notlar, git yardımı ve işler');
-  if (d.yol) ekle('Araçlar', 'araclar', 'Skill, MCP ve Pano');
+  if (d.yol) ekle('Araçlar', 'araclar', 'MCP, eklentiler ve Pano');
+  ekle('Skills', 'skills', 'Hangi asistanda hangi skill var; oluştur, kopyala, sil');
   liste.push({ ad: 'Bekleyen onaylar', tur: 'İşlem', ipucu: 'Canlı işler', ac: dene(() => kullanimAc(true, 'bekliyor')) });
   liste.push({ ad: 'Canlı işler', tur: 'İşlem', ipucu: 'Onaylar, testler ve kota devirleri', ac: dene(() => kullanimAc(true)) });
   ekle('Kullanım', 'kullanim', 'İstekler ve hesap kotaları');

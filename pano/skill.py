@@ -404,3 +404,178 @@ def skill_geri_al(skill_dosyasi: Path) -> bool:
     skill_dosyasi.write_bytes(yedek.read_bytes())
     yedek.unlink(missing_ok=True)
     return True
+
+
+# --- Skill dosyaları: hangi asistanda nerede, oluştur, düzenle, kopyala, sil ---
+# Kapsam: kullanıcının ev klasörü ya da proje. Eklenti önbelleği yalnızca okunur.
+YAZILAN = {"kullanici": {"claude": ".claude/skills", "codex": ".agents/skills", "antigravity": ".gemini/antigravity/skills"},
+           "proje": {"claude": ".claude/skills", "codex": ".agents/skills", "antigravity": ".agent/skills"}}
+KAPSAM_ADI = {"kullanici": "Kullanıcı", "proje": "Proje", "eklenti": "Eklenti"}
+
+
+def _tabanlar(proje=None, ev=None):
+    """(kapsam, kök, dizin, ajanlar): skill okunan bütün klasörler."""
+    ev = Path(ev or Path.home())
+    sonuc = [("kullanici", ev, d, a) for d, a in GENEL.items()]
+    sonuc += [("eklenti", ev, d, (a,)) for d, a in EKLENTILER.items()]
+    if proje:
+        sonuc += [("proje", Path(proje), d, a) for d, a in KOKLER.items()]
+    return sonuc
+
+
+def _aciklama(dosya):
+    try:
+        with open(dosya, encoding="utf-8", errors="replace") as akis:
+            bas = akis.read(4096)
+    except OSError:
+        return ""
+    return ayristir(bas)[1]
+
+
+def konumlar(proje=None, ev=None):
+    """Diskteki her skill klasörü. Aynı ad birden çok yerde olabilir."""
+    sonuc = []
+    for kapsam, kok, dizin, ajanlar in _tabanlar(proje, ev):
+        taban = kok / dizin
+        for yer, alt, dosyalar in os.walk(taban):
+            alt[:] = sorted(d for d in alt if d not in (".git", "node_modules", ".venv", "__pycache__"))
+            if "SKILL.md" not in dosyalar:
+                continue
+            yol = Path(yer)
+            alt.clear()
+            if kapsam == "eklenti" and "skills" not in yol.relative_to(taban).parts:
+                continue
+            sonuc.append({"ad": yol.name, "kapsam": kapsam, "goreli": yol.relative_to(kok).as_posix(),
+                          "ajanlar": list(ajanlar), "aciklama": _aciklama(yol / "SKILL.md"), "yol": str(yol),
+                          "salt_okunur": kapsam == "eklenti"})
+    return sorted(sonuc, key=lambda k: (k["ad"].casefold(), k["kapsam"], k["goreli"]))
+
+
+def konum_bul(kapsam, goreli, proje=None, ev=None, yazilacak=False):
+    """İstemciden gelen (kapsam, göreli yol) çiftini bilinen bir skill klasörüne çevirir."""
+    if kapsam == "proje" and not proje:
+        raise c.Hata("Önce bir proje seç.")
+    parcalar = Path(str(goreli or "")).parts
+    if not parcalar or ".." in parcalar or Path(str(goreli)).is_absolute():
+        raise c.Hata("Geçersiz skill yolu.")
+    for k, kok, dizin, ajanlar in _tabanlar(proje, ev):
+        if k != kapsam or tuple(Path(dizin).parts) != parcalar[:len(Path(dizin).parts)] or len(parcalar) == len(Path(dizin).parts):
+            continue
+        yol = kok / Path(*parcalar)
+        if not (yol / "SKILL.md").is_file():
+            raise c.Hata("Skill bulunamadı. Listeyi yenile.")
+        if yazilacak and kapsam == "eklenti":
+            raise c.Hata("Eklentiyle gelen skill değiştirilemez. Kopyalayıp kopyasını düzenle.")
+        return yol, list(ajanlar)
+    raise c.Hata("Geçersiz skill yolu.")
+
+
+def _cop(ayar=None):
+    return (ayar or c.ayar_dosyasi()).with_name("skill-cop")
+
+
+def _cope_tasi(yol, kapsam, ayar=None):
+    """Silinen ya da üzerine yazılan klasörü geri getirilebilsin diye taşır."""
+    import shutil
+    import time
+    hedef = _cop(ayar) / time.strftime("%Y%m%d-%H%M%S") / kapsam / yol.name
+    sayi = 1
+    while hedef.exists():
+        sayi += 1
+        hedef = hedef.with_name(f"{yol.name}-{sayi}")
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(yol), str(hedef))
+    return hedef
+
+
+def dosya_oku(kapsam, goreli, proje=None, ev=None):
+    yol, ajanlar = konum_bul(kapsam, goreli, proje, ev)
+    try:
+        metin = (yol / "SKILL.md").read_text("utf-8", errors="replace")
+        ekler = sorted(p.relative_to(yol).as_posix() for p in yol.rglob("*") if p.is_file() and p.name != "SKILL.md")
+    except OSError as hata:
+        raise c.Hata(f"Skill okunamadı: {hata}") from hata
+    return {"metin": metin[:400_000], "ekler": ekler[:200], "ajanlar": ajanlar, "yol": str(yol)}
+
+
+def dosya_yaz(kapsam, goreli, metin, proje=None, ev=None, ayar=None):
+    """SKILL.md'yi değiştirir. Önceki hali skill çöpüne kopyalanır."""
+    yol, _ = konum_bul(kapsam, goreli, proje, ev, yazilacak=True)
+    ad, aciklama, govde = ayristir(metin or "")
+    if not govde.strip() or not aciklama:
+        raise c.Hata("SKILL.md, description içeren bir üstbilgi ve talimat içermeli.")
+    if ad and ad != yol.name:
+        raise c.Hata(f"Üstbilgideki ad ({ad}) klasör adıyla ({yol.name}) aynı olmalı. Adı değiştirmek için kopyala.")
+    try:
+        dosya = yol / "SKILL.md"
+        yedek = _cop(ayar) / "onceki" / kapsam / Path(goreli) / "SKILL.md"
+        yedek.parent.mkdir(parents=True, exist_ok=True)
+        yedek.write_bytes(dosya.read_bytes())
+        c.devir.yaz_atomik(dosya, metin.replace("\r\n", "\n"))
+    except OSError as hata:
+        raise c.Hata(f"Skill yazılamadı: {hata}") from hata
+
+
+def _hedef_klasorler(kapsam, ajanlar, ad, proje=None, ev=None):
+    if kapsam not in YAZILAN:
+        raise c.Hata("Hedef kullanıcı ya da proje olmalı.")
+    if kapsam == "proje" and not proje:
+        raise c.Hata("Önce bir proje seç.")
+    if not ajanlar or not set(ajanlar) <= AJANLAR.keys():
+        raise c.Hata("En az bir geçerli asistan seç.")
+    kok = Path(ev or Path.home()) if kapsam == "kullanici" else Path(proje)
+    return list(dict.fromkeys(kok / YAZILAN[kapsam][a] / ad for a in AJANLAR if a in ajanlar))
+
+
+def olustur(ad, aciklama, metin, kapsam, ajanlar, proje=None, ev=None):
+    """Kütüphaneye girmeden doğrudan asistanların klasörüne yeni skill yazar."""
+    bilgi = kayit(ad, aciklama, "", metin, ajanlar)
+    hedefler_ = _hedef_klasorler(kapsam, ajanlar, ad, proje, ev)
+    if var := [str(h) for h in hedefler_ if h.exists()]:
+        raise c.Hata("Bu adda skill zaten var: " + ", ".join(var))
+    try:
+        for h in hedefler_:
+            h.mkdir(parents=True)
+            with (h / "SKILL.md").open("x", encoding="utf-8", newline="\n") as akis:
+                akis.write(belge(ad, bilgi))
+    except OSError as hata:
+        raise c.Hata(f"Skill yazılamadı: {hata}") from hata
+    return [str(h) for h in hedefler_]
+
+
+def kopyala(kapsam, goreli, hedef_kapsam, ajanlar, yeni_ad="", uzerine=False, proje=None, ev=None, ayar=None):
+    """Skill klasörünü (ek dosyalarıyla) başka asistana, kapsama ya da yeni bir ada kopyalar."""
+    import shutil
+    kaynak, _ = konum_bul(kapsam, goreli, proje, ev)
+    ad = (yeni_ad or "").strip() or kaynak.name
+    ad_dogrula(ad)
+    hedefler_ = [h for h in _hedef_klasorler(hedef_kapsam, ajanlar, ad, proje, ev) if h.resolve() != kaynak.resolve()]
+    if not hedefler_:
+        raise c.Hata("Skill zaten orada. Başka bir asistan, kapsam ya da ad seç.")
+    var = [h for h in hedefler_ if h.exists() or h.is_symlink()]
+    if var and not uzerine:
+        raise c.Hata("Hedefte aynı adlı skill var: " + ", ".join(map(str, var)))
+    try:
+        for h in var:
+            _cope_tasi(h, hedef_kapsam, ayar)
+        for h in hedefler_:
+            h.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(kaynak, h, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+            if ad != kaynak.name:
+                dosya = h / "SKILL.md"
+                metin = dosya.read_text("utf-8")
+                if es := re.match(r"\A---\r?\n(.*?)\r?\n---", metin, re.S):
+                    ust = re.sub(r"^name:[ \t]*.*$", f"name: {ad}", es[1], count=1, flags=re.M)
+                    c.devir.yaz_atomik(dosya, metin[:es.start(1)] + ust + metin[es.end(1):])
+    except OSError as hata:
+        raise c.Hata(f"Skill kopyalanamadı: {hata}") from hata
+    return [str(h) for h in hedefler_]
+
+
+def sil(kapsam, goreli, proje=None, ev=None, ayar=None):
+    """Skill klasörünü skill çöpüne taşır; oradan elle geri alınabilir."""
+    yol, _ = konum_bul(kapsam, goreli, proje, ev, yazilacak=True)
+    try:
+        return str(_cope_tasi(yol, kapsam, ayar))
+    except OSError as hata:
+        raise c.Hata(f"Skill silinemedi: {hata}") from hata

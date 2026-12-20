@@ -6,7 +6,7 @@
 |---|---|
 | Başlatma | `araclar.py` menü, doktor ve terminal raporları, `ortak_menu.py` ortak ekranlar, `kur.py` kurulum |
 | Git ve projeler | `pano/cekirdek.py`, `komutlar.py`, `arayuz.py`, `ekranlar.py`, `gitislem.py`, `gitekran.py` |
-| Skills | `pano/skill.py` kütüphane ve kurulum, `pano/skill_ekrani.py` seçimler |
+| Skills | `pano/skill.py` kütüphane, kurulum ve skill klasörleri (konum, oluştur, düzenle, kopyala, sil), `pano/skill_ekrani.py` seçimler, pencerede Skills ekranı |
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
 | Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `ollama.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
@@ -193,3 +193,9 @@
 - Logic: Kullanıcının bilgisayarında Serve kapalıydı; `tailscale serve` hata vermeden etkinleştirme linki yazıp beklediği ve çıktı atıldığı için pencere çalışmayan adresi gösteriyordu.
 - Debt: Serve açıldıktan sonra gerçek telefonla uçtan uca denenmedi.
 
+
+### [2026-12-20] Sohbet penceresine Skills ekranı
+
+- Change: `pano/skill.py` içine skill klasörleri için `konumlar`, `dosya_oku`, `dosya_yaz`, `olustur`, `kopyala` ve `sil` eklendi. `pencere/merkez.py` bunları `skill_konumlari`, `skill_dosya`, `skill_dosya_yaz`, `skill_olustur`, `skill_kopyala`, `skill_sil` ve `skill_kutuphaneye_al` işlemleriyle açıyor. Pencerede sol alta **Skills** ekranı eklendi: asistan sütunlu tablo, ayrıntıda düzenle, kopyala, kütüphaneye al ve sil; kütüphane ve paket bölümü Araçlar'dan buraya taşındı. Testler: devir, pano (yeni `test_skill_dosyalari_olustur_kopyala_duzenle_sil`), bakım, kök (`test_skills_ekrani_asistanlar_arasinda_kopyalar`), `test_akis.js` (yeni Skills ekranı testi) ve `test_ekran.js` Linux'ta geçti. Ekran gerçek sunucu ve Chromium'la sahte ev klasöründe denendi.
+- Logic: Skill yönetimi Araçlar'ın içinde, kapalı bir bölümde ve yalnızca kütüphane üzerinden vardı; hangi asistanda hangi skill'in olduğu ve kütüphane dışı skill'ler yönetilemiyordu. Antigravity kullanıcı klasörü olarak `~/.gemini/antigravity/skills`, projede `.agent/skills` kullanılıyor.
+- Debt: Silinen skill'i pencereden geri getirme yok (çöp klasöründen elle alınır). Windows'ta ve gerçek asistanlarla denenmedi. Ad değiştirme kopyala ve sil ile yapılıyor.
