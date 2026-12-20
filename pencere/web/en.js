@@ -3,6 +3,14 @@
 // İki noktayla biten anahtar, ardından ne gelirse gelsin metnin başı için de kullanılır.
 // Burada olmayan metin Türkçe kalır. Mesajlar, yanıtlar ve dosya içerikleri çevrilmez.
 const EN = {
+  'Organizatöre ver': 'Give to an organizer', 'Plan hazırlat': 'Prepare a plan', 'Çıkar': 'Remove', 'Parça plandan çıkarılsın mı?': 'Remove this part from the plan?',
+  'Seçtiğin asistan projeyi okur ve işi parçalara böler. Dosyalara dokunmaz. Planı sen onaylayınca parçalar dağıtılır, bitince aynı asistan özet yazar.': 'The assistant you choose reads the project and splits the work into parts. It does not change files. Once you approve the plan, the parts are assigned, and the same assistant writes a summary at the end.',
+  'Özet yazılıyor…': 'Writing the summary…', 'Plan hazırlanıyor…': 'Preparing the plan…', 'Özet hazır': 'Summary ready', 'Dağıtılıyor': 'Assigning', 'Onayını bekliyor': 'Waiting for your approval',
+  '{0}/{1} bitti': '{0}/{1} done', 'Organizatör {0} yeni parça öneriyor': 'The organizer suggests {0} more parts', 'Dağıt': 'Assign', 'Dağıtımı durdur': 'Stop assigning',
+  'Çalışan parçalar sürer, yenisi başlamaz': 'Running parts continue, no new ones start', 'Parçaları ekle': 'Add the parts', 'Özet iste': 'Ask for a summary', 'Özeti aç': 'Open summary',
+  'Sıradaki parça, önceki parçanın bitmesini bekliyor. Değişikliklerini birleştir, sonra kartını Bitti sütununa taşı.': 'The next part is waiting for an earlier one. Merge its changes, then move its card to Done.',
+  'Planın parçaları boştaki asistanlara dağıtılsın mı? Asistanların kotasını kullanır. Parçalar için yeniden sorulmaz, komut ve dosya onayları yine sana gelir.': 'Assign the parts of this plan to idle assistants? This uses their quota. You are not asked again per part, but you still approve commands and file changes.',
+  'Organizatörün yanıtı yarım kaldı. Sohbetinden devam ettir.': 'The organizer’s reply was interrupted. Continue it from its chat.',
   'Görevler': 'Tasks', 'Görev': 'Task', 'Yapılacak': 'To do', 'Kontrol et': 'To review',
   'Görev ekle ya da buraya geri taşı.': 'Add a task or move one back here.', 'Başlatmak için görevi buraya bırak.': 'Drop a task here to start it.',
   'Yanıtı gelen işler burada seni bekler.': 'Tasks with a reply wait for you here.', 'Kontrol ettiğin işleri buraya taşı.': 'Move tasks you have checked here.',
@@ -11,7 +19,7 @@ const EN = {
   'Uygun asistan seçilir': 'Best available assistant', 'Taşı': 'Move', 'Taşı…': 'Move…', 'Yine de başlatılsın mı?': 'Start anyway?', 'Otomatik dağıt': 'Assign automatically',
   'Görev kartı silinsin mi? Sohbeti ve çalışma kopyası kalır.': 'Delete this task card? Its chat and working copy are kept.',
   'Yapılacak sütunundaki görevler sırayla boştaki asistanlara verilsin mi? Asistanların kotasını kullanır. Komut ve dosya onayları yine sana sorulur.': 'Give the tasks in To do to idle assistants in order? This uses their quota. You are still asked to approve commands and file changes.',
-  'Açık: bütün projelerdeki görevler yukarıdan aşağı, boştaki ve kotası uygun asistanlara verilir. Her asistan aynı anda tek iş alır. Araçlar kapanınca durur.': 'On: tasks from all projects go, top to bottom, to idle assistants with enough quota. Each assistant takes one task at a time. Stops when Araçlar closes.',
+  'Açık: bütün projelerdeki görevler yukarıdan aşağı, boştaki ve kotası uygun asistanlara verilir. Her asistan aynı anda tek iş alır. Araçlar kapanınca durur. Organizatör planları ayrıca onay ister.': 'On: tasks from all projects go, top to bottom, to idle assistants with enough quota. Each assistant takes one task at a time. Stops when Araçlar closes. Organizer plans need their own approval.',
   'Kapalı: görevi Sürüyor sütununa bırakınca başlar. Git projelerinde her görev ayrı kopyada çalışır, commit edilmemiş değişiklikler kopyaya gelmez.': 'Off: a task starts when you drop it in In progress. In Git projects each task runs in its own copy, without your uncommitted changes.',
   'Görevin adını yaz.': 'Enter a task name.', 'Görev bulunamadı.': 'Task not found.', 'Bu görev zaten başlamış.': 'This task has already started.',
   'Sohbeti silinmiş. Yeniden başlatabilirsin.': 'Its chat was deleted. You can start it again.',

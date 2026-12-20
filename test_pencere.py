@@ -1286,6 +1286,111 @@ class GorevPanosuTestleri(Temel):
         self.assertEqual(list(v["gunler_ajan"]["sahte"]), list(v["gunler"]))
 
 
+class Planlayan(Sahte):
+    """İlk istekte parça listesi, sonuçlar gelince özet yazar."""
+    BASLIK = "Planlayan"
+    KIPLER = {"planla": 1}
+    gelen = []
+    plan = ozet = ""
+
+    def tur(self, mesaj):
+        type(self).gelen.append(mesaj)
+        yield "metin", self.ozet if "Parçalar bitti" in mesaj else self.plan
+
+
+class OrganizatorTestleri(Temel):
+    def setUp(self):
+        super().setUp()
+        Planlayan.gelen = []
+        Planlayan.plan = ('Önce {sunucu} sonra arayüz.\n```json\n{"parcalar": [{"gorev": "sunucu ucu", "alan": ["api/**"], "ajan": "ikinci"}, '
+                          '{"gorev": "arayüz", "once": [1], "ajan": "yok"}]}\n```')
+        Planlayan.ozet = "İkisi de tamam."
+        for hedef in ("pencere.merkez.ADAPTORLER", "asistanlar.gecis.ADAPTORLER", "asistanlar.ADAPTORLER"):
+            yama = patch.dict(hedef, {"planlayan": Planlayan})
+            yama.start()
+            self.addCleanup(yama.stop)
+        self.m = self.ac()
+
+    def plan(self):
+        return self.m.gorevler()["planlar"][0]
+
+    def kartlar(self):
+        return sorted((k for k in self.m.gorevler()["gorevler"] if k["plan"]), key=lambda k: k["kimlik"])
+
+    def basla(self):
+        self.m.organizator_basla(str(self.kok), "büyük iş", "planlayan")
+        self.bekle(lambda: self.plan()["asama"] == "taslak" or self.plan()["engel"])
+
+    def test_tek_onayla_dagitilir_sonunda_ozetlenir(self):
+        m = self.m
+        self.basla()
+        self.assertEqual([(k["baslik"], k["ajan"], k["bekledigi"]) for k in self.kartlar()],
+                         [("sunucu ucu", "ikinci", []), ("arayüz", "", [1])])
+        self.assertIn("ikinci", Planlayan.gelen[0])
+        m.oto_dagit(True)  # genel anahtar, onaylanmamış planı başlatmaz
+        time.sleep(0.3)
+        self.assertEqual({k["sutun"] for k in self.kartlar()}, {"yapilacak"})
+        m.oto_dagit(False)
+        m.plan_dagit("1")
+        self.bekle(lambda: self.kartlar()[0]["sutun"] == "kontrol")
+        self.assertEqual((self.kartlar()[0]["calisan"], self.kartlar()[1]["sutun"]), ("ikinci", "yapilacak"))
+        m.gorev_tasi("p1.0", "bitti")
+        self.bekle(lambda: self.plan()["asama"] == "bitti")
+        self.assertFalse(self.plan()["dagit"])
+        self.assertEqual(len(Planlayan.gelen), 2)
+        self.assertIn("1. sunucu ucu", Planlayan.gelen[1])
+        self.assertIn("Yanıtın sonu:\nbir iki", Planlayan.gelen[1])
+        self.assertEqual(m.sohbet(self.plan()["sohbet"])["turlar"][-1]["ogeler"][0]["metin"], "İkisi de tamam.")
+
+    def test_eksik_parca_yeniden_onay_ister(self):
+        Planlayan.plan = '{"parcalar": [{"gorev": "tek"}]}'
+        Planlayan.ozet = 'Test yok. {"parcalar": [{"gorev": "testi yaz"}, {"gorev": "belge", "once": [1]}]}'
+        self.basla()
+        self.m.plan_dagit("1")
+        self.bekle(lambda: self.plan()["oneriler"])
+        self.assertEqual(len(self.kartlar()), 1)
+        self.m.plan_oneri_ekle("1")
+        self.assertEqual([k["bekledigi"] for k in self.kartlar()], [[], [], [2]])
+        time.sleep(0.3)
+        self.assertEqual([k["sutun"] for k in self.kartlar()].count("yapilacak"), 2)
+        self.m.plan_parca_sil("1", 1)
+        self.assertEqual([(k["baslik"], k["bekledigi"]) for k in self.kartlar()], [("tek", []), ("belge", [])])
+
+    def test_bozuk_plan_sohbette_duzeltilir(self):
+        Planlayan.plan = "JSON yok"
+        self.basla()
+        self.assertIn("bulunamadı", self.plan()["engel"])
+        with self.assertRaises(merkez.Hata):
+            self.m.plan_dagit("1")
+        Planlayan.plan = '{"parcalar": [{"gorev": "a", "once": [2]}, {"gorev": "b", "once": [1]}]}'
+        self.m.gonder("yeniden", no=self.plan()["sohbet"])
+        self.bekle(lambda: "birbirini" in self.plan()["engel"])
+        Planlayan.plan = '{"parcalar": [{"gorev": "a"}]}'
+        self.m.gonder("yeniden", no=self.plan()["sohbet"])
+        self.bekle(lambda: self.plan()["asama"] == "taslak")
+        self.assertEqual((self.plan()["engel"], len(self.kartlar())), ("", 1))
+
+    def test_onay_kapanip_acilinca_surer_durdurulunca_durur(self):
+        Planlayan.plan = '{"parcalar": [{"gorev": "bekle", "ajan": "sahte"}, {"gorev": "sonra", "once": [1]}]}'
+        self.basla()
+        self.m.plan_dagit("1")
+        self.bekle(lambda: self.kartlar()[0]["sutun"] == "suruyor")
+        self.m.kapat()
+        self.m = self.ac()
+        self.assertTrue(self.plan()["dagit"])
+        self.m.plan_dagit("1", False)
+        self.m.gorev_tasi("p1.0", "bitti")
+        time.sleep(0.3)
+        self.assertEqual(self.kartlar()[1]["sutun"], "yapilacak")
+        self.m.plan_dagit("1")
+        self.bekle(lambda: self.plan()["asama"] == "bitti")
+
+    def test_yerel_ya_da_gitsiz_baslamaz(self):
+        for yol, hedef, ajan in ((str(self.kok), " ", "planlayan"), (str(self.kok.parent), "x", "planlayan"), (str(self.kok), "x", "yok")):
+            with self.assertRaises(merkez.Hata):
+                self.m.organizator_basla(yol, hedef, ajan)
+
+
 class SunucuTestleri(Temel):
     def setUp(self):
         super().setUp()

@@ -144,8 +144,24 @@ class PlanEk:
 
     def is_plani_kaydet(self, hedef, parcalar):
         hedef = (hedef or "").strip()
-        if not hedef or not 1 <= len(parcalar) <= EN_COK_PARCA:
+        if not hedef:
             raise Hata(f"Planın bir hedefi ve 1 ile {EN_COK_PARCA} arasında parçası olmalı.")
+        temiz = self._parcalari_temizle(parcalar)
+        with self.kilit:
+            planlar = self._planlar()
+            no = str(max(map(int, planlar), default=0) + 1)
+            planlar[no] = {"hedef": hedef[:300], "zaman": int(time.time()), "parcalar": temiz}
+            self._planlari_yaz(planlar)
+        self._gorev_degisti()
+        return {"no": no}
+
+    @staticmethod
+    def _parca_siniri(sayi):
+        if not 1 <= sayi <= EN_COK_PARCA:
+            raise Hata(f"Planın bir hedefi ve 1 ile {EN_COK_PARCA} arasında parçası olmalı.")
+
+    def _parcalari_temizle(self, parcalar):
+        self._parca_siniri(len(parcalar))
         temiz = []
         for i, p in enumerate(parcalar):
             gorev, kok = str(p.get("gorev") or "").strip(), Path(p.get("yol") or "").resolve()
@@ -156,19 +172,13 @@ class PlanEk:
             once = sorted({int(x) for x in p.get("once") or []})
             if any(not 0 <= x < len(parcalar) or x == i for x in once):
                 raise Hata(f"{i + 1}. parçanın beklediği parça geçersiz.")
-            temiz.append({"gorev": gorev[:500], "yol": str(kok), "alan": [str(a).strip() for a in p.get("alan") or [] if str(a).strip()][:30],
+            temiz.append({"gorev": gorev[:2000], "yol": str(kok), "alan": [str(a).strip() for a in p.get("alan") or [] if str(a).strip()][:30],
                           "once": once, "sohbet": None, "bitti": False})
         try:
             gelismis.alt_gorev_sirala([{"id": i, "bagimliliklar": p["once"]} for i, p in enumerate(temiz)])
         except ValueError as hata:
             raise Hata("Parçalar birbirini bekliyor, sıra kurulamadı.") from hata
-        with self.kilit:
-            planlar = self._planlar()
-            no = str(max(map(int, planlar), default=0) + 1)
-            planlar[no] = {"hedef": hedef[:300], "zaman": int(time.time()), "parcalar": temiz}
-            self._planlari_yaz(planlar)
-        self._gorev_degisti()
-        return {"no": no}
+        return temiz
 
     def is_parcasi_basla(self, plan, parca, ajan, mod="sor", kota_onay=False, sizma_onay=False):
         """Parçayı ayrı çalışma kopyasında yeni sohbet olarak başlatır. Beklediği parçalar bitmeden başlamaz."""

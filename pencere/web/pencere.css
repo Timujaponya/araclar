@@ -1155,3 +1155,6 @@ section > h2 { margin: 0 0 10px; font-size: 16px; font-weight: 700; letter-spaci
 .ajan-grafik { display: grid; gap: 6px; min-width: 0; }
 .ajan-grafik .gunler { height: 64px; }
 @media (forced-colors: active) { .sutun.hedef { outline: 2px solid Highlight; } }
+.plan-serit { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 12px 14px; background: var(--zemin-ust); border: 1px solid var(--cizgi); border-radius: var(--yaricap-l); }
+.plan-bilgi { flex: 1 1 240px; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.plan-bilgi ul { margin: 6px 0 0; padding-left: 18px; }

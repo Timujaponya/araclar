@@ -1329,20 +1329,21 @@ async function gorevYukle() {
   d.gorevler = v;
   if (d.ekran === 'gorevler' && !tasinan) panoCiz();
 }
-async function gorevBaslat(g) {
-  let y = await iste('gorev_basla', { kimlik: g.kimlik });
+async function onayliIste(islem, veri) {
+  let y = await iste(islem, veri);
   const onay = {};
   while (y.sor) {  // kota ya da dosya uyarısı: her biri ayrı onaylanır
     const ad = { kota: 'kota_onay', sizma: 'sizma_onay' }[y.sor.tur];
     if (!ad || onay[ad]) throw new Error(y.sor.metin);
-    if (!onayla(y.sor.metin + '\n\n' + cevir('Yine de başlatılsın mı?'))) return;
+    if (!onayla(y.sor.metin + '\n\n' + cevir('Yine de başlatılsın mı?'))) return null;
     onay[ad] = true;
-    y = await iste('gorev_basla', { kimlik: g.kimlik, ...onay });
+    y = await iste(islem, { ...veri, ...onay });
   }
+  return y;
 }
 async function gorevTasi(g, sutun, once) {
   try {
-    if (sutun === 'suruyor') await gorevBaslat(g);
+    if (sutun === 'suruyor') await onayliIste('gorev_basla', { kimlik: g.kimlik });
     else await iste('gorev_tasi', { kimlik: g.kimlik, sutun, once });
   } finally { await gorevYukle(); }
 }
@@ -1364,30 +1365,62 @@ function gorevKarti(g) {
     g.engel ? h('p', { class: 'sorun kucuk' }, g.engel) : null,
     h('div', { class: 'gorev-alt' },
       g.sohbet ? dugme(g.hal === 'bekliyor' ? 'Onayı incele' : 'Sohbeti aç', () => sohbetAc(g.sohbet)) : null,
-      g.sutun === 'yapilacak' && kendi ? dugme('Düzenle', () => { d.gorevForm = { kimlik: g.kimlik, baslik: g.baslik, aciklama: g.aciklama, yol: g.yol, ajan: g.ajan }; gorevlerCiz(); el('gorev-baslik').focus(); }) : null,
+      g.sutun === 'yapilacak' ? dugme('Düzenle', () => { d.gorevForm = { kimlik: g.kimlik, baslik: g.baslik, aciklama: g.aciklama, yol: g.yol, ajan: g.ajan }; gorevlerCiz(); el('gorev-baslik').focus(); }) : null,
       kendi && g.sutun !== 'suruyor' ? dugme('Sil', async () => {
         if (!onayla('Görev kartı silinsin mi? Sohbeti ve çalışma kopyası kalır.')) return;
         await iste('gorev_sil', { kimlik: g.kimlik }); await gorevYukle();
+      }) : !kendi && g.sutun === 'yapilacak' ? dugme('Çıkar', async () => {
+        if (!onayla('Parça plandan çıkarılsın mı?')) return;
+        const [plan, parca] = g.kimlik.slice(1).split('.');
+        await iste('plan_parca_sil', { plan, parca: Number(parca) }); await gorevYukle();
       }) : null, tasi));
+}
+const organizatorler = () => d.asistanlar.filter(a => !a.yerel && a.kurulu && a.modlar.includes('planla'));
+function planSeridi(p, kartlar) {
+  const dugme = (ad, is, ek = {}) => h('button', { type: 'button', class: 'dugme kucuk-dugme', onclick: dene(async () => { try { await is(); } finally { await gorevYukle(); } }), ...ek }, ad);
+  const takildi = p.dagit && kartlar.some(k => k.bekledigi.length) && !kartlar.some(k => k.sutun === 'suruyor' || k.sutun === 'yapilacak' && !k.bekledigi.length);
+  const durum = p.calisiyor ? p.asama === 'özetliyor' ? 'Özet yazılıyor…' : 'Plan hazırlanıyor…'
+    : p.asama === 'bitti' && !p.bekleyen ? 'Özet hazır' : p.dagit ? 'Dağıtılıyor' : p.bekleyen ? 'Onayını bekliyor' : '';
+  return h('article', { class: 'plan-serit', 'data-plan': p.no }, p.ajan ? rozet(p.ajan) : null,
+    h('div', { class: 'plan-bilgi' }, h('strong', {}, ham(p.hedef)),
+      h('span', { class: 'soluk kucuk' }, ham([projeAdi(p.yol), cevir(durum), p.toplam ? cevir(`${p.biten}/${p.toplam} bitti`) : ''].filter(Boolean).join(' · '))),
+      p.engel ? h('span', { class: 'sorun kucuk' }, p.engel) : null,
+      takildi ? h('span', { class: 'kucuk' }, 'Sıradaki parça, önceki parçanın bitmesini bekliyor. Değişikliklerini birleştir, sonra kartını Bitti sütununa taşı.') : null,
+      p.oneriler.length ? h('details', { class: 'kucuk' }, h('summary', {}, `Organizatör ${p.oneriler.length} yeni parça öneriyor`), h('ul', {}, p.oneriler.map(x => h('li', {}, ham(x))))) : null),
+    h('div', { class: 'gorev-alt' },
+      !p.dagit && !p.calisiyor && p.bekleyen ? dugme('Dağıt', async () => {
+        if (onayla('Planın parçaları boştaki asistanlara dağıtılsın mı? Asistanların kotasını kullanır. Parçalar için yeniden sorulmaz, komut ve dosya onayları yine sana gelir.')) await iste('plan_dagit', { plan: p.no });
+      }, { class: 'dugme ana kucuk-dugme' }) : null,
+      p.dagit ? dugme('Dağıtımı durdur', () => iste('plan_dagit', { plan: p.no, acik: false }), { title: 'Çalışan parçalar sürer, yenisi başlamaz' }) : null,
+      p.oneriler.length && !p.calisiyor ? dugme('Parçaları ekle', () => iste('plan_oneri_ekle', { plan: p.no })) : null,
+      p.ajan && p.sohbet && p.toplam && !p.bekleyen && !p.dagit && !p.calisiyor && p.asama !== 'bitti' ? dugme('Özet iste', () => onayliIste('organizator_ozet', { plan: p.no })) : null,
+      p.sohbet ? h('button', { type: 'button', class: 'dugme kucuk-dugme', onclick: dene(() => sohbetAc(p.sohbet)) }, p.asama === 'bitti' ? 'Özeti aç' : 'Sohbeti aç') : null,
+      p.calisiyor ? null : dugme('Planı kaldır', async () => { if (onayla('Plan kaldırılsın mı? Sohbetler ve çalışma kopyaları kalır.')) await iste('is_plani_sil', { plan: p.no }); })));
 }
 function gorevFormu() {
   const f = d.gorevForm;
-  if (!f) return h('button', { type: 'button', class: 'dugme ana', onclick: () => {
-    d.gorevForm = { baslik: '', aciklama: '', yol: d.gorevProje || d.yol || d.projeler[0]?.yol || '', ajan: '' }; gorevlerCiz(); el('gorev-baslik').focus();
-  } }, simge('arti'), 'Yeni görev');
+  const ac = ek => () => {
+    d.gorevForm = { baslik: '', aciklama: '', yol: d.gorevProje || d.yol || d.projeler[0]?.yol || '', ajan: '', ...ek }; gorevlerCiz(); el('gorev-baslik').focus();
+  };
+  if (!f) return h('div', { class: 'alan' }, h('button', { type: 'button', class: 'dugme ana', onclick: ac({}) }, simge('arti'), 'Yeni görev'),
+    h('button', { type: 'button', class: 'dugme', onclick: ac({ organizator: true, ajan: organizatorler().find(a => a.ad === d.ajan)?.ad || organizatorler()[0]?.ad || '' }) }, 'Organizatöre ver'));
+  const parca = f.kimlik?.startsWith('p');
   const metin = h('textarea', { class: 'girdi', rows: '3', 'aria-label': 'Ayrıntı', placeholder: 'Ayrıntı (isteğe bağlı)', oninput: e => { f.aciklama = e.target.value; } });
   metin.value = f.aciklama;
   const kapat = () => { d.gorevForm = null; gorevlerCiz(); };
   return h('form', { class: 'bolum gorev-form', onsubmit: e => { e.preventDefault(); dene(async () => {
-    await iste('gorev_yaz', { ...f }); kapat(); await gorevYukle();
+    if (f.organizator) { if (!await onayliIste('organizator_basla', { yol: f.yol, hedef: [f.baslik, f.aciklama].filter(x => x.trim()).join('\n\n'), ajan: f.ajan })) return; }
+    else await iste('gorev_yaz', { ...f });
+    kapat(); await gorevYukle();
   })(); } },
-    h('h2', {}, f.kimlik ? 'Görevi düzenle' : 'Yeni görev'),
-    h('input', { id: 'gorev-baslik', class: 'girdi', 'aria-label': 'Görev', placeholder: 'Ne yapılacak?', maxlength: '300', value: f.baslik, oninput: e => { f.baslik = e.target.value; } }), metin,
+    h('h2', {}, f.organizator ? 'Organizatöre ver' : f.kimlik ? 'Görevi düzenle' : 'Yeni görev'),
+    f.organizator ? h('p', { class: 'soluk kucuk' }, 'Seçtiğin asistan projeyi okur ve işi parçalara böler. Dosyalara dokunmaz. Planı sen onaylayınca parçalar dağıtılır, bitince aynı asistan özet yazar.') : null,
+    h('input', { id: 'gorev-baslik', class: 'girdi', 'aria-label': 'Görev', placeholder: 'Ne yapılacak?', maxlength: parca ? '2000' : '300', value: f.baslik, oninput: e => { f.baslik = e.target.value; } }), parca ? null : metin,
     h('div', { class: 'alan' },
-      h('select', { 'aria-label': 'Proje', onchange: e => { f.yol = e.target.value; } }, d.projeler.map(p => h('option', { value: p.yol, selected: p.yol === f.yol }, ham(projeEtiketi(p))))),
-      h('select', { 'aria-label': 'Asistan', onchange: e => { f.ajan = e.target.value; } }, h('option', { value: '' }, 'Uygun asistan seçilir'),
-        d.asistanlar.filter(a => !a.yerel && (a.kurulu || a.ad === f.ajan)).map(a => h('option', { value: a.ad, selected: a.ad === f.ajan }, a.baslik))),
-      h('button', { type: 'submit', class: 'dugme ana' }, 'Kaydet'), h('button', { type: 'button', class: 'dugme', onclick: kapat }, 'Vazgeç')));
+      parca ? null : h('select', { 'aria-label': 'Proje', onchange: e => { f.yol = e.target.value; } }, d.projeler.map(p => h('option', { value: p.yol, selected: p.yol === f.yol }, ham(projeEtiketi(p))))),
+      h('select', { 'aria-label': 'Asistan', onchange: e => { f.ajan = e.target.value; } }, f.organizator ? null : h('option', { value: '' }, 'Uygun asistan seçilir'),
+        (f.organizator ? organizatorler() : d.asistanlar.filter(a => !a.yerel && (a.kurulu || a.ad === f.ajan))).map(a => h('option', { value: a.ad, selected: a.ad === f.ajan }, a.baslik))),
+      h('button', { type: 'submit', class: 'dugme ana' }, f.organizator ? 'Plan hazırlat' : 'Kaydet'), h('button', { type: 'button', class: 'dugme', onclick: kapat }, 'Vazgeç')));
 }
 function gorevlerCiz() {
   el('baslik').textContent = cevir('Görevler');
@@ -1400,7 +1433,7 @@ function panoCiz() {
   if (!kutu) return;
   if (!v) return kutu.replaceChildren(cevir('Yükleniyor…'));
   const odak = document.activeElement?.id;
-  const yollar = [...new Set(v.gorevler.map(g => g.yol))];
+  const planlar = v.planlar || [], yollar = [...new Set([...v.gorevler, ...planlar].map(g => g.yol))];
   if (!yollar.includes(d.gorevProje)) d.gorevProje = '';
   const gorunen = v.gorevler.filter(g => !d.gorevProje || g.yol === d.gorevProje);
   const sutun = ([kod, ad, bos]) => {
@@ -1427,8 +1460,9 @@ function panoCiz() {
       if (acik && !onayla('Yapılacak sütunundaki görevler sırayla boştaki asistanlara verilsin mi? Asistanların kotasını kullanır. Komut ve dosya onayları yine sana sorulur.')) { e.target.checked = false; return; }
       try { await iste('oto_dagit', { acik }); } finally { await gorevYukle(); }
     }) }), 'Otomatik dağıt')),
-    h('p', { class: 'soluk kucuk' }, v.oto ? 'Açık: bütün projelerdeki görevler yukarıdan aşağı, boştaki ve kotası uygun asistanlara verilir. Her asistan aynı anda tek iş alır. Araçlar kapanınca durur.'
+    h('p', { class: 'soluk kucuk' }, v.oto ? 'Açık: bütün projelerdeki görevler yukarıdan aşağı, boştaki ve kotası uygun asistanlara verilir. Her asistan aynı anda tek iş alır. Araçlar kapanınca durur. Organizatör planları ayrıca onay ister.'
       : 'Kapalı: görevi Sürüyor sütununa bırakınca başlar. Git projelerinde her görev ayrı kopyada çalışır, commit edilmemiş değişiklikler kopyaya gelmez.'),
+    ...planlar.filter(p => !d.gorevProje || p.yol === d.gorevProje).map(p => planSeridi(p, v.gorevler.filter(g => g.kimlik.startsWith(`p${p.no}.`)))),
     h('div', { class: 'pano' }, SUTUNLAR.map(sutun)));
   if (odak && odak !== 'pano' && kutu.contains(el(odak))) el(odak).focus({ preventScroll: true });
 }

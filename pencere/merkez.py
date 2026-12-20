@@ -32,6 +32,7 @@ from pano import cekirdek
 from . import gelismis, gerial, ileri, isakisi, isler, kayit, sifrele, temizlik, vscode_kopru, yardimci
 from .gorevler import GorevEk
 from .isplani import PlanEk
+from .organizator import OrganizatorEk
 from .sohbet_ek import EK_SAYISI, Hata, SohbetEk, sureci_bitir
 from .tarayici import AD as TARAYICI
 from .tarayici import Tarayici
@@ -357,7 +358,7 @@ class Raporlar:
                     ajanlar=ajanlar, projeler=projeler, kotalar=kotalar)
 
 
-class Merkez(SohbetEk, PlanEk, GorevEk):
+class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
     ISLEMLER = ("acilis", "liste", "sohbet", "gonder", "durdur", "yanitla", "sec", "sil", "geri_al", "klasor_ekle",
                 "klasor_sec", "araclar", "bekleyenler", "devral_onizle", "devral", "bitir", "incele", "eksikler", "ayar_oku",
                 "ayar_yaz", "asistan_durumu", "modeller", "resim", "hepsini_sil", "skill_ac", "mcp_yaz", "taslak_yaz",
@@ -369,7 +370,8 @@ class Merkez(SohbetEk, PlanEk, GorevEk):
                 "gorsel_fark", "yedek_al", "yedek_yukle", "yedek_vazgec", "is_planlari", "is_bol", "is_plani_kaydet",
                 "is_parcasi_basla", "is_parcasi_bitti", "is_plani_sil", "kapsam", "sinanabilir", "testi_sina", "sinamayi_durdur",
                 "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum",
-                "gorevler", "gorev_yaz", "gorev_sil", "gorev_tasi", "gorev_basla", "oto_dagit")
+                "gorevler", "gorev_yaz", "gorev_sil", "gorev_tasi", "gorev_basla", "oto_dagit",
+                "organizator_basla", "organizator_ozet", "plan_dagit", "plan_oneri_ekle", "plan_parca_sil")
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
@@ -1296,6 +1298,8 @@ class Merkez(SohbetEk, PlanEk, GorevEk):
                 self.canlilar.pop(no, None)
                 self.yayinla(tur="sohbet", sohbet=no)
                 self.yayinla(tur="liste")
+        if not self.kapaniyor:
+            self._organizator_bak(no)
         self._dagitimi_uyar()
 
     def _yanitla(self, no, c, mesaj, gecmis, skill):
@@ -2044,6 +2048,8 @@ class Merkez(SohbetEk, PlanEk, GorevEk):
         with self.kilit:
             if not self.kasa.ac(parola):
                 raise Hata("Parola yanlış.")
+        self._organizatorleri_tazele()
+        self._dagitimi_uyar()
         return {}
 
     def sifreleme_ac(self, parola):

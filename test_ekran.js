@@ -31,11 +31,12 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
     kullanim: { olcumler: [{ ajan: 'a', model: 'Test Model', adet: 3, girdi: 42, cikti: 5, usd: 0.3, fiyatli: 1, tokenli: 2 }], toplam: 3, sohbet: 2, olculen: 2, sure: 8, durumlar: { tamam: 2, aktif: 1, durdu: 0, eksik: 0 },
       ajanlar: { a: 2, yerel: 1 }, gunler_ajan: { a: { '2026-12-19': 1, '2026-12-20': 1 }, yerel: { '2026-12-19': 0, '2026-12-20': 1 } }, projeler: { '/deneme': 3 }, gunler: { '2026-12-19': 1, '2026-12-20': 2 },
       kotalar: { a: [{ ad: 'Hafta', kullanilan: 25, okundu: 1797790000 }] } },
-    gorevler: { oto: false, gorevler: [
+    gorevler: { oto: false, planlar: [{ no: '1', hedef: 'Büyük iş', yol: '/deneme', ajan: 'a', sohbet: 1, asama: 'taslak', calisiyor: false, dagit: false,
+      engel: '', toplam: 2, biten: 1, bekleyen: 1, oneriler: ['Test yaz'] }], gorevler: [
       { kimlik: 'g1', yol: '/deneme', baslik: 'Hatayı bul', aciklama: 'Önce test', ajan: '', calisan: '', sohbet: null, hal: '', sutun: 'yapilacak', engel: '', plan: null, bekledigi: [] },
       { kimlik: 'p1.1', yol: '/deneme', baslik: 'İkinci parça', aciklama: '', ajan: '', calisan: '', sohbet: null, hal: '', sutun: 'yapilacak', engel: '', plan: 'Büyük iş', bekledigi: [1] },
       { kimlik: 'g2', yol: '/diger', baslik: 'Onaydaki iş', aciklama: '', ajan: 'a', calisan: 'a', sohbet: 1, hal: 'bekliyor', sutun: 'suruyor', engel: '', plan: null, bekledigi: [] }] },
-    gorev_basla: { no: 1 }, gorev_tasi: {},
+    gorev_basla: { no: 1 }, gorev_tasi: {}, plan_dagit: {},
     bekleyenler: { isler: [], projeler: [] }, durum_satiri: { dal: 'main', sayi: 2, test: 'pytest' } };
   await p.route('**/*', route => {
     const yol = new URL(route.request().url()).pathname;
@@ -85,6 +86,11 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   const tasi = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().islem === 'gorev_tasi');
   await gorev('Hatayı bul').locator('select').selectOption('bitti');
   assert.equal((await tasi).postDataJSON().veri.sutun, 'bitti');
+  p.once('dialog', x => x.accept());
+  const dagit = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().islem === 'plan_dagit');
+  await p.locator('.plan-serit').getByRole('button', { name: 'Dağıt', exact: true }).click();
+  assert.equal((await dagit).postDataJSON().veri.plan, '1');
+  await p.getByText('Organizatör 1 yeni parça öneriyor').waitFor();
   await p.locator('#gorev-proje').selectOption('/diger');
   assert.equal(await p.locator('.gorev').count(), 1);
   await p.setViewportSize({ width: 360, height: 640 });

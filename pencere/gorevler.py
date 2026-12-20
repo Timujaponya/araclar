@@ -21,24 +21,33 @@ class GorevEk:
         # Dağıtım açık kalıp sonraki açılışta kendiliğinden kota harcamasın diye kaydedilmez.
         self.oto_dagitim = False
         self.dagitim_kilidi, self.dagitim_uyarisi, self.dagitici = threading.Lock(), threading.Event(), None
+        if not self.kasa.kilitli:
+            self._organizatorleri_tazele()
+        self._dagitimi_ac()  # onaylanmış planlar kaldığı yerden sürer
 
     # --- okuma ---
     def gorevler(self):
+        kartlar = self._kartlar()
+        biten = sorted((k for k in kartlar if k["sutun"] == "bitti"), key=lambda k: k["zaman"] or 0, reverse=True)
+        return {"gorevler": [k for k in kartlar if k["sutun"] != "bitti"] + biten[:EN_COK_BITEN], "oto": self.oto_dagitim,
+                "planlar": self._plan_ozetleri(kartlar)}
+
+    def _kartlar(self):
         with self.kilit:
             haller = {s["no"]: s for s in self.liste()["sohbetler"]}
             satirlar = [dict(r) for r in self.db.execute("SELECT * FROM gorev ORDER BY sira, id")]
         kartlar = [self._kart(f"g{r['id']}", r["yol"], r["baslik"], r["aciklama"], r["ajan"], r["sohbet"], r["bitti"],
-                              r["engel"], haller, zaman=r["zaman"]) for r in satirlar]
+                              r["engel"], haller, izin=self.oto_dagitim, zaman=r["zaman"]) for r in satirlar]
         for plan, p in self._planlar().items():
             for i, x in enumerate(p["parcalar"]):
                 kartlar.append(self._kart(
                     f"p{plan}.{i}", x["yol"], x["gorev"], "", x.get("ajan"), x["sohbet"], x["bitti"], x.get("engel"), haller,
-                    plan=p["hedef"], zaman=p["zaman"], bekledigi=[n + 1 for n in x["once"] if not p["parcalar"][n]["bitti"]]))
-        biten = sorted((k for k in kartlar if k["sutun"] == "bitti"), key=lambda k: k["zaman"] or 0, reverse=True)
-        return {"gorevler": [k for k in kartlar if k["sutun"] != "bitti"] + biten[:EN_COK_BITEN], "oto": self.oto_dagitim}
+                    plan=p["hedef"], izin=bool(p.get("dagit")) if p.get("organizator") else bool(p.get("dagit") or self.oto_dagitim),
+                    zaman=p["zaman"], bekledigi=[n + 1 for n in x["once"] if not p["parcalar"][n]["bitti"]]))
+        return kartlar
 
     @staticmethod
-    def _kart(kimlik, yol, baslik, aciklama, ajan, sohbet, bitti, engel, haller, plan=None, zaman=None, bekledigi=()):
+    def _kart(kimlik, yol, baslik, aciklama, ajan, sohbet, bitti, engel, haller, izin, plan=None, zaman=None, bekledigi=()):
         s = haller.get(sohbet)
         hal = s["hal"] if s else ""
         if hal in ("çalışıyor", "bekliyor"):
@@ -53,10 +62,10 @@ class GorevEk:
                 "calisan": (s.get("calisan") or s["ajan"]) if s else "", "sohbet": sohbet if s else None, "hal": hal,
                 "sutun": sutun, "engel": (engel or "") if sutun == "yapilacak" else "", "plan": plan,
                 "zaman": (s["zaman"] if s else None) or zaman, "bekledigi": list(bekledigi),
-                "denendi": bool(sohbet)}
+                "dagitilir": izin and not sohbet}
 
     def _kart_bul(self, kimlik):
-        kart = next((k for k in self.gorevler()["gorevler"] if k["kimlik"] == kimlik), None)
+        kart = next((k for k in self._kartlar() if k["kimlik"] == kimlik), None)
         if not kart:
             raise Hata("Görev bulunamadı.")
         return kart
@@ -82,8 +91,12 @@ class GorevEk:
             raise Hata("Bilinmeyen asistan.")
         if kimlik:
             kart = self._kart_bul(kimlik)
-            if kart["sutun"] != "yapilacak" or not kimlik.startswith("g"):
-                raise Hata("Başlamış görev ve plan parçası buradan düzenlenemez.")
+            if kart["sutun"] != "yapilacak":
+                raise Hata("Başlamış görev düzenlenemez.")
+            if kimlik.startswith("p"):
+                self._gorev_alan(kimlik, gorev=baslik[:2000], ajan=ajan or None, engel=None)
+                self._gorev_degisti()
+                return {"kimlik": kimlik}
         if not kimlik or yol:
             if not yol or not Path(yol).is_dir():
                 raise Hata("Önce bir proje klasörü seç.")
@@ -199,11 +212,18 @@ class GorevEk:
     def oto_dagit(self, acik):
         with self.kilit:
             self.oto_dagitim = acik is True
-            if self.oto_dagitim and not self.dagitici:
-                self.dagitici = threading.Thread(target=self._dagitim_dongusu, daemon=True)
-                self.dagitici.start()
+        self._dagitimi_ac()
         self._gorev_degisti()
         return {"oto": self.oto_dagitim}
+
+    def _dagitim_gerek(self):
+        return self.oto_dagitim or not self.guvenli and any(p.get("dagit") for p in self._planlar().values())
+
+    def _dagitimi_ac(self):
+        with self.kilit:
+            if not self.dagitici and not self.kapaniyor and self._dagitim_gerek():
+                self.dagitici = threading.Thread(target=self._dagitim_dongusu, daemon=True)
+                self.dagitici.start()
 
     def _gorev_degisti(self):
         self.yayinla(tur="gorev")
@@ -217,7 +237,7 @@ class GorevEk:
             self.dagitim_uyarisi.clear()
             self._dagit()
             with self.kilit:
-                if not self.oto_dagitim or self.kapaniyor:
+                if self.kapaniyor or not self._dagitim_gerek():
                     self.dagitici = None
                     return
             self.dagitim_uyarisi.wait(60)  # kotanın yenilenme saati geçtiğinde olay gelmez, arada bakılır
@@ -225,9 +245,9 @@ class GorevEk:
     def _dagit(self):
         """Sıradaki hazır görevleri boştaki asistanlara verir. Her asistan aynı anda tek iş alır."""
         with self.dagitim_kilidi:
-            while self.oto_dagitim and not self.kapaniyor and not self.kasa.kilitli:
+            while not self.kapaniyor and not self.kasa.kilitli:
                 if not (secim := self._siradaki()):
-                    return
+                    return self._planlari_ilerlet()
                 kart, ajan = secim
                 try:
                     y = self._gorev_baslat(kart, ajan)
@@ -242,12 +262,14 @@ class GorevEk:
         mesgul, mod = self._mesgul_ajanlar(), self.ayar_oku()["mod"]
         with self.kilit:
             dolu = {str(c.kok.resolve()) for c in self.canlilar.values()}
-        for kart in self.gorevler()["gorevler"]:
-            if kart["sutun"] != "yapilacak" or kart["denendi"] or kart["engel"] or kart["bekledigi"]:
+        for kart in self._kartlar():
+            if kart["sutun"] != "yapilacak" or not kart["dagitilir"] or kart["engel"] or kart["bekledigi"]:
                 continue
             if kart["yol"] in dolu and not isler.kartlar_olur(Path(kart["yol"])):
                 continue  # git olmayan klasörde ayrı kopya açılamaz, sırasını bekler
             ajan = kart["ajan"]
+            if ajan and kart["plan"] and not self._ajan_uygun(ajan, mod):
+                ajan = ""  # organizatörün seçimi öneridir; kotası bitmişse başkası alır
             if ajan:
                 if ajan not in mesgul and self._ajan_uygun(ajan, mod):
                     return kart, ajan

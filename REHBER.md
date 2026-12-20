@@ -228,6 +228,16 @@ Sürüklemek yerine karttaki **Taşı** listesini de kullanabilirsin.
 
 Git projelerinde her görev kendi dalında ve ayrı çalışma kopyasında ilerler. Commit edilmemiş değişikliklerin kopyaya gelmez, biten dalı birleştirmek sana kalır. Önceki parçayı bekleyen plan parçası, o parça **Bitti** olunca sıraya girer.
 
+### Organizatör
+
+Büyük bir işi **Görevler → Organizatöre ver** ile bir asistana böldürebilirsin.
+
+1. Hedefi yaz, projeyi ve organizatör olacak asistanı seç. Organizatör Planla modunda çalışır, dosyalara dokunmaz.
+2. Parçalar Yapılacak sütununa düşer. Görevi ya da asistanı değiştir, gereksizini çıkar. Planı baştan değiştirtmek için organizatörün sohbetine yaz, taslak yenilenir.
+3. **Dağıt** planın tek onayıdır. Parçalar için yeniden sorulmaz, komut ve dosya onayları yine sana gelir. Onay plana kaydedilir: Araçlar kapanıp açılınca dağıtım sürer. **Dağıtımı durdur** yeni parça başlamasını engeller.
+4. Başka bir parçaya dayanan parça, o parçayı **Bitti**’ye taşıyınca başlar. Önce dalını birleştir, yoksa yeni kopya o değişiklikleri görmez.
+5. Bütün parçalar yanıtlanınca organizatör sonuçları okuyup tek özet yazar. Eksik görürse yeni parça önerir. Eklersen plan yeniden onay ister.
+
 ### Canlı işler ve terminal raporları
 
 **Kullanım → Canlı işler** ile tüm projelerden bekleyen onayları, çalışan istekleri, testleri ve son on kota devrini gör. **Ctrl+K** ile “Canlı işler” araması da bu sekmeyi açar. **Onayı incele** ilgili sohbeti açar. Onay kararı ayrıca verilir.

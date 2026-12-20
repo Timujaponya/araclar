@@ -19,6 +19,7 @@ araclar.py
     ├── merkez.py      Sohbet, izin, kota ve SQLite işlemleri
     ├── sohbet_ek.py   Ekler, hepsine sorma ve hakem, yanıt sonrası test, görsel fark, taşınabilir yedek
     ├── gorevler.py    Görev panosu, elle ve otomatik dağıtım
+    ├── organizator.py İşi bir asistana böldürme, plan onayı ve sonuç özeti
     ├── isplani.py     İş planı, kapsam, test sınama ve panel eklentileri
     ├── temizlik.py    Bakım kurallarıyla seçili projede temizlik
     ├── isler.py       Devir kartları, çalışma kopyaları ve Pano özeti
@@ -59,7 +60,9 @@ Proje ekranı `proje_ekrani` ile dalı ve son test sonucunu okur. `test_calistir
 
 Genel bakış, açılıştaki asistan ve proje listesini, canlı `liste` olaylarını ve `bekleyenler` iş kartlarını birleştirir. Son kota kayıtlarını yalnızca gösterim için `son_kotalar` alanında taşır. Yerel denetimlerin aktif, başarılı ve hatalı çağrı sayıları ile başarılı çağrıların toplam süresi merkez kilidi altında bellekte tutulur. Paneli açmak modele istek göndermez.
 
-Görev panosu `gorev` tablosu ile iş planı parçalarını ortak karta çevirir. Sütun, bağlı sohbetin durumundan hesaplanır. `gorev_basla` ve dağıtım döngüsü aynı kilidi kullanır, böylece bir kart iki kez başlamaz. Döngü tur bitince, kota değişince, görev eklenince ve dakikada bir uyanır. Başlatılamayan kart nedeniyle birlikte bekler, kullanıcı düzenleyene veya kendisi başlatana kadar yeniden denenmez. Açık olup olmadığı yalnızca bellekte tutulur.
+Görev panosu `gorev` tablosu ile iş planı parçalarını ortak karta çevirir. Sütun, bağlı sohbetin durumundan hesaplanır. `gorev_basla` ve dağıtım döngüsü aynı kilidi kullanır, böylece bir kart iki kez başlamaz. Döngü tur bitince, kota değişince, görev eklenince ve dakikada bir uyanır. Başlatılamayan kart nedeniyle birlikte bekler, kullanıcı düzenleyene veya kendisi başlatana kadar yeniden denenmez. Genel anahtar yalnızca bellekte tutulur.
+
+Organizatör kaydı iş planının `organizator` alanındadır. Aşamalar planlıyor, taslak, dağıtım, özetliyor ve bitti. Asistanın yanıtındaki son `parcalar` nesnesi taslağa çevrilir ve iş planıyla aynı denetimden geçer. `dagit` işareti planın tek onayıdır ve saklanır. Onaysız organizatör planını genel dağıtım da başlatmaz. Parçaların sonuçları özete veri olarak verilir, içlerindeki `@dosya` adları etkisizleştirilir.
 
 Terminal raporları `pencere/raporlar.py` üzerinden açık masaüstü sunucusunda yalnızca `is_durumu` ve `kullanim` işlemlerini çağırır. Sunucu yokken ikinci merkez oluşturulmaz. SQLite salt okunur açılır, kilitli kasa reddedilir ve eski şemalarda eksik sütunlar geçici görünümle tamamlanır. `Raporlar` sorguları masaüstü ve terminalde ortaktır. Canlı izin bilgisi açık sunucunun belleğinden gelir. Durum sorgusu proje, asistan ve bekleyen onay filtrelerini kabul eder. Asistan filtresi kota devirlerinde alıcıyı seçer. Sohbet açılış hedefi URL parçasında oturum anahtarından sonra taşınır. Arayüz yalnız anahtarı oturumda tutar ve hedefi kilit açıldıktan sonra uygular.
 
@@ -75,7 +78,7 @@ Mobil erişimi masaüstü oturumu açar. `sunucu.py` ikinci bir geri döngü adr
 
 Adaptörler ortak olay türleri üretir. İzin gerektiğinde çekirdek kararı bekler. Asistan değişince geçiş katmanı yeni asistanın görmediği metin geçmişini sınırlandırarak aktarır. Her adaptörün kendi oturum kimliği korunur. Ekran görüntüleri otomatik taşınmaz.
 
-`Merkez`, `SohbetEk`, `PlanEk` ve `GorevEk` sınıflarını birleştirir. Pencerenin çağırabildiği işlemler `Merkez.ISLEMLER` listesindedir. Deneysel adaptör (`DENEYSEL = True`) yalnızca programı kuruluysa görünür.
+`Merkez`, `SohbetEk`, `PlanEk`, `GorevEk` ve `OrganizatorEk` sınıflarını birleştirir. Pencerenin çağırabildiği işlemler `Merkez.ISLEMLER` listesindedir. Deneysel adaptör (`DENEYSEL = True`) yalnızca programı kuruluysa görünür.
 
 Arayüz metni Türkçe yazılır ve `h()` içinde `cevir()` ile çevrilir. `en.js` içinde Türkçe metin anahtardır, `{0}` değişen kısımdır. Kullanıcının, asistanın ve projenin metni `ham()` ile verilir, çevrilmez. Yeni metin eklerken `en.js`'e de ekle.
 
