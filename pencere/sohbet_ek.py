@@ -180,8 +180,10 @@ class SohbetEk:
         mesaj, kok = (mesaj or "").strip(), Path(yol).resolve()
         if not mesaj or not kok.is_dir():
             raise Hata("Önce projeyi seçip soruyu yaz.")
+        yerel_gorev = self.ayar_oku()["yerel_gorev"]
         hedefler = [a for a in (ajanlar or sorted(ADAPTORLER, key=lambda a: ADAPTORLER[a].SIRA))
-                    if a in ADAPTORLER and shutil.which(ADAPTORLER[a].KOMUT) and "planla" in ADAPTORLER[a].KIPLER]
+                    if a in ADAPTORLER and shutil.which(ADAPTORLER[a].KOMUT) and "planla" in ADAPTORLER[a].KIPLER
+                    and (yerel_gorev or not ADAPTORLER[a].YEREL)]
         if len(hedefler) < 2:
             raise Hata("Karşılaştırmak için en az iki kurulu asistan gerekir.")
         if hakem and hakem not in hedefler:
@@ -197,12 +199,13 @@ class SohbetEk:
         return {"no": no}
 
     def _coklu_tur(self, no, ajan, mesaj):
-        return self.db.execute("INSERT INTO tur(sohbet,ajan,model,mesaj,durum) VALUES (?,?,'Varsayılan',?,'çalışıyor')",
-                               (no, ADAPTORLER[ajan].BASLIK, mesaj)).lastrowid
+        return self.db.execute("INSERT INTO tur(sohbet,ajan,model,mesaj,durum,zaman) VALUES (?,?,'Varsayılan',?,'çalışıyor',?)",
+                               (no, ADAPTORLER[ajan].BASLIK, mesaj, time.time())).lastrowid
 
     def _coklu_tek(self, no, kok, ajan, tur, mesaj):
         is_, parcalar, durum, basla = self.coklular[no], [], "tamam", time.monotonic()
         sinif = ADAPTORLER[ajan]
+        oturum = None
         try:
             oturum = oturum_ac(ajan, kok, mod="planla", kayit=self.klasor, **self.ayar_oku()["asistan"].get(ajan, {}))
             with self.kilit:
@@ -227,6 +230,7 @@ class SohbetEk:
         yanit = "".join(parcalar)
         ogeler = [{"tur": "metin", "metin": yanit or "(Yanıt yazmadan bitirdi.)"}] if yanit or durum == "tamam" else []
         with self.kilit, self.db:
+            self._olcum_yaz(tur, oturum)
             self.db.execute("UPDATE tur SET yanit=?, durum=?, ogeler=?, sure=? WHERE id=?",
                             (yanit, durum, json.dumps(ogeler, ensure_ascii=False), round(time.monotonic() - basla, 2), tur))
         self.yayinla(tur="sohbet", sohbet=no)

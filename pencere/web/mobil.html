@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Araçlar · Mobil</title>
+<link rel="stylesheet" href="/pencere.css">
+<script src="/mobil.js" defer></script>
+</head>
+<body class="mobil">
+<main>
+<header>
+<button id="geri" class="dugme" hidden>← Liste</button>
+<h1>Araçlar</h1>
+<button id="ayril" class="dugme" hidden>Bağlantıyı kes</button>
+</header>
+<p id="uyari" role="alert" hidden></p>
+<div id="govde">
+<form id="esles" class="kutu">
+<h2>Bilgisayarına bağlan</h2>
+<label for="kod">Araçlar’da Ayarlar → Mobil erişim bölümündeki 8 haneli kodu gir.</label>
+<input class="girdi" id="kod" required inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="00000000">
+<button class="dugme ana">Bağlan</button>
+</form>
+<div id="icerik" hidden></div>
+</div>
+<form id="yazma" hidden>
+<div class="kutu">
+<textarea id="mesaj" rows="2" aria-label="Mesaj" placeholder="Mesaj yaz" maxlength="12000"></textarea>
+<div class="alt"><span id="hal" class="soluk kucuk" role="status"></span><button id="yolla" class="dugme ana">Gönder</button></div>
+</div>
+</form>
+</main>
+</body>
+</html>

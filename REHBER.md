@@ -189,6 +189,93 @@ Sol panelde **Seni bekleyenler** grubunda onay bekleyen, kesilen ve planı hazı
 
 **Enter** gönderir, **Shift+Enter** yeni satır açar. Yanıt sürerken gönder düğmesi **Durdur** olur.
 
+### Yerel AI ve model seçimi
+
+Yerel AI varsayılan olarak yalnızca yönetim için kullanılır. Bitmiş son yanıtın altındaki **Yerel AI ile denetle** düğmesi son isteği, yanıtı, test bilgisini ve değişen dosya adlarını bu bilgisayarda özetler. Not öneridir, doğruluk garantisi vermez. Asistanın yanıtına, izinlerine veya dosyalarına müdahale etmez. Notu diğer asistanlara göndermez.
+
+**Tam otomatik** modunu sohbetin mod menüsünden seç. Otomatik çalışmanın yanında kota dolunca sohbet geçmişi ve görev başka bir uygun asistana aktarılabilir. Bu işlem yeni asistanın kotasını kullanır. **Otomatik** modda bu aktarım yapılmaz. Şu an Claude ve Antigravity tam otomatiği destekler. Kullanıcı onayı gerektiren işlemler yine sorulur. Telefonda yeni mesajlar Sor modunda başlar.
+
+- Devir yalnızca çalışırken kota tükenmesi bildirildiğinde ve istek başına bir kez denenir. Başka sohbette meşgul, kotası düşük görünen, deneysel ve yerel asistanlar hedef olamaz. Hedefin kota bilgisi yoksa uygunluğu kesin değildir.
+- Durdurulan iş, reddedilen izin, sonucu belirsiz komut, ek dosya, skill ve inceleme için otomatik devir yapılmaz. Uygun hedef yoksa kendin seçebilirsin.
+- Seçili sohbet açıksa geçişte yerel kontrol notu istenir. Ana devir işlemi yerel modelin yanıtını beklemez. İzin geçmişinden geçişi inceleyebilirsin.
+
+Doğrudan yerel sohbet için **Ayarlar → Yerel AI → Yerel AI doğrudan görev de alabilsin** seçeneğini aç. **Ayarlar → Yerel AI → Bağlantıyı kontrol et** ile Ollama’daki modelleri listele. **Akıllı seçim** kod sorularında adında “code” bulunan modellere öncelik verir. Listeden bir modeli sabitlersen o model kullanılır. Sorunu yazdıktan sonra asistan menüsündeki öneriye tıklamak asistanı seçer. Mesajı ayrıca gönderirsin.
+
+Yerel AI, **Sor** ve **Planla** modlarında metinle çalışır. Kendisi komut çalıştıramaz veya dosya değiştiremez. Uygulamanın eklediği proje notlarını, metin eklerini ve sohbet geçmişinin son 12.000 karakterini görebilir. Ücretli asistana geçersen geçmişin bir kısmı o servise iletilebilir. **Hepsine sor** seçeneği kurulu diğer asistanlara da gönderir.
+
+**Kullanım → Token ve maliyet** model başına bildirilen giriş, çıkış ve ücret bilgilerini gösterir. Kapsam, ölçülen istek sayısının toplam isteklere oranıdır. Ollama yerel API ücreti sıfırdır. Claude tahmini fatura değildir. Fiyat gelmeyen isteklerin maliyeti bilinmiyor olarak kalır.
+
+### Genel bakış
+
+Kayıtlı proje varsa pencere **Genel bakış** ile açılır. Sol menüden veya Ctrl+K ile panele dönebilirsin. Son projelerden birini seçerek sohbet başlat. **Görev kuyruğu** önce onayları, ardından çalışan sohbetleri, devir kartlarını ve yarım kalan işleri gösterir. **Yenile** diğer asistanların iş kartlarını yeniden okur. Bir onayı incelemek ilgili sohbeti açar. Kararını sohbetten ver.
+
+**Asistanlar** bölümünde “Kurulu” komutun bilgisayarda bulunduğunu gösterir. Hesap bağlantısı ayrıca kontrol edilir. Çubuklar son ölçümde kalan kotayı gösterir. Yenilenme zamanı geçince yeni veri beklenir. Yerel AI için oturum boyunca tamamlanan denetimler, hata sayısı ve başarılı denetimlerin ortalama süresi gösterilir. Sunucu kapanınca bu sayaçlar sıfırlanır.
+
+### Görevler ve otomatik dağıtım
+
+Sol menüden **Görevler**’i aç, **Yeni görev** ile işi yaz. İstersen asistanı da seç, seçmezsen kotası uygun ve boşta olan seçilir. İş planının parçaları da bu panoda görünür.
+
+| Sütun | Anlamı |
+|---|---|
+| Yapılacak | Henüz başlamadı. Yukarıdaki önce verilir, sırayı sürükleyerek değiştir. |
+| Sürüyor | Asistan çalışıyor ya da onayını bekliyor. Görevi buraya bırakmak onu başlatır. |
+| Kontrol et | Yanıt geldi, durduruldu ya da yarım kaldı. Sohbeti açıp bak. |
+| Bitti | Kontrol edip kapattığın işler. Son 30 tanesi gösterilir. |
+
+Sürüklemek yerine karttaki **Taşı** listesini de kullanabilirsin.
+
+**Otomatik dağıt** açıkken Yapılacak sütunundaki işler bütün projelerde yukarıdan aşağı dağıtılır. Her asistan aynı anda tek iş alır, kotası eşiğin altındaki asistana iş verilmez. Görevler **Ayarlar**’daki varsayılan modla başlar, komut ve dosya onayları yine sana sorulur. Araçlar kapanınca dağıtım da kapanır.
+
+Git projelerinde her görev kendi dalında ve ayrı çalışma kopyasında ilerler. Commit edilmemiş değişikliklerin kopyaya gelmez, biten dalı birleştirmek sana kalır. Önceki parçayı bekleyen plan parçası, o parça **Bitti** olunca sıraya girer.
+
+### Organizatör
+
+Büyük bir işi **Görevler → Organizatöre ver** ile bir asistana böldürebilirsin.
+
+1. Hedefi yaz, projeyi ve organizatör olacak asistanı seç. Organizatör Planla modunda çalışır, dosyalara dokunmaz.
+2. Parçalar Yapılacak sütununa düşer. Görevi ya da asistanı değiştir, gereksizini çıkar. Planı baştan değiştirtmek için organizatörün sohbetine yaz, taslak yenilenir.
+3. **Dağıt** planın tek onayıdır. Parçalar için yeniden sorulmaz, komut ve dosya onayları **Otomatik onay** kapalıysa yine sana gelir. Onay plana kaydedilir: Araçlar kapanıp açılınca dağıtım sürer. **Dağıtımı durdur** yeni parça başlamasını engeller.
+4. Başka bir parçaya dayanan parça, o parçayı **Bitti**’ye taşıyınca başlar. Önce dalını birleştir, yoksa yeni kopya o değişiklikleri görmez.
+5. Bütün parçalar yanıtlanınca organizatör sonuçları okuyup tek özet yazar. Eksik görürse yeni parça önerir. Eklersen plan yeniden onay ister.
+
+### Canlı işler ve terminal raporları
+
+**Kullanım → Canlı işler** ile tüm projelerden bekleyen onayları, çalışan istekleri, testleri ve son on kota devrini gör. **Ctrl+K** ile “Canlı işler” araması da bu sekmeyi açar. **Onayı incele** ilgili sohbeti açar. Onay kararı ayrıca verilir.
+
+**Ctrl+K** ile “Bekleyen onaylar” komutunu seçerek doğrudan onay listesine git. İş adına, proje yoluna, asistana veya `#42` gibi bir sohbet numarasına göre ara. Sayaçlara tıklayarak tek bir iş türünü göster. Aynı sayaca tekrar basarak tüm türlere dön veya **Temizle** ile aramayı da sıfırla.
+
+| Komut | Sonuç |
+|---|---|
+| `araclar sohbet --canli` | Canlı işler ekranını aç |
+| `araclar sohbet --no 42` | Durum çıktısındaki #42 sohbetini aç |
+| `araclar durum --onay --izle` | Bekleyen onayların listesindeki değişiklikleri izle |
+| `araclar durum --proje . --ajan codex` | Bu projedeki Codex işleri ve Codex’e gelen son devirler. Asistan filtresi bağımsız testleri gizler |
+| `araclar durum` | Aktif işler, bekleyen onaylar ve son kota devirleri |
+| `araclar durum --izle` | Üç saniyede bir kontrol, yalnızca değiştiğinde çıktı. Ctrl+C ile çıkış |
+| `araclar kullanim --gun 7` | Bugün dahil yedi günlük kullanım |
+| `araclar kullanim --proje . --ajan codex --json` | Bulunduğun projede Codex kullanımını JSON olarak gösterir |
+
+Her iki komut da `--json` kabul eder. Çıktılar proje yolları ve asistan adları içerebilir. Canlı durum için pencereyi açık tut. Pencere kapalıyken kaydedilmiş istatistikler ve son devirler salt okunur görüntülenir. Kilitli kayıtları görmek için masaüstünden kilidi aç.
+
+### Kullanım ve ayar araması
+
+Sol menüden **Kullanım**’ı aç veya **Ctrl+K** ile ara. Dönem, asistan ve proje filtreleri birlikte çalışır. İstek, kaydedilmiş bir asistan turudur. Telefonda başlatılanlar da sayılır. **Hepsine sor** her asistan için ayrı tur oluşturur. Ortalama süre yalnızca süresi kaydedilen turları kapsar.
+
+En az iki asistan kullandıysan **Asistan başına günlük istekler** grafikleri aynı ölçekte yan yana görünür. **Tüm zamanlar** saklanan sohbetlerin tamamını, altındaki grafik son 30 günü gösterir. Tarihi bilinmeyen eski turlar yalnızca toplamda yer alır. Sohbet silinince ona ait sayılar da düşer. Yeni sohbet dallarına kopyalanan geçmiş ikinci kez sayılmaz.
+
+**Hesap kotaları** asistanın bildirdiği son oranları ve varsa yenilenme saatini gösterir. Bunlar proje filtresinden bağımsızdır. **Yenile** bilgisayardaki verileri tekrar okur. Sağlayıcının son kotası yeni bilgi geldiğinde güncellenir.
+
+**Ayarlar** içinde bir bölüm seçebilir veya tüm bölümlerde arayabilirsin. Örneğin `gorunum` ile Görünüm’e, `saklama` ile Kayıtlar’a ulaşabilirsin.
+
+### Telefondan kontrol
+
+1. PC ve telefonda Tailscale'e aynı özel ağla bağlan. Ağda MagicDNS ve HTTPS sertifikaları etkin olmalı. İlk kullanımda Tailscale Serve için ağ yöneticisinin onayı gerekebilir. [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
+2. PC'de Araçlar penceresini açık tut. **Ayarlar → Mobil erişim → Telefon bağla** düğmesine bas. Telefondaki tarayıcıda gösterilen HTTPS adresini aç ve sekiz haneli kodu gir.
+3. **Onay bekliyor** grubunda komut veya dosya farkını incele. **Onayla** ya da **Reddet** seç. Eksik veya ikili önizlemeleri bilgisayarda onayla. **Durdur** çalışan yanıtı keser.
+4. Kayıtlı bir sohbeti seç veya **Yeni sohbet** ile kayıtlı proje ve asistanı seç. Mobil mesajlar sohbeti **Sor** moduna geçirir. Kota, klasör çakışması veya hassas içerik gibi ek kararları bilgisayarda tamamla.
+
+Kod beş dakika ve beş deneme için geçerlidir. Tek telefon oturumu sekiz saate kadar sürer. PC'deki son pencere kapanınca, telefonda **Bağlantıyı kes** veya PC'de **Mobil erişimi kapat** seçilince oturum sona erer. Telefonda sayfayı yenilemek aynı sekmedeki oturumu korur. Bilgisayar uyanık ve çevrimiçi olmalı.
+
 | Mod | Ne yapar |
 | --- | --- |
 | Planla | Dosyaya dokunmaz, plan yazar. Planı karttaki düğmeyle aynı ya da başka bir asistana uygulatabilirsin. |
@@ -259,6 +346,17 @@ Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. K
 **Başka bilgisayara taşıma.** **Yedek al** sohbetleri, ayarları, proje listesini ve devir kartlarını İndirilenler klasörüne tek zip olarak yazar. Öbür bilgisayarda **Yedeği yükle** ile seç, Araçlar'ı kapatıp açınca yüklenir. Yükleme oradaki sohbetlerin yerine geçer, önce yedekleri alınır.
 
 **Simge olarak çalışma (Windows).** Açarsan pencereyi kapatınca Araçlar saatin yanındaki simgede kalır. Sola tıklama pencereyi, sağa tıklama menüyü açar.
+
+**Otomatik onay.** Ayarlar'da açarsan proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer. Aynı kural bütün sohbetlerde ve asistanlarda geçerlidir, telefondan da açıp kapatabilirsin. Şunlar yine onayını bekler ve kartta nedeni yazar:
+
+- silme komutları ve dosya silme
+- `git push`, yayın ve dışarıya veri gönderen komutlar
+- proje dışındaki dosya ya da klasör
+- `.env` gibi sır taşıyabilen dosyalar ve `.git` içi
+- başka bir işin üstünde çalıştığı dosya
+- adında silme ya da gönderme geçen MCP araçları
+
+Planla modunda işlemez. Kendiliğinden verilen izinler **İzin geçmişi**'nde "otomatik" diye görünür. Pencere yalnızca komut satırını görür: bir betik kendi içinde dosya silebilir, tarayıcıdaki bir tıklama form gönderebilir. Güvenmediğin projede açma.
 
 **Kota ve izin geçmişi.** Denetim bölümündedir. Kota yenilenince bildirim isteyebilir, verdiğin izinleri tek düğmeyle iptal edebilirsin.
 

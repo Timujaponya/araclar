@@ -15,8 +15,11 @@ araclar.py
 ├── baglanti.py        Komut satırından asistan bağlantısı
 └── pencere/           Yerel sohbet sunucusu ve arayüz
     ├── web/           index.html, pencere.css, pencere.js, en.js (İngilizce metinler)
+    ├── mobil.py       Telefon eşleştirme ve uzaktan kullanılabilen sohbet işlemleri
     ├── merkez.py      Sohbet, izin, kota ve SQLite işlemleri
     ├── sohbet_ek.py   Ekler, hepsine sorma ve hakem, yanıt sonrası test, görsel fark, taşınabilir yedek
+    ├── gorevler.py    Görev panosu, elle ve otomatik dağıtım
+    ├── organizator.py İşi bir asistana böldürme, plan onayı ve sonuç özeti
     ├── isplani.py     İş planı, kapsam, test sınama ve panel eklentileri
     ├── temizlik.py    Bakım kurallarıyla seçili projede temizlik
     ├── isler.py       Devir kartları, çalışma kopyaları ve Pano özeti
@@ -55,15 +58,35 @@ Sunucu geri döngü adresini dinler. Pencere anahtarlı JSON isteklerini `/islem
 
 Proje ekranı `proje_ekrani` ile dalı ve son test sonucunu okur. `test_calistir` sohbet numarasıyla veya kayıtlı bir projenin yoluyla çağrılır. İki durumda da sunucuda kayıtlı komut çalışır. Test olayındaki yol, proje kartının ilgili sonucu göstermesini sağlar. Ortak not düzenlemeleri `ortak_not_yaz` çağrısıyla sırayla kaydedilir.
 
+Genel bakış, açılıştaki asistan ve proje listesini, canlı `liste` olaylarını ve `bekleyenler` iş kartlarını birleştirir. Son kota kayıtlarını yalnızca gösterim için `son_kotalar` alanında taşır. Yerel denetimlerin aktif, başarılı ve hatalı çağrı sayıları ile başarılı çağrıların toplam süresi merkez kilidi altında bellekte tutulur. Paneli açmak modele istek göndermez.
+
+Görev panosu `gorev` tablosu ile iş planı parçalarını ortak karta çevirir. Sütun, bağlı sohbetin durumundan hesaplanır. `gorev_basla` ve dağıtım döngüsü aynı kilidi kullanır, böylece bir kart iki kez başlamaz. Döngü tur bitince, kota değişince, görev eklenince ve dakikada bir uyanır. Başlatılamayan kart nedeniyle birlikte bekler, kullanıcı düzenleyene veya kendisi başlatana kadar yeniden denenmez. Genel anahtar yalnızca bellekte tutulur.
+
+Organizatör kaydı iş planının `organizator` alanındadır. Aşamalar planlıyor, taslak, dağıtım, özetliyor ve bitti. Asistanın yanıtındaki son `parcalar` nesnesi taslağa çevrilir ve iş planıyla aynı denetimden geçer. `dagit` işareti planın tek onayıdır ve saklanır. Onaysız organizatör planını genel dağıtım da başlatmaz. Parçaların sonuçları özete veri olarak verilir, içlerindeki `@dosya` adları etkisizleştirilir.
+
+Terminal raporları `pencere/raporlar.py` üzerinden açık masaüstü sunucusunda yalnızca `is_durumu` ve `kullanim` işlemlerini çağırır. Sunucu yokken ikinci merkez oluşturulmaz. SQLite salt okunur açılır, kilitli kasa reddedilir ve eski şemalarda eksik sütunlar geçici görünümle tamamlanır. `Raporlar` sorguları masaüstü ve terminalde ortaktır. Canlı izin bilgisi açık sunucunun belleğinden gelir. Durum sorgusu proje, asistan ve bekleyen onay filtrelerini kabul eder. Asistan filtresi kota devirlerinde alıcıyı seçer. Sohbet açılış hedefi URL parçasında oturum anahtarından sonra taşınır. Arayüz yalnız anahtarı oturumda tutar ve hedefi kilit açıldıktan sonra uygular.
+
+Pencerenin `tam_otomatik` modu adaptöre `otomatik` olarak gider. Merkez yalnızca KotaBitti olayı, uygun hedef, geçerli seçim ve güvenli geçiş koşulları birlikte sağlanırsa kaynak turunu kapatır. Yeni tur, sohbet sahibi ve denetim kaydı aynı SQLite işleminde yazılır. Aynı çalışan iş parçacığı en fazla bir devam turu yürütür. Yerel modelin notu devir kararına veya asistan bağlamına girmez. Açık sohbette `kota_devri` olayı masaüstünü günceller ve `yerel_denetle` ile önceki tur için bir not ister. Bu not masaüstü belleğinde kalır.
+
+Yerel adaptör `asistanlar/ollama.py` sabit geri döngü adresinde model listesi ve model bilgisi alır, uzak modelleri reddeder ve metni akışla okur. Durumsuz oturumlarda `gecis.py` önceki mesajları konuşmacı adlarıyla birlikte yeniden iletir. Öneri, yerel görev türü kurallarıyla mevcut kota ve geçmiş sonuçlarını kullanır. Seçim kullanıcıya aittir.
+
+Tur bitiminde adaptörün bildirdiği model, girdi, çıktı ve varsa USD tahmini tekli ve çoklu konuşmalarda saklanır. Claude oturum toplamının farkı kullanılır. Devam ettirilen oturumun önceki değeri bilinmiyorsa ilk ücret boş kalır. Codex tur kimliğiyle eşleşen token bildirimleri toplanır.
+
+Masaüstündeki `kullanim` işlemi, `tur` ve `sohbet` tablolarından yerel takvim gününe göre sayıları ve süreleri özetler. Mesajları ve yanıtları okumaz. Yeni tekli ve çoklu turlar başlangıç zamanını `tur.zaman` alanına yazar. Eski satırlar tarihsiz kalır. Dal açılırken geçmişe `kopya=1` yazılır. Kotalarda önce bellekteki son bildirim, yoksa `kota_gecmisi` tablosundaki son değişim gösterilir.
+
+Mobil erişimi masaüstü oturumu açar. `sunucu.py` ikinci bir geri döngü adresi ayırır ve Tailscale Serve ile özel ağda HTTPS 8443 üzerinden sunar. Telefon görünümü `web/mobil.html` ile `web/mobil.js` dosyalarını ve ortak CSS'i kullanır. Tek kullanımlık eşleştirme kodu ve oturum bellekte tutulur. Telefonun izin verilen işlemleri `mobil.py` üzerinden mevcut merkeze ulaşır. Son masaüstü olay bağlantısı kapandığında mobil dinleyici ve Serve süreci kapatılır.
+
 Adaptörler ortak olay türleri üretir. İzin gerektiğinde çekirdek kararı bekler. Asistan değişince geçiş katmanı yeni asistanın görmediği metin geçmişini sınırlandırarak aktarır. Her adaptörün kendi oturum kimliği korunur. Ekran görüntüleri otomatik taşınmaz.
 
-`Merkez`, `SohbetEk` ve `PlanEk` sınıflarını birleştirir. Pencerenin çağırabildiği işlemler `Merkez.ISLEMLER` listesindedir. Deneysel adaptör (`DENEYSEL = True`) yalnızca programı kuruluysa görünür.
+`Merkez`, `SohbetEk`, `PlanEk`, `GorevEk` ve `OrganizatorEk` sınıflarını birleştirir. Pencerenin çağırabildiği işlemler `Merkez.ISLEMLER` listesindedir. Deneysel adaptör (`DENEYSEL = True`) yalnızca programı kuruluysa görünür.
 
 Arayüz metni Türkçe yazılır ve `h()` içinde `cevir()` ile çevrilir. `en.js` içinde Türkçe metin anahtardır, `{0}` değişen kısımdır. Kullanıcının, asistanın ve projenin metni `ham()` ile verilir, çevrilmez. Yeni metin eklerken `en.js`'e de ekle.
 
 Panel eklentisi `/eklenti/<id>` adresinden `allow-scripts` yalıtımlı çerçevede açılır. Sunucu anahtarını ve pencereyi göremez, ağ erişimi CSP ile kapalıdır. Yalnızca izin verilen veri üst pencereden `postMessage` ile gider.
 
 Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `test` olayı yayılır. Ayrı çalışma kopyası kendi bilgisi yazılana kadar ana klasörün proje bilgisini kullanır. Test sınama sonucu `sinama` olayıyla gelir.
+
+**Otomatik onay.** `ayar.oto_onay` açıkken `Merkez._izin`, `yardimci.oto_onay_engeli` engel bulmazsa izni beklemeden verir ve denetim kaydına `otomatik` yazar. Engel bulursa nedeni ögeye `engel` olarak ekler ve kullanıcıyı bekler. Kural adaptörden bağımsızdır. Planla modunda devre dışıdır.
 
 ### Kalıcı kayıtlar ve güvenlik
 

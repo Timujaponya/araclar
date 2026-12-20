@@ -39,6 +39,7 @@ class ClaudeOturumu(Oturum):
             arglar += ["--model", self.model]
         if self.kimlik:
             arglar += ["--resume", self.kimlik]
+        self.onceki_usd = None if self.kimlik else 0
         self.kanal = self.kanal_ac(*arglar)
         self.bilgi = self.denetim("initialize")
 
@@ -69,18 +70,23 @@ class ClaudeOturumu(Oturum):
                 for tur, veri in map(gorsel_oku, self.gorseller)]
         self.yaz({"type": "user", "message": {"role": "user", "content": icerik}})
         akti = doldu = False
+        olcumler = {}
         while True:
             olay = self.kanal.satir_oku(BEKLEME)
             tur = olay.get("type")
             if tur == "system" and olay.get("session_id"):
                 self.kimlik = olay["session_id"]
+                self.gercek_model = olay.get("model") or self.model
             elif tur == "stream_event" and not olay.get("parent_tool_use_id"):
                 fark = olay["event"].get("delta", {})
                 if fark.get("type") == "text_delta":
                     akti = True
                     yield "metin", fark["text"]
             elif tur in ("assistant", "user"):
-                for oge in (olay.get("message") or {}).get("content") or []:
+                m = olay.get("message") or {}
+                if tur == "assistant" and m.get("id") and m.get("usage"):
+                    olcumler[m["id"]] = m["usage"]
+                for oge in m.get("content") or []:
                     if not isinstance(oge, dict):
                         continue
                     if oge.get("type") == "tool_use" and oge.get("name") in ("Bash", "PowerShell"):
@@ -108,6 +114,15 @@ class ClaudeOturumu(Oturum):
                     continue
                 yield "izin", izin
             elif tur == "result":
+                # Claude aynı oturumun birikimli USD tahminini verir.
+                toplam = olay.get("total_cost_usd")
+                if isinstance(toplam, (int, float)) and self.onceki_usd is not None and toplam >= self.onceki_usd:
+                    self.olcum["usd"] = toplam - self.onceki_usd
+                self.onceki_usd = toplam if isinstance(toplam, (int, float)) else None
+                if olcumler:
+                    self.olcum["girdi"] = sum((u.get(k) or 0) for u in olcumler.values()
+                                             for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+                    self.olcum["cikti"] = sum(u.get("output_tokens") or 0 for u in olcumler.values())
                 if olay.get("is_error") and not self.durduruldu:
                     ileti = olay.get("result") or "Claude isteği tamamlayamadı."
                     raise (KotaBitti if doldu else RuntimeError)(ileti)

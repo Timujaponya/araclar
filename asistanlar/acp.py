@@ -53,7 +53,7 @@ class AcpOturumu(Oturum):
             if not ad and olay.get("id") == istek:
                 if "error" in olay:
                     ileti = olay["error"].get("message") or f"{self.BASLIK} isteği tamamlayamadı."
-                    raise (KotaBitti if re.search(r"quota|rate.?limit|RESOURCE_EXHAUSTED", ileti, re.I)
+                    raise (KotaBitti if re.search(r"quota.{0,25}(?:exceed|exhaust|deplet|reached)|(?:exceed|exhaust).{0,20}quota|usage limit (?:reached|exceeded)", ileti, re.I)
                            else RuntimeError)(ileti)
                 return
             if ad == "session/request_permission":

@@ -88,6 +88,11 @@ class CodexOturumu(Oturum):
                     yield "plan", oge.get("text", "")
                 elif oge["type"] == "agentMessage" and oge.get("id") not in akan:
                     yield "metin", oge.get("text", "")
+            elif ad == "thread/tokenUsage/updated" and p.get("turnId") == self.tur_no:
+                son = (p.get("tokenUsage") or {}).get("last") or {}
+                if son.get("inputTokens") is not None and son.get("outputTokens") is not None:
+                    for alan, kaynak in (("girdi", "inputTokens"), ("cikti", "outputTokens")):
+                        self.olcum[alan] = self.olcum.get(alan, 0) + son[kaynak]
             elif ad == "account/rateLimits/updated":
                 yield "kota", self.kota(p.get("rateLimits") or {})
             elif ad == "turn/completed":
@@ -133,7 +138,8 @@ class CodexOturumu(Oturum):
         if olay["method"] == "item/fileChange/requestApproval":
             degisen = ogeler.get(p.get("itemId"), {}).get("changes") or []
             return Izin("dosya", ", ".join(d.get("path", "") for d in degisen) or p.get("grantRoot") or "Dosya değişikliği",
-                        "\n".join(d.get("diff", "") for d in degisen) or p.get("reason") or "", ham)
+                        "\n".join(d.get("diff", "") for d in degisen) or p.get("reason") or "", ham,
+                        silme=any("delete" in str(d.get("kind", "")).lower() for d in degisen))
         ek = p.get("_meta") or {}
         if olay["method"] == "mcpServer/elicitation/request" and ek.get("codex_approval_kind") == "mcp_tool_call":
             return Izin("arac", f"{p['serverName']} · {ek.get('tool_name', '')}",

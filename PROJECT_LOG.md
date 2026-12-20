@@ -4,13 +4,13 @@
 
 | Alan | Kaynak ve görev |
 |---|---|
-| Başlatma | `araclar.py` menü ve doktor, `ortak_menu.py` ortak ekranlar, `kur.py` kurulum |
+| Başlatma | `araclar.py` menü, doktor ve terminal raporları, `ortak_menu.py` ortak ekranlar, `kur.py` kurulum |
 | Git ve projeler | `pano/cekirdek.py`, `komutlar.py`, `arayuz.py`, `ekranlar.py`, `gitislem.py`, `gitekran.py` |
 | Skills | `pano/skill.py` kütüphane ve kurulum, `pano/skill_ekrani.py` seçimler |
 | Bakım | `bakim/merkez.py`, `bakim/eklentiler/` ve `bakim/arayuz.py` |
 | Proje belgeleri ve devir | `devir/devir.py` kurucu ve kartlar, `devir/yonerge.md` ortak kural, `devir/SKILL.md` çalışma akışı |
-| Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
-| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `web/` (sohbet, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
+| Asistanlar | `baglanti.py`, `asistanlar/temel.py`, `gecis.py`, `acp.py`, `claude.py`, `codex.py`, `antigravity.py`, `ollama.py`, deneysel `gemini.py` ve `opencode.py`, `iskelet.py` |
+| Sohbet | `pencere/merkez.py`, `sohbet_ek.py`, `isplani.py`, `gorevler.py` (görev panosu ve otomatik dağıtım), `organizator.py` (plan önerisi ve özet), `temizlik.py`, `sunucu.py`, `isler.py`, `gerial.py`, `kayit.py`, `yardimci.py`, `isakisi.py`, `gelismis.py`, `ileri.py`, `sifrele.py`, `kumhavuzu.py`, `vscode_kopru.py`, `tepsi.py`, `tarayici.py`, `mobil.py` (telefon erişimi), `raporlar.py` (canlı iş filtreleri ve kullanım), `web/` (genel bakış, görev kuyruğu, sohbet, mobil kontrol, yerel denetim, tam otomatik kota devri, token ve maliyet raporu, ayar araması, proje seçici, test ve not kartları, `en.js` İngilizce metinler) |
 | Deneyler | `deneyler/olcum.py`, `tauri-deneme/`, `rust-hiz/`, `vscode-kopru/` |
 | Testler | Bileşenlerin `test_*.py` dosyaları, kökte kurulum, adaptör, sohbet, açılış ve JavaScript testleri |
 | Belgeler | [Mimari](PROJECT_ARCHITECTURE.md), [rehber](REHBER.md), [ortak plan](YOL_HARITASI.md), [Claude dizini](CLAUDE_FIKIRLERI.md) |
@@ -126,3 +126,63 @@
 - Change: Yeni gelen tur bir kez kayarak gelir. Menüler hafif büyüyerek açılır. "Çalışıyor…" yerine üç nokta ve geçen süre, yanıt akarken satır sonunda imleç görünür. Uygula düğmesi basılınca dönen gösterge gösterir, sonra üstte kısa bir bildirim çıkar; Geri al da bildirim verir. Proje ekranı ve bekleyen işler yüklenirken iskelet kartlar görünür. Gönder boşken soluk, durdur düğmesi kırmızı yerine koyu. Kenar çubuğundaki "plan" durum simgesinin ayrı satıra düşmesi (genel `.plan` kuralı) ve sürekli yanan mesaj kutusu çerçevesi düzeltildi. Linux'ta 26 JavaScript testi (yeni: canlı tur süresi ve tek seferlik kayma) ve Chromium ekran testi geçti.
 - Logic: Arayüz işlevi değişmeden daha akıcı hissettirmek için. Sohbet her olayda yeniden çizildiğinden kayma yalnızca tur sayısının arttığı çizimde verilir. Hareketi azalt açıksa animasyon ve geçişler kapanır. Satır içi `style` CSP'ye takıldığı için iskelet boyları sınıfla verilir.
 - Debt: Geçen süre turun bu pencerede ilk görüldüğü andan sayılır; sayfa yenilenirse sıfırdan başlar. Windows/Edge'de ve gerçek asistanlarla denenmedi.
+
+### [2026-12-20] Mobil uzaktan kullanım
+
+- Change: Ayarlar ekranından süreli telefon eşleştirmesi, mobil sohbet listesi, yeni istek, canlı durum, onay ve durdurma eklendi. Windows'ta 271 Python testi geçti, biri atlandı. 26 JavaScript ve Edge testi geçti. Kurulu uygulamada yerel deneme bağlantısıyla iki Edge görünümünde eşleşme ve iptal doğrulandı.
+- Logic: Telefon için kısıtlı işlemlerle ayrı bir geri döngü adresi ve Tailscale Serve kullanılır. Son masaüstü bağlantısı kesilince erişim kapanır.
+- Debt: Tailscale kurulumu Windows yönetici onayı bekliyor. Gerçek telefonla özel ağ testi henüz yapılmadı.
+
+### [2026-12-20] Uygulama genelinde kullanım ve aranabilir ayarlar
+
+- Change: Dönem, asistan ve proje filtreleri, günlük grafik, hesap kotaları ve aramalı yedi ayar bölümü eklendi. Windows’ta 272 Python testi geçti, biri atlandı. 26 JavaScript ve Edge testi geçti.
+- Logic: Kaydedilen turlar sayılır. Yeni dal kopyaları dışarıda bırakılır. Dönem filtreleri tarihli turlara uygulanır. Hesap kotaları bağımsız gösterilir.
+- Debt: Eski dal kopyaları özgün turlardan geriye dönük olarak ayırt edilemiyor. Ortak token ve ücret ölçümü yok.
+
+### [2026-12-20] Yerel AI, model önerisi ve maliyet
+
+- Change: Ollama adaptörü, yerel model seçimi, kota ve görev temelli öneri, tur başına ölçümler ve Git dışı klasör düzeltmesi eklendi. Windows’ta 278 Python ve 26 JS/Edge testi geçti. Bir test atlandı. Gerçek asistan sonuçları [kalite raporunda](KALITE_RAPORU.md).
+- Logic: Durumsuz yerel modele geçmiş yeniden verilir. Ücretli asistan seçimi kullanıcıdadır. Bildirilmeyen maliyetler hesap dışındadır.
+- Debt: Yerel modelin takip sorusunda sayısal hata görüldü. Codex maliyet göndermedi. Claude gerçek hesapla sınanmadı.
+
+### [2026-12-20] Yönetim amaçlı yerel model ve tam otomatik kota devri
+
+- Change: Yerel model varsayılan olarak yalnızca kontrol notu üretir. Tam otomatik modda kota kesintisi için tek adımlı devir ve denetim kaydı eklendi. Windows’ta 283 Python testi ve 26 JS/Edge testi geçti, biri atlandı. Kurulu uygulama iki test asistanı ve gerçek Ollama ile denendi.
+- Logic: Devir seçimi uygulamaya aittir. Uygunluk, izinler, çalışan komutlar ve kota denetlenir. Yerel not kullanıcıya gösterilir, görevi ve yetkileri değiştiremez.
+- Debt: Gerçek sağlayıcı kotaları tüketilmedi. Kaynak ve hedefler test adaptörleriyle canlandırıldı. Codex otomatik mod desteklemiyor. Yerel kontrol notları sohbet turu sayılmaz.
+
+### [2026-12-20] Terminal raporları ve canlı işler
+
+- Change: Terminalde `araclar durum`, `araclar kullanim` ve masaüstünde Kullanım → Canlı işler eklendi. Windows’ta 285 Python testi ve 26 JS/Edge testi geçti, bir test atlandı. İptal edilen Pano testi tek başına tekrar geçti.
+- Logic: Terminal ve masaüstü ortak sorguları kullanır. Pencere kapalıyken terminal salt okunur bağlantıyla yalnızca kayıtlı verileri gösterir. Onayı incele düğmesi ilgili sohbeti açar.
+- Debt: Terminal üç saniyede bir okur. İki okuma arasında başlayıp biten kısa işleri canlı listede kaçırabilir. WSL’de denenmedi.
+
+### [2026-12-20] Canlı iş filtreleri ve terminalden sohbet açma
+
+- Change: Durum komutuna proje, asistan ve onay filtreleri eklendi. Sohbet numarası veya canlı işler sekmesi terminalden açılabiliyor. Masaüstüne arama, sayaç filtreleri ve bekleyen onaylar kısayolu eklendi.
+- Logic: Onaylar yalnızca listelenir. Kota devirlerinde asistan filtresi devralanı seçer. Windows'ta 286 Python ve 26 JS testi geçti, bir test atlandı. Kurulu sürümde iki test asistanı arasında kota devri ve filtreler doğrulandı.
+- Debt: WSL üzerinde doğrulanmadı. Bu turda gerçek hesap kotası tüketilmedi.
+
+### [2026-12-20] Genel bakış paneli
+
+- Change: Ana ekran görev kuyruğunu, onayları, asistan durumlarını, kalan kotaları ve yerel denetim sürelerini bir araya getiriyor.
+- Logic: Geçmiş kotalar yalnızca gösteriliyor. 121 Python ve 26 JS testi geçti. Son sorgu düzenlemesi 12 hedefli testle doğrulandı. Kurulu sürümde iki test asistanı arasında otomatik devir sonrası gerçek Ollama denetimi 4,19 saniyede tamamlandı ve panel güncellendi.
+- Debt: Yerel sayaçlar sunucu oturumu süresince tutuluyor. Tek ölçüm genel performansı temsil etmiyor.
+
+### [2026-12-20] Görev panosu, otomatik dağıtım ve asistan grafikleri
+
+- Change: Görevler ekranı eklendi. Kendi görevlerin ve iş planı parçaları Yapılacak, Sürüyor, Kontrol et ve Bitti sütunlarında görünür, sürükleyerek ya da kartın Taşı listesiyle taşınır. Otomatik dağıtım boştaki ve kotası uygun asistanlara sırayla iş verir. Kullanım ekranına asistan başına günlük grafikler eklendi.
+- Logic: Kartın sütunu sohbetinden okunur, ayrıca saklanmaz. Dağıtım varsayılan olarak kapalıdır ve Araçlar kapanınca durur. Her asistan aynı anda tek iş alır. Git projelerinde her görev ayrı kopyada çalışır. Onaylar kullanıcıda kalır. Plan parçasının bitti işareti sonraki parçayı açar.
+- Debt: Gerçek asistanlarla ve WSL’de denenmedi. Sürükleme telefonda çalışmaz, Taşı listesi kullanılır.
+
+### [2026-12-20] Organizatör modu
+
+- Change: Görevler ekranından bir asistana iş böldürülebilir. Önerilen parçalar panoya düşer, plan bir kez onaylanır, parçalar dağıtılır ve aynı asistan sonunda özet yazar. 300 Python testi (31 atlanan) ve 26 JavaScript testi geçti; akış Edge'de sahte asistanlarla uçtan uca denendi.
+- Logic: Organizatör Planla modunda çalışır. Arda'nın kararıyla onay plan başınadır. Eksik parça önerileri plana kullanıcı ekleyince girer ve yeniden onay ister. Dal birleştirme kullanıcıdadır.
+- Debt: Gerçek asistanlarla denenmedi. İş planı metinleri `ayar` tablosunda durduğu için parola koruması onları şifrelemez.
+
+### [2026-12-20] Otomatik onay ve dalların birleşmesi
+
+- Change: PR 7'deki otomatik onay bu tasarıma taşındı (`yardimci.oto_onay_engeli`, `Merkez._izin`, Ayarlar). Codex silmeyi `Izin.silme` ile bildiriyor. Veri gönderen `curl` komutları da onay bekliyor. Otomatik dağıtım testindeki zamanlama yarışı giderildi. 303 Python testi (31 atlanan) ve 26 JavaScript testi geçti.
+- Logic: Arda tasarımda PR 6'yı, telefon kontrolünde `mobil.py` çözümünü seçti. Bu yüzden PR 7'nin `telefon.py` dosyası ve PR 8 alınmadı.
+- Debt: Gerçek asistanlarla ve gerçek telefonla denenmedi. Bir betiğin içinde ne yaptığı ve tarayıcıdaki tıklamanın sonucu görülemez.
