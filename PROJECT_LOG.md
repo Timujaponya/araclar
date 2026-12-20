@@ -187,6 +187,12 @@
 - Logic: Arda tasarımda PR 6'yı, telefon kontrolünde `mobil.py` çözümünü seçti. Bu yüzden PR 7'nin `telefon.py` dosyası ve PR 8 alınmadı.
 - Debt: Gerçek asistanlarla ve gerçek telefonla denenmedi. Bir betiğin içinde ne yaptığı ve tarayıcıdaki tıklamanın sonucu görülemez.
 
+### [2026-12-20] Mobil erişim: Tailscale Serve kapalıyken açık hata
+
+- Change: `pencere/mobil.py` içine `serve_baslat` ve `surec_bitir` eklendi. `tailscale serve` çıktısı okunuyor; Serve tailnet'te kapalıysa süreç kapatılıp etkinleştirme linki hata olarak dönüyor, pencere linki **Tailscale sayfasını aç** düğmesiyle gösteriyor. Serve hemen çıkarsa son satırı gösteriliyor. `test_pencere.py` içine sahte serve süreçleriyle test eklendi.
+- Logic: Kullanıcının bilgisayarında Serve kapalıydı; `tailscale serve` hata vermeden etkinleştirme linki yazıp beklediği ve çıktı atıldığı için pencere çalışmayan adresi gösteriyordu.
+- Debt: Serve açıldıktan sonra gerçek telefonla uçtan uca denenmedi.
+
 ### [2026-12-20] Asistanların kendi sohbet geçmişi ve Ayarlar → Sohbetler
 
 - Change: Sol menüye **Asistan geçmişi** eklendi. Claude Code, Codex ve Antigravity'nin bu bilgisayardaki sohbetleri başlık ve içerikte aranır, önizlenir ve Araçlar'a alınır. Alınan sohbet aynı asistan oturumuyla sürer. Araçlar sohbetleri Claude'da `--name`, Codex'te `thread/name/set` ile başlığıyla görünür. Antigravity sohbetleri her turdan sonra `~/.gemini/antigravity-cli` ana kaydına kopyalanır. Ayarlar'a sohbet arama, seçme, yeniden adlandırma ve toplu silme bölümü eklendi, Görünüm ayarları alt alta dizildi. Linux’ta 147 kök Python testi (2 atlandı), devir, pano ve bakım paketleri, 25 akış ve 2 Chromium ekran testi geçti. Ekran gerçek sunucuyla Chromium'da denendi: Claude ve Antigravity kayıtları ile Codex 0.179.0 `app-server` geçmişi listelendi, arandı, alındı.
