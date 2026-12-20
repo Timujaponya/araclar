@@ -1,0 +1,13 @@
+[package]
+name = "araclar-tauri-deneme"
+version = "0.1.0"
+edition = "2021"
+description = "Araçlar sohbet penceresi için Tauri v2 JSON köprü denemesi (Y98 · Y100)"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

@@ -1,0 +1,18 @@
+{
+  "productName": "Araclar",
+  "version": "0.1.0",
+  "identifier": "dev.araclar.sohbet",
+  "build": {
+    "frontendDist": "../../pencere/web"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Araçlar",
+        "width": 1120,
+        "height": 760,
+        "resizable": true
+      }
+    ]
+  }
+}

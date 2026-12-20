@@ -7,12 +7,13 @@
 - Projeler: Unity Library/Temp/obj/Logs, Godot .godot, Unreal Intermediate/DerivedDataCache, node_modules/.next,
   Flutter build/.dart_tool, Gradle .gradle/build, .NET bin/obj. Yalnızca o türün işaret dosyası olan klasörde.
 
-Hepsi yeniden indirilir ya da derlenir; bu yüzden çöpe taşınmaz, doğrudan silinir (çöpe taşımak yer açmaz).
-İlgili program açıksa (Unity, Godot, JetBrains, Android Studio) o aday atlanır.
+Hepsi yeniden indirilir ya da derlenir; bu yüzden çöpe taşınmaz, doğrudan silinir (çöpe taşımak yer açmaz;
+yine de istersen proje klasörleri için --cope). İlgili program açıksa (Unity, Godot, JetBrains, Android Studio),
+klasörde git'in izlediği dosya varsa ya da projede bir asistan çalışıyorsa o aday atlanır.
 
 Seçenekler: --gun N (yalnızca N gündür dokunulmamış projeler) · --sadece onbellek|docker|proje ·
 --kok KLASÖR (taranacak ek klasör). Taranan klasörler: pano'nun proje listesi + ayar.json'daki
-"gelistirici": {"klasorler": [...]} (yoksa Belgeler altındaki Unity/Godot/Unreal Projects, GitHub, GameDev).
+"gelistirici": {"klasorler": [...], "haric": ["ad"]} (yoksa Belgeler altındaki Unity/Godot/Unreal Projects, GitHub, GameDev).
 """
 from __future__ import annotations
 
@@ -25,10 +26,12 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from merkez import Arac, Baglam, Eylem, ayar_oku, boyut, gb, kardes_yolu
+from merkez import (Arac, Baglam, Eylem, aday_dogrula, aktif_klasorleri_koru, alan_karsilastir, ayar_oku,
+                    basarisizlari_yeniden_dene, boyut, gb, geri_donusume_tasi, kardes_yolu, maliyet_sirala)
 
 WINDOWS = os.name == "nt"
 EV = Path.home()
@@ -83,6 +86,9 @@ ANDROID_STUDIO = ("studio64", "studio")
 
 # --- adaylar ---------------------------------------------------------------------------
 
+MALIYET = {"dusuk": "kolay", "orta": "biraz sürer", "yuksek": "uzun sürer"}
+
+
 @dataclass
 class Aday:
     grup: str  # "önbellek" | "docker" | "proje"
@@ -94,12 +100,15 @@ class Aday:
     komut: list[str] | None = None  # varsa silmek yerine bu çalıştırılır
     boyut_metni: str = ""
     son: float = 0.0  # proje için son değişiklik (epoch)
+    maliyet: str = "dusuk"  # yeniden oluşturması: dusuk | orta | yuksek
+    acilan: int = 0  # temizlikten sonra ölçülen
+    zamanlar: dict[Path, float] = field(default_factory=dict)  # taramadaki değişiklik zamanları
 
     @property
     def etiket(self) -> str:
         b = self.boyut_metni or insan(self.boyut)
         ek = f" · {self.not_}" if self.not_ else ""
-        return f"{b:>10}  {self.ad}{ek}"
+        return f"{b:>10}  {self.ad}{ek}" + ("" if self.maliyet == "dusuk" else f" · yeniden oluşması {MALIYET[self.maliyet]}")
 
 
 @dataclass
@@ -168,6 +177,8 @@ def onbellek_adaylari(surecler: set[str]) -> list[Aday]:
                  komut=o.komut() if o.komut else None)
         if a.boyut == 0:
             continue
+        a.maliyet = "orta" if o.ad.startswith(("Gradle", "NuGet")) else "dusuk"
+        a.zamanlar = _zamanlar(yollar)
         if acik := _acik_mi(surecler, o.surecler):
             a.engel = f"{acik} açık; kapatıp yeniden dene"
         sonuc.append(a)
@@ -199,6 +210,7 @@ class Kural:
     isaret: Callable[[Path], bool]
     hedefler: tuple[str, ...]
     surecler: tuple[str, ...] = ()
+    maliyet: str = "orta"
 
 
 def _uzanti_var(d: Path, *uzantilar: str) -> bool:
@@ -210,10 +222,13 @@ def _uzanti_var(d: Path, *uzantilar: str) -> bool:
 
 KURALLAR = (
     Kural("Unity", lambda d: (d / "ProjectSettings" / "ProjectVersion.txt").is_file(),
-          ("Library", "Temp", "obj", "Logs"), UNITY),
+          ("Library", "Temp", "obj", "Logs"), UNITY, "yuksek"),
     Kural("Godot", lambda d: (d / "project.godot").is_file(), (".godot",), GODOT),
-    Kural("Unreal", lambda d: _uzanti_var(d, ".uproject"), ("Intermediate", "DerivedDataCache")),
-    Kural("Node", lambda d: (d / "package.json").is_file(), ("node_modules", ".next", ".turbo", ".parcel-cache")),
+    Kural("Rust", lambda d: (d / "Cargo.toml").is_file(), ("target",)),
+    Kural("Python", lambda d: any((d / f).is_file() for f in ("pyproject.toml", "setup.py", "requirements.txt")) or _uzanti_var(d, ".py"),
+          ("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"), (), "dusuk"),
+    Kural("Unreal", lambda d: _uzanti_var(d, ".uproject"), ("Intermediate", "DerivedDataCache"), (), "yuksek"),
+    Kural("Node", lambda d: (d / "package.json").is_file(), ("node_modules", ".next", ".turbo", ".parcel-cache"), (), "yuksek"),
     Kural("Flutter/Dart", lambda d: (d / "pubspec.yaml").is_file(), ("build", ".dart_tool")),
     Kural("Gradle", lambda d: any((d / f).is_file() for f in (
         "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts")), (".gradle", "build"),
@@ -239,14 +254,83 @@ def son_degisiklik(d: Path, haric: set[str]) -> float:
     return en
 
 
-def projeleri_tara(kokler: list[Path], derinlik: int = 4, surecler: set[str] | None = None) -> list[Aday]:
+def _zamanlar(yollar: list[Path]) -> dict[Path, float]:
+    sonuc = {}
+    for y in yollar:
+        try:
+            sonuc[y] = y.stat().st_mtime
+        except OSError:
+            pass
+    return sonuc
+
+
+def haric_ayari() -> list[str]:
+    return [str(a) for a in ayar_oku().get("gelistirici", {}).get("haric") or []]
+
+
+def _devir():
+    yol = str(kardes_yolu("devir"))
+    if yol not in sys.path:
+        sys.path.append(yol)
+    try:
+        import devir
+        return devir if hasattr(devir, "kayit_klasoru") else __import__("devir.devir", fromlist=["devir"])
+    except ImportError:
+        return None
+
+
+def aktif_kartlar(kok: Path) -> dict[str, str]:
+    """{klasör: kart} - projede son bir günde çalıştığını yazan asistanlar. Daha eski kart unutulmuş sayılır."""
+    d = _devir()
+    if not d:
+        return {}
+    sonuc = {}
+    try:
+        for ad, k in d.kartlar(d.kayit_klasoru(kok)).items():
+            zaman = datetime.fromisoformat(str(k.get("zaman", "")).replace("Z", "+00:00"))
+            if k.get("durum") == "aktif" and k.get("klasor") and time.time() - zaman.timestamp() < 86400:
+                sonuc[d.yerel_klasor(k["klasor"])] = ad
+    except (d.Hata, OSError, ValueError):
+        pass  # git deposu değil ya da kart okunamadı
+    return sonuc
+
+
+def izlenen_var(yol: Path) -> bool:
+    """Klasörde git'in izlediği dosya varsa bu bir çıktı değil, projenin parçasıdır."""
+    try:
+        r = subprocess.run(["git", "-C", str(yol.parent), "ls-files", "-z", "--", yol.name], capture_output=True, timeout=30,
+                           stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return bool(r.stdout)
+
+
+def koruma(yol: Path, surecler: set[str] | None = None) -> str:
+    """Klasöre dokunmamak için neden; yoksa boş metin."""
+    if izlenen_var(yol):
+        return "git'in izlediği dosyalar var"
+    aktif = aktif_kartlar(yol.parent)
+    if aktif and aktif_klasorleri_koru([{"yol": str(yol)}], list(aktif))[1]:
+        return f"{', '.join(sorted(set(aktif.values())))} bu projede çalışıyor"
+    for k in KURALLAR:
+        if surecler and yol.name in k.hedefler and k.isaret(yol.parent) and (acik := _acik_mi(surecler, k.surecler)):
+            if k.tur != "Unity" or (yol.parent / "Temp" / "UnityLockfile").exists():
+                return f"{acik} açık; projeyi kapatıp yeniden dene"
+    return ""
+
+
+def projeleri_tara(kokler: list[Path], derinlik: int = 4, surecler: set[str] | None = None,
+                   dur: Callable[[], bool] = lambda: False, bulundu: Callable[[Aday], None] = lambda a: None) -> list[Aday]:
     surecler = surecler or set()
+    haric = set(haric_ayari())
     sonuc: list[Aday] = []
     gorulen: set[str] = set()
     for kok in kokler:
         if not kok.is_dir():
             continue
         for klasor, altlar, _ in os.walk(kok):
+            if dur():
+                return sonuc
             d = Path(klasor)
             anahtar = os.path.normcase(str(d.resolve()))
             if anahtar in gorulen:
@@ -258,21 +342,21 @@ def projeleri_tara(kokler: list[Path], derinlik: int = 4, surecler: set[str] | N
                 if not k.isaret(d):
                     continue
                 # bir klasörü yalnızca ilk kural alır (Unity'deki .csproj, obj'yi .NET olarak yeniden saymasın)
-                hedefler = [d / h for h in k.hedefler if h not in hedef_adlari and (d / h).is_dir()]
+                hedefler = [d / h for h in k.hedefler if h not in hedef_adlari | haric and (d / h).is_dir() and not (d / h).is_symlink()]
                 if not hedefler:
                     continue
                 hedef_adlari |= {h.name for h in hedefler}
                 a = Aday("proje", f"{k.tur} · {d.name}: {', '.join(h.name for h in hedefler)}", hedefler,
                          sum(boyut(h) for h in hedefler), not_=str(d))
                 a.son = son_degisiklik(d, set(k.hedefler))
-                if acik := _acik_mi(surecler, k.surecler):
-                    if k.tur != "Unity" or (d / "Temp" / "UnityLockfile").exists():
-                        a.engel = f"{acik} açık; projeyi kapatıp yeniden dene"
+                a.maliyet, a.zamanlar = k.maliyet, _zamanlar(hedefler)
                 if a.boyut:
+                    a.engel = next((n for h in hedefler if (n := koruma(h, surecler))), "")
                     sonuc.append(a)
+                    bulundu(a)
             seviye = len(d.relative_to(kok).parts)
             altlar[:] = [] if seviye >= derinlik else sorted(
-                a for a in altlar if a not in ATLA and a not in hedef_adlari and a != "node_modules")
+                a for a in altlar if a not in ATLA and a not in haric and a not in hedef_adlari and a != "node_modules")
     return sonuc
 
 
@@ -303,7 +387,7 @@ def adaylar(b: Baglam) -> list[Aday]:
     surecler = calisan_surecler()
     sonuc: list[Aday] = []
     if sadece in (None, "onbellek"):
-        sonuc += sorted(onbellek_adaylari(surecler), key=lambda a: -a.boyut)
+        sonuc += sirala(onbellek_adaylari(surecler))
     if sadece in (None, "docker") and (d := docker_adayi()):
         sonuc.append(d)
     if sadece in (None, "proje"):
@@ -311,8 +395,13 @@ def adaylar(b: Baglam) -> list[Aday]:
         if gun := int(b.secenek("gun", "0")):
             sinir = time.time() - gun * 86400
             projeler = [p for p in projeler if p.son < sinir]
-        sonuc += sorted(projeler, key=lambda a: -a.boyut)
+        sonuc += sirala(projeler)
     return sonuc
+
+
+def sirala(liste: list[Aday]) -> list[Aday]:
+    """Önce yeniden oluşması kolay olanlar, aynı kolaylıkta büyükten küçüğe."""
+    return [s["aday"] for s in maliyet_sirala([{"aday": a, "boyut": a.boyut, "maliyet": a.maliyet} for a in liste])]
 
 
 def _salt_okunuru_ac(islev, yol, _hata):
@@ -330,17 +419,34 @@ def sil(yol: Path) -> None:
         yol.unlink(missing_ok=True)
 
 
-def uygula(a: Aday) -> str:
+def uygula(a: Aday, cope: bool = False) -> str:
+    for y, zaman in a.zamanlar.items():
+        if a.grup == "proje" and y.exists() and (neden := aday_dogrula(y, zaman, 0)["neden"]):
+            raise RuntimeError(f"{y.name}: {neden.lower()}; yeniden tara")
+    if cope and a.grup == "proje":
+        for y in a.yollar:
+            if y.exists():
+                geri_donusume_tasi(y)
+        return f"{a.ad}: çöpe taşındı ({insan(a.boyut)}; yer, çöp boşaltılınca açılır: bakim sistem cop)"
     if a.komut:
         r = subprocess.run(a.komut, capture_output=True, text=True, timeout=1800)
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout).strip()[:300] or f"çıkış kodu {r.returncode}")
         son = (r.stdout.strip().splitlines() or [""])[-1]
+        if a.yollar:
+            return f"{a.ad}: {_acilan(a)}"
         return f"{a.ad}: tamam" + (f" ({son})" if son else "")
-    once = a.boyut
     for y in a.yollar:
         sil(y)
-    return f"{a.ad}: {insan(once)} açıldı"
+        a.zamanlar.pop(y, None)
+    return f"{a.ad}: {_acilan(a)}"
+
+
+def _acilan(a: Aday) -> str:
+    """Gerçekten açılan yer; tahminden belirgin farklıysa ikisi birlikte."""
+    k = alan_karsilastir(a.boyut, a.boyut - sum(boyut(y) for y in a.yollar if y.exists()))
+    a.acilan = k["gercek"]
+    return f"{insan(k['gercek'])} açıldı" + (f" (beklenen {insan(k['tahmini'])}, %{k['oran']:.0f})" if abs(k["oran"] - 100) >= 1 else "")
 
 
 def _yas(son: float) -> str:
@@ -376,21 +482,29 @@ def temizle(b: Baglam) -> int:
     if not uygun:
         print("Temizlenecek bir şey yok.")
         return 0
-    print("Bunlar yeniden indirilir ya da derlenir; çöpe taşınmaz, doğrudan silinir.")
+    cope = "--cope" in b.args
+    print("Bunlar yeniden indirilir ya da derlenir; " + (
+        "proje klasörleri çöpe taşınır, önbellekler doğrudan silinir." if cope else "çöpe taşınmaz, doğrudan silinir."))
     etiketler = [a.etiket + (f"  [{_yas(a.son)}]" if a.son else "") for a in uygun]
     secilen = b.sec(etiketler, "Hangileri temizlensin?")
-    hata = False
-    toplam = 0
-    for n in secilen:
-        a = uygun[n]
+
+    def dene(s: dict) -> bool:
         try:
-            print(uygula(a))
-            toplam += a.boyut
+            print(uygula(s["aday"], cope))
+            return True
         except Exception as e:  # noqa: BLE001
-            print(f"{a.ad}: yapılamadı: {e}", file=sys.stderr)
-            hata = True
+            print(f"{s['aday'].ad}: yapılamadı: {e}", file=sys.stderr)
+            return False
+
+    sonuclar = [{"aday": uygun[n], "basarili": False} for n in secilen]
+    for s in sonuclar:
+        s["basarili"] = dene(s)
+    kalan = sum(not s["basarili"] for s in sonuclar)
+    if kalan and b.onay(f"{kalan} temizlik yapılamadı. Yalnızca onlar yeniden denensin mi?"):
+        sonuclar = basarisizlari_yeniden_dene(sonuclar, dene)
+    hata = any(not s["basarili"] for s in sonuclar)
     if secilen:
-        print(f"Toplam yaklaşık {insan(toplam)} açıldı.")
+        print(f"Toplam {insan(sum(s['aday'].acilan for s in sonuclar))} açıldı.")
         if any(a.grup == "docker" for a in (uygun[n] for n in secilen)) and WINDOWS:
             print("Docker'ın sanal diski kendiliğinden küçülmez: bakim wsl-kucult")
     return 1 if hata else 0
@@ -400,7 +514,7 @@ ARAC = Arac(
     ad="gelistirici",
     baslik="Geliştirici önbellekleri",
     aciklama="pip/npm/Gradle/NuGet/IDE önbellekleri, Docker, proje derleme klasörleri "
-             "(--gun N, --sadece onbellek|docker|proje, --kok KLASÖR)",
+             "(--gun N, --sadece onbellek|docker|proje, --kok KLASÖR, --cope)",
     eylemler=[
         Eylem("durum", "önbellek ve derleme klasörlerinin boyutları", durum, yazar=False),
         Eylem("temizle", "seç ve sil (yeniden oluşurlar)", temizle),

@@ -1,0 +1,14 @@
+{
+  "name": "araclar-vscode-kopru",
+  "displayName": "Araçlar VS Code Köprüsü",
+  "description": "VS Code içinden yerel Araçlar sunucusuna dosya ve sohbet bağlantısı (C100).",
+  "version": "0.1.0",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onCommand:araclar.sohbetAc"],
+  "contributes": {
+    "commands": [
+      { "command": "araclar.sohbetAc", "title": "Araçlar: Seçili Dosyayı Sohbete Gönder" }
+    ]
+  }
+}

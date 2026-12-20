@@ -89,11 +89,43 @@ def zincir(turlar):
     return tuple({"head": head, "dosyalar": {y: d for y, d in g.items() if d != ""}} for g in (ilk, son))
 
 
-def geri_al(kok, once, sonra):
-    """Turdan önceki içeriği geri yazar. Dosyalardan biri sonradan değiştiyse hiçbirine dokunmaz."""
+def sonradan_degisen_satirlar(kok, sonra, dosyalar=None):
+    """Geri almadan önce turdan sonra elle düzenlenen satır numaralarını işaretler (Y67)."""
+    import difflib
+    tepe = _tepe(kok)
+    hedefler = list(dosyalar) if dosyalar is not None else list(sonra.get("dosyalar", {}))
+    sonuc = {}
+    for yol in hedefler:
+        blob = sonra.get("dosyalar", {}).get(yol)
+        tam = tepe / yol
+        try:
+            eski = b"" if blob in (None, "?") else _git(tepe, "cat-file", "blob", blob)
+            yeni = tam.read_bytes() if tam.is_file() else b""
+        except (OSError, RuntimeError):
+            continue
+        if eski == yeni:
+            continue
+        a = eski.decode("utf-8", "replace").splitlines()
+        b = yeni.decode("utf-8", "replace").splitlines()
+        satirlar = []
+        for tag, _a1, _a2, b1, b2 in difflib.SequenceMatcher(None, a, b).get_opcodes():
+            if tag != "equal":
+                satirlar.extend(range(b1 + 1, max(b1 + 1, b2) + 1))
+        if satirlar:
+            sonuc[yol] = satirlar[:200]
+    return sonuc
+
+
+def geri_al(kok, once, sonra, secilen=None):
+    """Turdan önceki içeriği geri yazar. secilen verilirse yalnızca seçili dosyaları geri alır (Y68)."""
     yollar, olur = degisenler(kok, once, sonra)
     if not olur:
         raise ValueError("Bu değişiklik buradan geri alınamaz.")
+    if secilen is not None:
+        sec_set = set(secilen)
+        yollar = [y for y in yollar if y in sec_set]
+        if not yollar:
+            raise ValueError("Geri alınacak geçerli dosya seçilmedi.")
     simdi = goruntu(kok)
     if not simdi or simdi["head"] != sonra["head"]:
         raise ValueError("Bu arada commit atılmış ya da dal değişmiş. Dosyalara dokunulmadı.")
@@ -138,3 +170,45 @@ def geri_al(kok, once, sonra):
         finally:
             Path(gecici).unlink(missing_ok=True)
     return yollar
+
+
+KESINTI_SAKLA = 10  # depo başına tutulan son kesinti yedeği
+
+
+def kesinti_koru(kok, etiket="kesinti"):
+    """Kota veya hata kesintisinde çalışma dosyalarını ayrı bir Git referansında korur (C18).
+    Gerçek index, dal ve çalışma klasörü değiştirilmez."""
+    import re
+    import time
+
+    tepe = _tepe(kok)
+    head = _git(tepe, "rev-parse", "--verify", "HEAD").decode().strip()
+    durum = _git(tepe, "status", "--porcelain", "-uall")
+    if not durum.strip():
+        return None
+    temiz_etiket = re.sub(r"[^a-zA-Z0-9._-]", "-", str(etiket or "kesinti"))[:40]
+    ref = f"refs/araclar/kesinti/{temiz_etiket}-{int(time.time())}"
+    with tempfile.TemporaryDirectory(prefix="araclar-idx-") as tmp:
+        idx = Path(tmp) / "index"
+        env = {**os.environ, **cekirdek.git_ortami(tepe), "GIT_INDEX_FILE": str(idx), "GIT_OPTIONAL_LOCKS": "0"}
+        def git_idx(*args):
+            r = subprocess.run(["git", "-C", str(tepe), *args], capture_output=True, timeout=60, env=env,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if r.returncode:
+                raise RuntimeError(r.stderr.decode("utf-8", "replace").strip() or "git index hatası")
+            return r.stdout
+        git_idx("read-tree", head)
+        git_idx("add", "-A")
+        agac = git_idx("write-tree").decode().strip()
+        commit = git_idx("commit-tree", agac, "-p", head, "-m", f"araclar kesinti koruması: {temiz_etiket}").decode().strip()
+        _git(tepe, "update-ref", ref, commit)
+    for eski in sorted(kesinti_listele(kok), key=lambda r: int(r["ref"].rpartition("-")[2]))[:-KESINTI_SAKLA]:
+        _git(tepe, "update-ref", "-d", eski["ref"])
+    return {"ref": ref, "commit": commit}
+
+
+def kesinti_listele(kok):
+    """Korunmuş kesinti referanslarını listeler (C18)."""
+    tepe = _tepe(kok)
+    cikti = _git(tepe, "for-each-ref", "--format=%(refname) %(objectname:short)", "refs/araclar/kesinti").decode("utf-8", "replace")
+    return [{"ref": s.split()[0], "commit": s.split()[1]} for s in cikti.splitlines() if len(s.split()) >= 2]

@@ -1,5 +1,7 @@
 # devir
 
+Kurulum proje kökünde eksik `PROJECT_LOG.md` ve `PROJECT_ARCHITECTURE.md` dosyalarını oluşturur. Var olan belgeler yeniden yazılmaz. Her kod değişikliğinden sonra asistan proje haritasının ilgili satırlarını günceller ve tarihli Change, Logic, Debt kaydı ekler. Mimari değiştiyse yapı belgesini de günceller. Bu kuralın dağıtılan kaynağı `yonerge.md` dosyasıdır.
+
 Claude Code (`claude`), Codex (`codex`) ve Antigravity (`antigravity`) için ortak iş devri kaydı. Yalnızca Python 3.10+ ve git gerekir.
 
 ## Neden

@@ -31,12 +31,12 @@ class Sohbet:
         self.oturum, self.ajan, self.mod = yeni, ajan, mod
         return mod
 
-    def gonder(self, mesaj, skill=None):
+    def gonder(self, mesaj, skill=None, gorseller=()):
         baglam = self.baglam()
         self.gecmis.append(("kullanici", mesaj))
         yanit = []
         try:
-            for tur, veri in self.oturum.gonder(mesaj, skill=skill, baglam=baglam):
+            for tur, veri in self.oturum.gonder(mesaj, skill=skill, baglam=baglam, gorseller=gorseller):
                 if tur in ("metin", "plan"):
                     yanit.append(veri)
                 yield tur, veri

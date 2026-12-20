@@ -549,3 +549,92 @@ def cope_tasi(yol: Path, alt: str = "") -> Path:
 def kardes_yolu(ad: str) -> Path:
     """<kök>/pano, <kök>/devir gibi kardeş araç klasörü."""
     return KOK / ad
+
+
+_MALIYET_DERECE = {"dusuk": 1, "orta": 2, "yuksek": 3}
+
+
+def yeniden_olusturma_maliyeti(ad: str) -> str:
+    kucuk = (ad or "").lower()
+    if any(k in kucuk for k in ("node_modules", "venv", ".venv", "docker", "wsl", "vhdx")):
+        return "yuksek"
+    if any(k in kucuk for k in ("build", "dist", "target", ".next", ".nuxt", "out")):
+        return "orta"
+    return "dusuk"
+
+
+def maliyet_sirala(adaylar: list[dict]) -> list[dict]:
+    """Temizlik adaylarını yeniden oluşturma maliyetine göre sıralar (Y74)."""
+    return sorted(
+        ({**a, "maliyet": a.get("maliyet") or yeniden_olusturma_maliyeti(a.get("ad") or a.get("yol", ""))} for a in adaylar),
+        key=lambda x: (_MALIYET_DERECE.get(x["maliyet"], 2), -(x.get("boyut") or 0)),
+    )
+
+
+def haric_nedenleri(kok: Path, klasorler: list[str], haric: list[str] | tuple = ()) -> list[dict]:
+    """Hariç tutulan klasörlerin neden korunduğunu açıklar (Y76)."""
+    sonuc = []
+    for ad in klasorler:
+        p = Path(kok) / ad
+        if ad == ".git":
+            neden = "Git depo geçmişi korunur"
+        elif ad in haric:
+            neden = "Ayarda hariç tutuldu"
+        elif p.is_symlink():
+            neden = "Sembolik bağlantı silinmez"
+        elif ad.startswith("."):
+            neden = "Gizli yapılandırma klasörü"
+        elif ad.lower() in ("src", "app", "lib", "docs"):
+            neden = "Kaynak kod klasörü"
+        else:
+            neden = "Yeniden üretilen bir çıktı olarak tanınmıyor"
+        sonuc.append({"klasor": ad, "neden": neden})
+    return sonuc
+
+
+def alan_karsilastir(tahmini: int, gercek: int) -> dict:
+    """Tahmini ve gerçekten açılan disk alanını karşılaştırır (Y79)."""
+    fark = gercek - tahmini
+    oran = round((gercek / tahmini) * 100, 1) if tahmini > 0 else (100.0 if gercek == 0 else 0.0)
+    return {"tahmini": tahmini, "gercek": gercek, "fark": fark, "oran": oran}
+
+
+def basarisizlari_yeniden_dene(sonuclar: list[dict], calistirici: Callable[[dict], bool]) -> list[dict]:
+    """Yalnızca başarısız temizlik adımlarını ayrı yeniden dener (Y80)."""
+    guncel = []
+    for s in sonuclar:
+        if s.get("basarili"):
+            guncel.append(dict(s))
+        else:
+            ok = bool(calistirici(s))
+            guncel.append({**s, "basarili": ok, "deneme": s.get("deneme", 1) + 1})
+    return guncel
+
+
+def aktif_klasorleri_koru(adaylar: list[dict], aktif_projeler: list[str | Path]) -> tuple[list[dict], list[dict]]:
+    """Çalışan projelerin kullandığı klasörleri temizlik adaylarından ayırır (Y75)."""
+    aktif = [Path(p).resolve() for p in aktif_projeler]
+    uygun, korunan = [], []
+    for a in adaylar:
+        yol = Path(a["yol"]).resolve()
+        if any(yol == k or yol.is_relative_to(k) for k in aktif):
+            korunan.append({**a, "neden": "Çalışan proje klasörü"})
+        else:
+            uygun.append(a)
+    return uygun, korunan
+
+
+def aday_dogrula(yol: Path, onceki_mtime: float, onceki_boyut: int) -> dict:
+    """Silme öncesinde adayın değişip değişmediğini yeniden doğrular (Y77)."""
+    p = Path(yol)
+    if not p.exists():
+        return {"gecerli": False, "neden": "Klasör/dosya artık yok"}
+    st = p.stat()
+    if abs(st.st_mtime - onceki_mtime) > 1e-3 or (p.is_file() and st.st_size != onceki_boyut):
+        return {"gecerli": False, "neden": "Tarama sonrasında değişmiş"}
+    return {"gecerli": True, "neden": ""}
+
+
+def geri_donusume_tasi(yol: Path) -> Path:
+    """Uygun dosyaları kalıcı silmek yerine geri dönüşüm kutusuna (~/.trash) taşır (Y78)."""
+    return cope_tasi(Path(yol), alt="geri-donusum")

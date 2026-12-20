@@ -70,6 +70,43 @@ def claude_izin(arac, girdi, no="i1"):
 BITTI = {"type": "result", "is_error": False, "result": "son"}
 
 
+class DevirSenaryosu(Temel):
+    def test_iki_kota_kesintisinden_sonra_ucuncu_asistan(self):
+        SahteKanal.olaylar = [
+            {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
+             "id": "1", "input": {"command": "ls"}}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1"}]}},
+            {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}},
+            {"type": "result", "is_error": True, "result": "limit"}]
+        s = Sohbet(self.kok, "claude", kayit=self.kok / "kayit")
+        self.addCleanup(s.kapat)
+        for ajan in ("claude", "codex"):
+            if ajan == "codex":
+                SahteKanal.yanitlar = CodexTestleri.YANIT
+                SahteKanal.olaylar = [
+                    {"method": "item/completed", "params": {"item": {"type": "commandExecution",
+                     "command": "ls", "id": "2", "status": "completed", "exitCode": 0}}},
+                    {"method": "item/agentMessage/delta", "params": {"delta": "kısmi yanıt"}},
+                    {"method": "turn/completed", "params": {"turn": {"status": "failed",
+                     "error": {"message": "usage limit", "codexErrorInfo": "usageLimitExceeded"}}}}]
+                s.sec(ajan)
+            sonuc = []
+            with self.assertRaises(o.KotaBitti):
+                for tur, veri in s.gonder("ilk hedef" if ajan == "claude" else "devral"):
+                    if tur == "komut":
+                        sonuc.append(veri[-1])
+            self.assertIn("başarılı", sonuc)
+        SahteKanal.yanitlar = AntigravityTestleri.YANIT
+        SahteKanal.olaylar = [{"method": "session/update", "params": {"update": {
+            "sessionUpdate": "tool_call", "toolCallId": "3", "kind": "execute", "title": "ls", "status": "completed"}}},
+            AntigravityTestleri.bitir]
+        s.sec("antigravity")
+        self.assertIn(("komut", ("3", "ls", "başarılı")), list(s.gonder("tamamla")))
+        giden = json.dumps(SahteKanal.son.giden, ensure_ascii=False)
+        for metin in ("ilk hedef", "devral", "kısmi yanıt", "tamamla"):
+            self.assertIn(metin, giden)
+
+
 class ClaudeTestleri(Temel):
     def karar(self):
         return [g["response"]["response"]["behavior"] for g in SahteKanal.son.giden if g["type"] == "control_response"]

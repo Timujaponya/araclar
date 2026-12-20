@@ -99,6 +99,39 @@ def bizim_mi(dosya: Path) -> bool:
 
 # --- adımlar -----------------------------------------------------------------
 
+def onceki_surumu_yedekle(klasor: Path) -> Path | None:
+    """Mevcut kurulumu güncelleme öncesi .onceki-surum altına yedekler (Y97)."""
+    if not (klasor / "araclar.py").is_file():
+        return None
+    yedek = klasor / ".onceki-surum"
+    shutil.rmtree(yedek, ignore_errors=True)
+    yedek.mkdir(parents=True, exist_ok=True)
+    for alt in ("devir", "pano", "bakim", "asistanlar", "pencere"):
+        kaynak = klasor / alt
+        if kaynak.is_dir():
+            shutil.copytree(kaynak, yedek / alt, ignore=shutil.ignore_patterns("__pycache__"))
+    for ad in (*KOK_DOSYALARI, "kurulum.json"):
+        dosya = klasor / ad
+        if dosya.is_file():
+            shutil.copy2(dosya, yedek / ad)
+    return yedek
+
+
+def onceki_surume_don(klasor: Path) -> bool:
+    """Başarısız güncellemede önceki çalışan sürümü geri yükler (Y97)."""
+    yedek = klasor / ".onceki-surum"
+    if not yedek.is_dir():
+        return False
+    for alt in ("devir", "pano", "bakim", "asistanlar", "pencere"):
+        if (yedek / alt).is_dir():
+            shutil.rmtree(klasor / alt, ignore_errors=True)
+            shutil.copytree(yedek / alt, klasor / alt, ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
+    for ad in (*KOK_DOSYALARI, "kurulum.json"):
+        if (yedek / ad).is_file():
+            shutil.copy2(yedek / ad, klasor / ad)
+    return True
+
+
 def dosyalari_kopyala(klasor: Path) -> None:
     eklentiler = klasor / "bakim" / "eklentiler"
     if eklentiler.is_dir():  # artık dağıtılmayan yerleşik eklenti kalmasın
@@ -298,9 +331,15 @@ def komut_yukle(args) -> int:
     onay("Devam edilsin mi?", args.evet)
 
     klasor.mkdir(parents=True, exist_ok=True)
-    dosyalari_kopyala(klasor)
-    venv_kur(klasor, not args.pip_yok)
-    yazilan = baslaticilari_yaz(klasor, bin_, ayar)
+    yedek = onceki_surumu_yedekle(klasor)
+    try:
+        dosyalari_kopyala(klasor)
+        venv_kur(klasor, not args.pip_yok)
+        yazilan = baslaticilari_yaz(klasor, bin_, ayar)
+    except Exception:
+        if yedek and onceki_surume_don(klasor):
+            print("Güncelleme başarısız oldu; önceki çalışan sürüm geri getirildi.", file=sys.stderr)
+        raise
     print(f"Kuruldu: {klasor}")
     print("  komutlar: " + ", ".join(str(y) for y in yazilan))
     if not args.path_ekleme:
@@ -353,16 +392,24 @@ def komut_durum(args) -> int:
     return 0
 
 
+def komut_gerial(args) -> int:
+    klasor = (args.klasor or varsayilan_klasor()).resolve()
+    if not onceki_surume_don(klasor):
+        raise Hata(f"Geri yüklenecek önceki sürüm yedeği bulunamadı: {klasor / '.onceki-surum'}")
+    print(f"Önceki çalışan sürüm geri getirildi: {klasor}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for akis in (sys.stdout, sys.stderr):
         if hasattr(akis, "reconfigure"):
             akis.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="kur.py", description="devir + pano kurulumu")
     alt = p.add_subparsers(dest="komut", required=True)
-    for ad in ("yukle", "kaldir", "durum"):
+    for ad in ("yukle", "kaldir", "durum", "gerial"):
         a = alt.add_parser(ad)
         a.add_argument("--klasor", type=Path, help="kurulum klasörü (komutlar <klasor>/bin)")
-        if ad != "durum":
+        if ad not in ("durum", "gerial"):
             a.add_argument("--path-ekleme", action="store_true", help="PATH'e dokunma")
             a.add_argument("--evet", action="store_true", help="onay sorma")
         if ad == "yukle":
@@ -371,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
             a.add_argument("--terminal-profili-yok", action="store_true", help="Windows Terminal profili ekleme")
     args = p.parse_args(argv)
     try:
-        return {"yukle": komut_yukle, "kaldir": komut_kaldir, "durum": komut_durum}[args.komut](args)
+        return {"yukle": komut_yukle, "kaldir": komut_kaldir, "durum": komut_durum, "gerial": komut_gerial}[args.komut](args)
     except Hata as e:
         print(f"kur: {e}", file=sys.stderr)
         return 1

@@ -184,6 +184,20 @@ class DepoTestleri(unittest.TestCase):
         self.assertEqual(1, claude.count("devir:basla"))
         self.assertEqual(1, len(c.projeleri_oku(self.ayar)))
 
+    def test_eski_kuruluma_yalnizca_eksik_mimariyi_ekler(self):
+        kod, cikti = self.pano("ekle", str(self.ana))
+        self.assertEqual(kod, 0, cikti)
+        gunluk = self.ana / "PROJECT_LOG.md"
+        gunluk.write_bytes("Özel günlük\r\n".encode())
+        mimari = self.ana / "PROJECT_ARCHITECTURE.md"
+        mimari.unlink()
+        self.assertEqual(c.devir_eksikleri(self.ana), [mimari.name])
+        kod, cikti = self.pano("ekle", str(self.ana))
+        self.assertEqual(kod, 0, cikti)
+        self.assertTrue(mimari.is_file())
+        self.assertEqual(gunluk.read_bytes(), "Özel günlük\r\n".encode())
+        self.assertEqual(c.devir_eksikleri(self.ana), [])
+
     def test_ekle_varsayilan_yerel_paylasilan_ile_commitlenecek(self):
         git(self.ana, "config", "core.autocrlf", "false")
         (self.ana / "CLAUDE.md").write_text("# Ekip\n", encoding="utf-8")
@@ -280,6 +294,91 @@ class WslWindowsWorktreeTesti(unittest.TestCase):
             self.assertEqual((str(yan), "yan-dal", False), (w.yol, w.dal, w.budanabilir))
             self.assertEqual([("??", "yeni.txt")], w.durum.dosyalar)
             self.assertEqual("yan-dal", c.durum_oku(yan).dal)
+
+
+class OrtaGrupPanoSkillTestleri(unittest.TestCase):
+    def test_arsiv_sohbet_tarama_profil_skill_ve_60_sutun(self):
+        import json
+        import eylemler as e
+        import skill
+        import araclar as kok_araclar
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp)
+            ayar = kok / "projeler.json"
+            proje = kok / "ornek"
+            depo_kur(proje)
+            (proje / "package.json").write_text(json.dumps({"main": "index.js", "scripts": {"test": "jest", "build": "vite build"}}), encoding="utf-8")
+            (proje / "main.py").write_text("print(1)\n", encoding="utf-8")
+
+            # Y44: arşivleme
+            c.proje_ekle(str(proje), dosya=ayar)
+            self.assertEqual(len(c.projeleri_oku(ayar)), 1)
+            c.proje_arsivle(str(proje), arsiv=True, dosya=ayar)
+            self.assertEqual(len(c.projeleri_oku(ayar)), 0)
+            self.assertEqual(len(c.projeleri_oku(ayar, arsivli=True)), 1)
+            diger = kok / "diger"
+            depo_kur(diger)
+            c.proje_ekle(str(diger), dosya=ayar)  # başka proje eklemek arşivi silmez
+            c.proje_cikar("diger", dosya=ayar)
+            self.assertEqual([p.ad for p in c.projeleri_oku(ayar, arsivli=True)], ["ornek"])
+            c.proje_ekle(str(proje), dosya=ayar)
+            self.assertEqual([p.ad for p in c.projeleri_oku(ayar)], ["ornek"])
+
+            # Y47: dal değiştirmeden önce çalışan sohbetler
+            kart_dizini = c.devir.kayit_klasoru(proje) / "kartlar"
+            kart_dizini.mkdir(parents=True, exist_ok=True)
+            (kart_dizini / "claude.json").write_text(json.dumps({"durum": "aktif", "klasor": str(proje), "gorev": "İş"}), encoding="utf-8")
+            self.assertEqual(len(c.calisan_sohbetler(proje, sohbet_db=kok / "yok.sqlite3")), 1)
+
+            # Y50: yavaş klasör atlama
+            yavas = kok / "yavas" / "gizli"
+            depo_kur(yavas)
+            self.assertNotIn(str(yavas), e.depolari_tara(str(kok), atla={"yavas"}))
+
+            # C61 · C62: proje profili
+            profil = c.proje_profili(proje)
+            self.assertIn("Python", profil["diller"])
+            self.assertIn("JavaScript/TypeScript", profil["diller"])
+            self.assertIn("npm test", profil["test_komutlari"])
+            self.assertIn("npm run build", profil["derleme_komutlari"])
+
+            # Y52, Y54, Y55·Y58, Y56, Y57: Skill araçları
+            kars = skill.talimat_karsilastir("a\nb", "a\nc")
+            self.assertTrue(kars[1]["farkli"])
+            taslak = skill.taslak_olustur("deneme-skill", "Adım 1\nAdım 2")
+            self.assertIn("name: deneme-skill", taslak)
+            (proje / ".claude/skills/deneme-skill").mkdir(parents=True)
+            (proje / ".claude/skills/deneme-skill/SKILL.md").write_text(taslak, encoding="utf-8")
+            plan = skill.kurulum_plani("deneme-skill", proje_yolu=proje, kullanici_yolu=kok / "ev")
+            self.assertTrue(any(p["kapsam"] == "proje" and p["cakisma"] for p in plan))
+            self.assertTrue(any(p["kapsam"] == "kullanici" and not p["cakisma"] for p in plan))
+            yeni_paketler = skill.paket_kopyala({"temel": ["a", "b"]}, "temel", "ozel", ekle=("c",), cikar=("a",))
+            self.assertEqual(yeni_paketler["ozel"], ["b", "c"])
+            etkilenen = skill.paket_etkilenen_projeler(["deneme-skill"], [proje])
+            self.assertEqual(len(etkilenen), 1)
+
+            # Y89: 60 sütunda ana işlemler taşmaz
+            for _, (ad, aciklama, _) in kok_araclar.SECENEKLER.items():
+                self.assertLessEqual(len(f"  1) {ad} · {aciklama}"), 60)
+
+            # Yüksek Batch 5: Y48·Y49, Y51·Y53, Y59, Y60
+            oz = c.proje_ozeti(c.Proje("ornek", c.saklama_yolu(str(proje))))
+            gruplar = c.worktree_grupla([oz])
+            self.assertEqual(gruplar[0]["proje"], "ornek")
+            tablo = skill.kurulu_skill_tablosu(proje, ajan="claude")
+            self.assertEqual(len(tablo), 1)
+            denenen = []
+            self.assertTrue(all(x["basarili"] for x in skill.kismi_kurulum_yeniden_dene(
+                [{"hedef": "a", "basarili": True}, {"hedef": "b", "basarili": False}],
+                lambda s: (denenen.append(s["hedef"]), True)[1])))
+            self.assertEqual(denenen, ["b"])
+            md = proje / ".claude/skills/deneme-skill/SKILL.md"
+            eski = md.read_text("utf-8")
+            skill.skill_yedekle(md)
+            md.write_text("bozuk\n", encoding="utf-8")
+            self.assertTrue(skill.skill_geri_al(md))
+            self.assertEqual(md.read_text("utf-8"), eski)
 
 
 if __name__ == "__main__":

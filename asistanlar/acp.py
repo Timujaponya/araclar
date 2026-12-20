@@ -7,7 +7,7 @@ import re
 import time
 import uuid
 
-from .temel import BEKLEME, Izin, KotaBitti, Oge, Oturum
+from .temel import BEKLEME, Izin, KotaBitti, Oge, Oturum, gorsel_oku
 
 
 class AcpOturumu(Oturum):
@@ -22,9 +22,9 @@ class AcpOturumu(Oturum):
     def baslat(self):
         self.komutlar = self.no = None
         self.kanal = self.kanal_ac(*self.arglar())
-        self.kanal.istek("initialize", {
+        self.yetenek = self.kanal.istek("initialize", {
             "protocolVersion": 1, "clientInfo": {"name": "araclar", "version": "0.7.0"},
-            "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}})
+            "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}}) or {}
         ortak = {"cwd": str(self.kok), "mcpServers": [
             {"type": "http", "name": ad, "url": url, "headers": []} for ad, url in self.mcp.items()]}
         eski = self.acp_kimligi()
@@ -39,10 +39,14 @@ class AcpOturumu(Oturum):
         if self.model:
             self.kanal.istek("session/set_model", {"sessionId": self.no, "modelId": self.model})
 
+    def gorsel_alir(self):
+        return bool(((self.yetenek.get("agentCapabilities") or {}).get("promptCapabilities") or {}).get("image"))
+
     def tur(self, mesaj):
         istek = uuid.uuid4().hex
         self.yaz({"jsonrpc": "2.0", "id": istek, "method": "session/prompt",
-                  "params": {"sessionId": self.no, "prompt": [{"type": "text", "text": mesaj}]}})
+                  "params": {"sessionId": self.no, "prompt": [{"type": "text", "text": mesaj}] + [
+                      {"type": "image", "mimeType": tur, "data": veri} for tur, veri in map(gorsel_oku, self.gorseller)]}})
         while True:
             olay = self.kanal.satir_oku(BEKLEME)
             ad, p = olay.get("method"), olay.get("params") or {}
@@ -62,6 +66,14 @@ class AcpOturumu(Oturum):
                 self.yaz({"jsonrpc": "2.0", "id": olay["id"], "error": {"code": -32601, "message": "Desteklenmeyen istek"}})
             elif ad == "session/update":
                 self.komutlari_al(p["update"])
+                u = p["update"]
+                if u.get("sessionUpdate") in ("tool_call", "tool_call_update"):
+                    komut = (u.get("rawInput") or {}).get("command") if isinstance(u.get("rawInput"), dict) else None
+                    if u.get("kind") == "execute" and not komut:
+                        komut = u.get("title")
+                    durum = {"completed": "başarılı", "failed": "başarısız"}.get(u.get("status"), "başladı")
+                    if komut or durum != "başladı":
+                        yield "komut", (u.get("toolCallId"), komut, durum)
                 if p["update"].get("sessionUpdate") == "agent_message_chunk":
                     yield "metin", p["update"]["content"].get("text", "")
 
@@ -90,7 +102,7 @@ class AcpOturumu(Oturum):
         baslik = arac.get("title") or arac.get("name") or "Araç"
         metin = json.dumps(girdi, ensure_ascii=False, indent=1)
         if arac.get("kind") == "execute":
-            return Izin("komut", str(girdi.get("command") or baslik), metin, ham)
+            return Izin("komut", str(girdi.get("command") or baslik), metin, ham, klasor=girdi.get("cwd"))
         if arac.get("kind") in ("edit", "delete", "move"):
             farklar = [i for i in arac.get("content") or [] if i.get("type") == "diff"]
             yollar = [i["path"] for i in farklar] or [y["path"] for y in arac.get("locations") or []]

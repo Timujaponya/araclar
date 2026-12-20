@@ -223,6 +223,28 @@ class DevirTestleri(unittest.TestCase):
         self.assertNotEqual(0, kod)
         self.assertIn("git", cikti.lower())
 
+    def test_dinamik_proje_belgeleri_ve_tekrar_kurulum(self):
+        (self.ana / "api").mkdir()
+        (self.ana / "api/package.json").write_text("{}")
+        (self.ana / ".env").write_text("ornek")
+        git(self.ana, "add", "api")
+        kod, cikti = devir(self.ana, "kur", "--yerel")
+        self.assertEqual(kod, 0, cikti)
+        gunluk = self.ana / "PROJECT_LOG.md"
+        mimari = self.ana / "PROJECT_ARCHITECTURE.md"
+        self.assertIn("Node.js", mimari.read_text("utf-8"))
+        self.assertIn("api/", gunluk.read_text("utf-8"))
+        self.assertNotIn(".env", gunluk.read_text("utf-8"))
+        self.assertIn("Activity Log", gunluk.read_text("utf-8"))
+        self.assertIn("PROJECT_LOG.md", (self.ana / "AGENTS.md").read_text("utf-8"))
+        for yol in (gunluk, mimari):
+            git(self.ana, "check-ignore", yol.name)
+            yol.write_bytes(b"notlar\r\n")
+        self.assertEqual(devir(self.ana, "kur", "--yerel")[0], 0)
+        for yol in (gunluk, mimari):
+            self.assertEqual(yol.read_bytes(), b"notlar\r\n")
+            git(self.ana, "check-ignore", yol.name)
+
     def test_kur_baska_projeye_arac_skill_ve_yonerge_yazar(self):
         hedef = self.tmp / "yeni"
         hedef.mkdir()

@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,6 +64,21 @@ def windows_yolu(yol: str) -> str | None:
     return f"{m.group(1).upper()}:/" + (m.group(2) or "")
 
 
+def uzun_yol(yol: str) -> str:
+    """Windows'un kısa adlarını (RUNNER~1) açar; git hep uzun adı yazar. Olmayan klasörde var olan üst kısmı açar."""
+    if POSIX or not re.search(r"~\d", yol):
+        return yol
+    import ctypes
+    p, kalan = Path(yol), []
+    while p != p.parent:
+        tampon = ctypes.create_unicode_buffer(32768)
+        if ctypes.windll.kernel32.GetLongPathNameW(str(p), tampon, len(tampon)):
+            return str(Path(tampon.value, *reversed(kalan)))
+        kalan.append(p.name)
+        p = p.parent
+    return yol
+
+
 def saklama_yolu(yol: str) -> str:
     """Ayar dosyasındaki ortak biçim: Windows sürücüleri 'C:/a/b', Linux yolları olduğu gibi."""
     yol = yol.strip()
@@ -70,6 +86,8 @@ def saklama_yolu(yol: str) -> str:
         yol = w
     m = re.match(r"^([A-Za-z]):[\\/]*(.*)$", yol)
     if m:
+        if (uzun := uzun_yol(yol)) != yol:
+            return saklama_yolu(uzun) if not re.search(r"~\d", uzun) else uzun.replace("\\", "/")
         govde = m.group(2).replace("\\", "/").rstrip("/")
         return f"{m.group(1).upper()}:/{govde}"
     return yol.rstrip("/") or "/"
@@ -103,13 +121,14 @@ def ayar_dosyasi() -> Path:
 class Proje:
     ad: str
     yol: str  # saklama biçimi
+    arsiv: bool = False
 
     @property
     def yerel(self) -> str | None:
         return yerel_yol(self.yol)
 
 
-def projeleri_oku(dosya: Path | None = None) -> list[Proje]:
+def projeleri_oku(dosya: Path | None = None, arsivli: bool = False) -> list[Proje]:
     dosya = dosya or ayar_dosyasi()
     try:
         veri = json.loads(dosya.read_text("utf-8"))
@@ -120,18 +139,114 @@ def projeleri_oku(dosya: Path | None = None) -> list[Proje]:
     sonuc = []
     for p in veri.get("projeler", []):
         if isinstance(p, dict) and p.get("yol"):
-            sonuc.append(Proje(ad=str(p.get("ad") or Path(saklama_yolu(p["yol"])).name), yol=saklama_yolu(p["yol"])))
+            arsiv = bool(p.get("arsiv", False))
+            if arsiv and not arsivli:
+                continue
+            sonuc.append(Proje(ad=str(p.get("ad") or Path(saklama_yolu(p["yol"])).name),
+                               yol=saklama_yolu(p["yol"]), arsiv=arsiv))
     return sonuc
 
 
 def projeleri_yaz(projeler: list[Proje], dosya: Path | None = None) -> None:
     dosya = dosya or ayar_dosyasi()
-    veri = {"surum": 1, "projeler": [{"ad": p.ad, "yol": saklama_yolu(p.yol)} for p in projeler]}
+    veri = {"surum": 1, "projeler": [
+        {"ad": p.ad, "yol": saklama_yolu(p.yol), **({"arsiv": True} if p.arsiv else {})}
+        for p in projeler
+    ]}
     dosya.parent.mkdir(parents=True, exist_ok=True)
     fd, gecici = tempfile.mkstemp(dir=dosya.parent, prefix=".yaz-")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(veri, ensure_ascii=False, indent=2) + "\n")
     os.replace(gecici, dosya)
+
+
+def proje_arsivle(yol: str | Path, arsiv: bool = True, dosya: Path | None = None) -> Proje:
+    """Projeyi silmeden listeden arşivler veya arşivden geri alır (Y44)."""
+    hedef = saklama_yolu(str(yol))
+    projeler = projeleri_oku(dosya, arsivli=True)
+    bulunan = None
+    for p in projeler:
+        if p.ad == str(yol) or ayni_yol(p.yol, hedef):
+            p.arsiv = bool(arsiv)
+            bulunan = p
+            break
+    if not bulunan:
+        raise Hata(f"Kayıtlı proje bulunamadı: {yol}")
+    projeleri_yaz(projeler, dosya)
+    return bulunan
+
+
+def calisan_sohbetler(kok: str | Path, sohbet_db: Path | None = None) -> list[dict]:
+    """Dal değiştirmeden önce klasörde çalışan sohbetleri ve aktif kartları bildirir (Y47)."""
+    hedef = str(Path(kok).resolve())
+    bulunan = []
+    try:
+        for ad, k in devir.kartlar(devir.kayit_klasoru(Path(kok))).items():
+            if k.get("durum") == "aktif" and k.get("klasor") and ayni_yol(devir.yerel_klasor(k["klasor"]), hedef):
+                bulunan.append({"kaynak": "devir", "ajan": ad, "gorev": k.get("gorev", "")})
+    except Exception:
+        pass
+    db_yolu = sohbet_db or (Path.home() / ".config" / "araclar" / "sohbetler.sqlite3")
+    if db_yolu.is_file():
+        import sqlite3
+        try:
+            with closing(sqlite3.connect(db_yolu, timeout=1)) as db:
+                db.row_factory = sqlite3.Row
+                # Yarıda kapanan pencerenin satırı da 'çalışıyor' kalır; pencere açılınca düzeltir.
+                for r in db.execute(
+                    "SELECT s.id, s.yol, s.baslik, t.ajan FROM sohbet s JOIN tur t ON t.sohbet=s.id WHERE t.durum='çalışıyor'"
+                ):
+                    if ayni_yol(r["yol"], hedef):
+                        bulunan.append({"kaynak": "sohbet", "no": r["id"], "ajan": r["ajan"], "gorev": r["baslik"]})
+        except sqlite3.Error:
+            pass
+    return bulunan
+
+
+def proje_profili(kok: str | Path) -> dict:
+    """Projenin dilini, giriş noktalarını, test ve derleme komutlarını çıkarır (C61 · C62)."""
+    p = Path(kok)
+    diller, giris, testler, derlemeler = [], [], [], []
+    if (p / "package.json").is_file():
+        diller.append("JavaScript/TypeScript")
+        try:
+            pkg = json.loads((p / "package.json").read_text("utf-8"))
+            if pkg.get("main"):
+                giris.append(str(pkg["main"]))
+            scripts = pkg.get("scripts") or {}
+            if "test" in scripts:
+                testler.append("npm test")
+            if "build" in scripts:
+                derlemeler.append("npm run build")
+        except (OSError, json.JSONDecodeError):
+            pass
+    if (p / "pyproject.toml").is_file() or (p / "requirements.txt").is_file() or any(p.glob("*.py")):
+        diller.append("Python")
+        for aday in ("main.py", "app.py", "manage.py", "araclar.py"):
+            if (p / aday).is_file():
+                giris.append(aday)
+        if any(p.glob("test_*.py")) or (p / "tests").is_dir():
+            testler.append("python -m unittest")
+    if (p / "Cargo.toml").is_file():
+        diller.append("Rust")
+        if (p / "src/main.rs").is_file():
+            giris.append("src/main.rs")
+        testler.append("cargo test")
+        derlemeler.append("cargo build")
+    if (p / "go.mod").is_file():
+        diller.append("Go")
+        if (p / "main.go").is_file():
+            giris.append("main.go")
+        testler.append("go test ./...")
+        derlemeler.append("go build ./...")
+    if (p / "Makefile").is_file():
+        derlemeler.append("make")
+    return {
+        "diller": sorted(set(diller)),
+        "giris_noktalari": sorted(set(giris)),
+        "test_komutlari": sorted(set(testler)),
+        "derleme_komutlari": sorted(set(derlemeler)),
+    }
 
 
 class DepoDegil(Hata):
@@ -179,9 +294,11 @@ def ana_klasor(yol: str) -> str:
 def proje_ekle(yol: str, ad: str | None = None, dosya: Path | None = None) -> Proje:
     yerel = yerel_yol(yol) or yol
     kok = saklama_yolu(ana_klasor(yerel))
-    projeler = projeleri_oku(dosya)
+    projeler = projeleri_oku(dosya, arsivli=True)
     for p in projeler:
         if ayni_yol(p.yol, kok):
+            if p.arsiv:  # arşivdeki projeyi yeniden eklemek onu geri getirir
+                return proje_arsivle(p.yol, arsiv=False, dosya=dosya)
             raise Hata(f"zaten kayıtlı: {p.ad} ({p.yol})")
     ad = ad or Path(kok).name
     if any(p.ad == ad for p in projeler):
@@ -192,7 +309,7 @@ def proje_ekle(yol: str, ad: str | None = None, dosya: Path | None = None) -> Pr
 
 
 def proje_cikar(ad_veya_yol: str, dosya: Path | None = None) -> Proje:
-    projeler = projeleri_oku(dosya)
+    projeler = projeleri_oku(dosya, arsivli=True)
     for p in projeler:
         if p.ad == ad_veya_yol or ayni_yol(p.yol, ad_veya_yol):
             projeleri_yaz([q for q in projeler if q is not p], dosya)
@@ -522,7 +639,7 @@ def devir_oku(kok: str | Path) -> DevirOzeti:
 # --- devir'in projeye kurulumu ---------------------------------------------
 
 DEVIR_PARCALARI = ("tools/devir/devir.py", ".claude/skills/devir/SKILL.md", ".agents/skills/devir/SKILL.md",
-                   "CLAUDE.md", "AGENTS.md")
+                   "CLAUDE.md", "AGENTS.md", *devir.PROJE_BELGELERI)
 
 
 def devir_eksikleri(kok: str | Path, yerel: bool | None = None) -> list[str]:
@@ -790,3 +907,18 @@ def lazygit_komutu(kok: str, exe: str | None = None, panel: str | None = None) -
         ortam["LG_CONFIG_FILE"] = ",".join(ayarlar)
     argv = [exe, "-p", kok] if "GIT_DIR" not in ortam else [exe]
     return argv + ([panel] if panel else []), ortam
+
+
+def worktree_grupla(ozetler: list[ProjeOzeti]) -> list[dict]:
+    """Çalışma kopyalarını ana projede gruplar ve kullanılmayanlarda kayıtsız değişiklikleri işaretler (Y48 · Y49)."""
+    gruplar = []
+    for oz in ozetler:
+        aktif_klasorler = {k.get("klasor", "") for k in oz.devir.kartlar.values() if k.get("durum") == "aktif"}
+        kopyalar = []
+        for w in oz.worktreeler:
+            kullanimda = any(ayni_yol(w.yol, ak) for ak in aktif_klasorler if ak)
+            kayitsiz = bool(w.durum and w.durum.dosyalar)
+            kopyalar.append({"yol": w.yol, "dal": w.dal, "kullanimda": kullanimda, "kayitsiz": kayitsiz,
+                             "uyari": (not kullanimda and kayitsiz)})
+        gruplar.append({"proje": oz.proje.ad, "ana_yol": oz.proje.yol, "kopyalar": kopyalar})
+    return gruplar

@@ -23,7 +23,8 @@ def git(kok, *args):
 @unittest.skipIf(PanoUygulamasi is None, "Textual kurulu değil")
 class ArayuzTestleri(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        # Durdurulan arka plan git'i klasörü kısa süre açık tutabilir.
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         tmp = Path(self._tmp.name)
         self.ana = tmp / "proje"
         self.ana.mkdir()

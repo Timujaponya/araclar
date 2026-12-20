@@ -1,6 +1,7 @@
 """Yerel skill kütüphanesi, keşif ve proje kurulumu. Yalnızca standart kütüphane."""
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import os
@@ -63,7 +64,38 @@ def yaz(veri, ayar=None):
     dosya = (ayar or c.ayar_dosyasi()).with_name("skills.json")
     if dosya == (ayar or c.ayar_dosyasi()):
         raise c.Hata("Proje listesi ile kütüphane aynı dosya olamaz.")
+    try:
+        eski = oku(ayar)["skiller"]
+    except c.Hata:
+        eski = {}  # bozuk kütüphane yeni içerikle onarılıyor
+    degisen = {ad: b for ad, b in eski.items() if (y := veri["skiller"].get(ad))
+               and (y["metin"], y["aciklama"], y["kategori"]) != (b["metin"], b["aciklama"], b["kategori"])}
+    if degisen:
+        c.devir.yaz_atomik(_onceki_dosyasi(ayar), json.dumps({**onceki_surumler(ayar), **degisen}, ensure_ascii=False, indent=2) + "\n")
     c.devir.yaz_atomik(dosya, json.dumps(veri, ensure_ascii=False, indent=2) + "\n")
+
+
+def _onceki_dosyasi(ayar=None):
+    return (ayar or c.ayar_dosyasi()).with_name("skills-onceki.json")
+
+
+def onceki_surumler(ayar=None):
+    """{ad: son güncellemeden önceki bilgi}. Yalnızca geçerli kayıtlar."""
+    try:
+        veri = json.loads(_onceki_dosyasi(ayar).read_text("utf-8"))
+        return {ad: kayit(ad, **b) for ad, b in veri.items()}
+    except (OSError, ValueError, TypeError, AttributeError, c.Hata):
+        return {}
+
+
+def onceki_surume_don(ad, ayar=None):
+    """Kütüphanedeki talimatı son güncellemeden önceki haline getirir (Y60). Yeniden çağırınca ileri döner."""
+    eski = onceki_surumler(ayar).get(ad)
+    veri = oku(ayar)
+    if not eski or ad not in veri["skiller"]:
+        raise c.Hata("Bu skill'in önceki sürümü yok.")
+    veri["skiller"][ad] = {**eski, "ajanlar": veri["skiller"][ad]["ajanlar"]}
+    yaz(veri, ayar)
 
 
 def belge(ad, bilgi):
@@ -247,3 +279,128 @@ def kaldir(yol, ad, ajan):
             c.devir.yaz_atomik(kayit, json.dumps(izler, indent=2))
     except (OSError, ValueError, c.devir.Hata) as hata:
         raise c.Hata(f"Skill kapatılamadı: {hata}") from hata
+
+
+def talimat_karsilastir(metin_a: str, metin_b: str) -> list[dict]:
+    """Aynı adlı iki talimat dosyasını yan yana satır bazında karşılaştırır (Y52)."""
+    a = (metin_a or "").splitlines()
+    b = (metin_b or "").splitlines()
+    satirlar = []
+    for _, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        for k in range(max(i2 - i1, j2 - j1)):  # araya giren satır sonrakileri farklı göstermesin
+            sa = a[i1 + k] if i1 + k < i2 else ""
+            sb = b[j1 + k] if j1 + k < j2 else ""
+            satirlar.append({"no": len(satirlar) + 1, "a": sa, "b": sb, "farkli": sa != sb or i2 - i1 != j2 - j1 and (i1 + k >= i2 or j1 + k >= j2)})
+    return satirlar
+
+
+def taslak_olustur(ad: str, metin: str, aciklama: str = "") -> str:
+    """Yapıştırılan talimattan düzenlenebilir SKILL.md taslağı üretir (Y54)."""
+    ad_dogrula(ad)
+    govde = (metin or "").strip()
+    ozet = (aciklama or (govde.splitlines()[0] if govde else f"{ad} becerisi"))[:140]
+    return f"---\nname: {ad}\ndescription: {ozet}\n---\n\n# {ad}\n\n{govde}\n"
+
+
+def kurulum_plani(ad: str, proje_yolu: Path | None = None, kullanici_yolu: Path | None = None,
+                  ajanlar: tuple[str, ...] = ("claude", "codex")) -> list[dict]:
+    """Skill kurulumunda proje ve kullanıcı hedeflerini çakışan dosyalarla birlikte listeler (Y55 · Y58)."""
+    ad_dogrula(ad)
+    plan = []
+    hedefler = []
+    if proje_yolu is not None:
+        hedefler.append(("proje", Path(proje_yolu)))
+    if kullanici_yolu is not None:
+        hedefler.append(("kullanici", Path(kullanici_yolu)))
+    for kapsam, kok in hedefler:
+        for dizin, desteklenen in KOKLER.items():
+            if not any(a in desteklenen for a in ajanlar):
+                continue
+            dosya = kok / dizin / ad / "SKILL.md"
+            plan.append({
+                "kapsam": kapsam,
+                "dizin": dizin,
+                "hedef": str(dosya),
+                "cakisma": dosya.exists(),
+            })
+    return plan
+
+
+def paket_kopyala(paketler: dict, kaynak: str, yeni_ad: str, ekle: tuple[str, ...] = (), cikar: tuple[str, ...] = ()) -> dict:
+    """Hazır kurulum paketini kopyalayıp özelleştirir (Y56)."""
+    if kaynak not in paketler:
+        raise c.Hata(f"Paket bulunamadı: {kaynak}")
+    mevcut = list(paketler[kaynak])
+    yeni = [s for s in mevcut if s not in set(cikar)]
+    for s in ekle:
+        if s not in yeni:
+            yeni.append(s)
+    return {**paketler, yeni_ad: yeni}
+
+
+def paket_etkilenen_projeler(paket_skilleri: list[str], projeler: list[Path]) -> list[dict]:
+    """Paket değiştiğinde içindeki skill'leri kullanan projeleri listeler (Y57)."""
+    hedef_set = set(paket_skilleri)
+    etkilenen = []
+    for p in projeler:
+        kok = Path(p)
+        bulunan = []
+        for dizin in KOKLER:
+            for ad in hedef_set:
+                if (kok / dizin / ad / "SKILL.md").is_file() and ad not in bulunan:
+                    bulunan.append(ad)
+        if bulunan:
+            etkilenen.append({"proje": kok.name, "yol": str(kok), "skiller": sorted(bulunan)})
+    return etkilenen
+
+
+def kurulu_skill_tablosu(kok: Path, ajan: str | None = None, kategori: str | None = None) -> list[dict]:
+    """Kurulu Skill'leri asistan ve kategoriyle süzülebilen ortak tabloda listeler (Y51 · Y53)."""
+    kok = Path(kok)
+    satirlar = []
+    for dizin, ajanlar in KOKLER.items():
+        if ajan and ajan not in ajanlar:
+            continue
+        taban = kok / dizin
+        if not taban.is_dir():
+            continue
+        for md in sorted(taban.glob("*/SKILL.md")):
+            metin = md.read_text("utf-8", errors="replace")
+            kat = "genel"
+            for s in metin.splitlines()[:15]:
+                if s.lower().startswith("category:"):
+                    kat = s.split(":", 1)[1].strip().lower() or "genel"
+                    break
+            if kategori and kat != kategori.lower():
+                continue
+            satirlar.append({"ad": md.parent.name, "ajanlar": list(ajanlar), "kategori": kat, "yol": str(md)})
+    return satirlar
+
+
+def kismi_kurulum_yeniden_dene(sonuclar: list[dict], kurucu) -> list[dict]:
+    """Kısmi kurulum hatasında yalnızca başarısız hedefleri yeniden dener (Y59)."""
+    guncel = []
+    for s in sonuclar:
+        if s.get("basarili"):
+            guncel.append(dict(s))
+        else:
+            ok = bool(kurucu(s))
+            guncel.append({**s, "basarili": ok})
+    return guncel
+
+
+def skill_yedekle(skill_dosyasi: Path) -> Path:
+    """Skill güncellemesinden önce önceki sürümün yedeğini alır (Y60)."""
+    yedek = skill_dosyasi.with_suffix(".md.yedek")
+    yedek.write_bytes(skill_dosyasi.read_bytes())
+    return yedek
+
+
+def skill_geri_al(skill_dosyasi: Path) -> bool:
+    """Skill güncellemesini önceki yedeğine döndürür (Y60)."""
+    yedek = skill_dosyasi.with_suffix(".md.yedek")
+    if not yedek.is_file():
+        return False
+    skill_dosyasi.write_bytes(yedek.read_bytes())
+    yedek.unlink(missing_ok=True)
+    return True

@@ -10,6 +10,18 @@ from pathlib import Path
 KOK = Path(__file__).resolve().parent
 
 
+class DoktorTesti(unittest.TestCase):
+    def test_eksik_kurulum_ve_surum(self):
+        import araclar
+        from unittest.mock import patch
+        with patch("builtins.print") as yaz, patch("shutil.which", return_value=None):
+            self.assertEqual(araclar.doktor(), 1)
+            self.assertNotIn("OpenCode", str(yaz.call_args_list))
+        with patch("builtins.print"), patch("shutil.which", return_value="ornek"), patch(
+                "subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"1.0")):
+            self.assertEqual(araclar.doktor(), 0)
+
+
 class BaglantiTestleri(unittest.TestCase):
     def test_kayit_klasoru(self):
         from baglanti import ozel_klasor
@@ -210,6 +222,15 @@ class KurulumTestleri(unittest.TestCase):
         self.assertNotEqual(0, kod)
         self.assertIn("başka bir araca ait", cikti)
         self.assertIn("baska", (bin_ / "pano").read_text("utf-8"))
+
+    def test_basarisiz_guncellemede_onceki_surumu_geri_getirir(self):
+        import kur
+        self.klasor.mkdir(parents=True, exist_ok=True)
+        (self.klasor / "araclar.py").write_text("# eski-calisan-surum\n", encoding="utf-8")
+        self.assertIsNotNone(kur.onceki_surumu_yedekle(self.klasor))
+        (self.klasor / "araclar.py").write_text("# bozuk-surum\n", encoding="utf-8")
+        self.assertTrue(kur.onceki_surume_don(self.klasor))
+        self.assertIn("eski-calisan-surum", (self.klasor / "araclar.py").read_text("utf-8"))
 
 
 if __name__ == "__main__":

@@ -16,22 +16,27 @@ import sys
 import threading
 import time
 import webbrowser
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from baglanti import ozel_klasor
 
 from .merkez import Hata, Merkez
+from .tepsi import SistemTepsisi
 
 WEB = Path(__file__).resolve().parent / "web"
 DOSYALAR = {"/": ("index.html", "text/html"), "/pencere.css": ("pencere.css", "text/css"),
-            "/pencere.js": ("pencere.js", "text/javascript")}
+            "/pencere.js": ("pencere.js", "text/javascript"), "/en.js": ("en.js", "text/javascript")}
 BASLIKLAR = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-                                        "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                                        "img-src 'self' data: blob:; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
              "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+# Eklenti kendi yalıtılmış çerçevesinde çalışır: ağa, pencerenin anahtarına ve sayfasına erişemez.
+EKLENTI_CSP = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; "
+               "frame-ancestors 'self'")
 KAPANMA = 10       # pencere kapandıktan sonra sunucunun beklediği süre
 EN_COK_BEKLEME = 3600  # penceresiz kalan tur en çok bu kadar sürer
-EN_BUYUK_ISTEK = 2_000_000
+EN_BUYUK_ISTEK = 15_000_000  # 10 MB ek, base64 ile
 
 
 class Sunucu(ThreadingHTTPServer):
@@ -42,6 +47,7 @@ class Sunucu(ThreadingHTTPServer):
         self.merkez, self.anahtar = merkez, secrets.token_urlsafe(32)
         self.pencere, self.son = 0, time.monotonic()
         self.sayac = threading.Lock()
+        self.cikis, self.tepsi, self.ac = threading.Event(), None, lambda: None
         super().__init__(("127.0.0.1", port), Istek)
         self.adres = f"127.0.0.1:{self.server_port}"
 
@@ -56,11 +62,28 @@ class Sunucu(ThreadingHTTPServer):
 
     def bekle(self):
         """Pencere kapanınca döner. Çalışan tur varsa bitmesini bekler; bu sırada pencere yeniden açılabilir."""
-        while True:
-            time.sleep(0.5)
+        while not self.cikis.wait(0.5):
+            if self.tepsi_denetle():
+                self.son = time.monotonic()
+                continue
             gecen = time.monotonic() - self.son
             if not self.pencere and gecen > KAPANMA and (not self.merkez.mesgul() or gecen > EN_COK_BEKLEME):
                 return
+
+
+    def tepsi_denetle(self):
+        """Ayar açıksa simgeyi gösterir ve durumunu günceller. Simge varken pencere kapansa da sunucu çalışır."""
+        if not self.merkez.tepside:
+            if self.tepsi:
+                self.tepsi.kapat()
+                self.tepsi = None
+            return False
+        if not self.tepsi:
+            self.tepsi = SistemTepsisi("Araçlar", lambda: self.ac(), self.cikis.set)
+            self.tepsi.baslat()
+        bekleyen = sum(bool(c.bekleyen) for c in list(self.merkez.canlilar.values()))
+        self.tepsi.durum_guncelle(f"{bekleyen} onay bekliyor" if bekleyen else "çalışıyor" if self.merkez.mesgul() else "hazır")
+        return self.tepsi.etkin
 
 
 class Istek(BaseHTTPRequestHandler):
@@ -70,9 +93,9 @@ class Istek(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def yanit(self, kod, govde=b"", tur="application/json"):
+    def yanit(self, kod, govde=b"", tur="application/json", csp=None):
         self.send_response(kod)
-        for ad, deger in BASLIKLAR.items():
+        for ad, deger in {**BASLIKLAR, **({"Content-Security-Policy": csp} if csp else {})}.items():
             self.send_header(ad, deger)
         self.send_header("Content-Type", tur + "; charset=utf-8")
         self.send_header("Content-Length", str(len(govde)))
@@ -97,6 +120,10 @@ class Istek(BaseHTTPRequestHandler):
         if self.path == "/olaylar":
             if self.izinli():
                 self.olaylar()
+        elif self.path.startswith("/eklenti/"):
+            if self.izinli(anahtarli=False):
+                sayfa = self.server.merkez.eklenti_sayfasi(self.path[9:])
+                self.yanit(200 if sayfa else 404, sayfa or b"", "text/html", EKLENTI_CSP)
         elif self.izinli(anahtarli=False):
             if self.path in DOSYALAR:
                 ad, tur = DOSYALAR[self.path]
@@ -182,7 +209,7 @@ def acik_pencere(kayit):
         b = http.client.HTTPConnection("127.0.0.1", bilgi["port"], timeout=3)
         try:
             b.request("POST", "/islem", json.dumps({"islem": "liste"}), {"X-Anahtar": bilgi["anahtar"]})
-            tamam = b.getresponse().status == 200
+            tamam = b.getresponse().status in (200, 409)  # 409: sohbetler kilitli ama pencere açık
         finally:
             b.close()
         return f"http://127.0.0.1:{bilgi['port']}/#{bilgi['anahtar']}" if tamam else None
@@ -201,24 +228,52 @@ def kayit_yaz(kayit, veri):
 def main(args=None):
     p = argparse.ArgumentParser(prog="araclar sohbet", description="Sohbet penceresini açar.")
     p.add_argument("--adres", action="store_true", help="pencere açma, yalnızca adresi yaz")
+    p.add_argument("--guvenli", action="store_true", help="ek MCP sunucuları ve tarayıcı olmadan güvenli açılış")
     a = p.parse_args(args)
     try:
         klasor = ozel_klasor(Path.home() / ".config" / "araclar")
         kayit = klasor / "pencere.json"
-        url = acik_pencere(kayit)
-        if url:
-            print(url) if a.adres else pencere_ac(url, klasor)
-            return 0
-        merkez = Merkez(klasor)
-    except (RuntimeError, OSError, sqlite3.Error) as hata:
+        # Merkez açılışta çalışan turları yarım sayar. Adres denetimi tek
+        # başına yeterli değil. Ayrı dosyadaki kilit süreç ölünce de kalkar.
+        with closing(sqlite3.connect(klasor / "pencere.kilit", timeout=0)) as kilit:
+            try:
+                kilit.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError as hata:
+                if "locked" not in str(hata):
+                    raise
+                son = time.monotonic() + 2
+                while True:
+                    url = acik_pencere(kayit)
+                    if url:
+                        print(url) if a.adres else pencere_ac(url, klasor)
+                        return 0
+                    if time.monotonic() >= son:
+                        break
+                    time.sleep(0.1)
+                print("Sohbet zaten çalışıyor. Birkaç saniye sonra tekrar dene.", file=sys.stderr)
+                return 1
+            # Önceki sürümler kilit kullanmadan çalışıyor olabilir.
+            url = acik_pencere(kayit)
+            if url:
+                print(url) if a.adres else pencere_ac(url, klasor)
+                return 0
+            return calistir(klasor, kayit, a.adres, guvenli=a.guvenli)
+    except (RuntimeError, OSError, sqlite3.Error, ValueError) as hata:
         print(f"Sohbet açılamadı. {hata}", file=sys.stderr)
         return 1
+
+
+def calistir(klasor, kayit, adres, guvenli=False):
+    merkez = Merkez(klasor, guvenli=guvenli)
     sunucu = Sunucu(merkez)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    if gun := merkez.ayar_oku()["saklama_gun"]:
+        merkez.eski_sohbetleri_temizle(gun)
     kayit_yaz(kayit, {"port": sunucu.server_port, "anahtar": sunucu.anahtar})
     url = f"http://{sunucu.adres}/#{sunucu.anahtar}"
+    sunucu.ac = lambda: pencere_ac(url, klasor)
     try:
-        if a.adres or not pencere_ac(url, klasor):
+        if adres or not pencere_ac(url, klasor):
             print(f"Sohbet bu adreste açık: {url}", flush=True)
         else:
             print("Sohbet penceresi açıldı. Pencereyi kapatınca bu komut da biter.", flush=True)
@@ -228,6 +283,8 @@ def main(args=None):
         pass
     finally:
         kayit.unlink(missing_ok=True)
+        if sunucu.tepsi:
+            sunucu.tepsi.kapat()
         sunucu.shutdown()
         merkez.kapat()
         sunucu.server_close()

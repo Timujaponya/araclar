@@ -6,6 +6,8 @@ argument-hint: "[durum | kaydet | devret | devral | mesaj] [not]"
 
 # Devir
 
+Proje geçmişi için `PROJECT_LOG.md`, yapı ve veri akışı için `PROJECT_ARCHITECTURE.md` dosyasını oku. Her kod değişikliğinden sonra Project Map'in ilgili satırlarını güncelle ve Activity Log'a tarihli Change, Logic, Debt kaydı ekle. Yapı değiştiyse mimariyi de güncelle. Önceki kayıtları koru. Ayrıntılar `tools/devir/yonerge.md` içinde.
+
 Ortak kayıt deponun git klasöründedir (`.git/devir/`); bu deponun bütün çalışma klasörleri aynı kaydı görür, başka depolar görmez. Kayda yalnızca araçla yaz, dosyaları elle düzenleme:
 
 ```

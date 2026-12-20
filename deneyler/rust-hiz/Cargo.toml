@@ -1,0 +1,5 @@
+[package]
+name = "araclar-fark"
+version = "0.1.0"
+edition = "2021"
+description = "Ölçümde en yavaş çıkan CPU işlemi (fark_satirlari) için bağımlılıksız Rust prototipi (Y99)"

@@ -19,6 +19,7 @@ class CodexOturumu(Oturum):
     BASLIK = "Codex"
     HARF, RENK, SIRA = "CX", "#1d1f23", 20
     KOMUT = "codex"
+    GORSEL = True
     DENENEN = "0.179.0"
     SKILL_ONEKI = "$"
     SECENEKLER = {"efor": Secenek("Düşünme düzeyi", ("low", "medium", "high", "xhigh"))}
@@ -49,7 +50,8 @@ class CodexOturumu(Oturum):
         kip = {"mode": "plan" if self.mod == "planla" else "default",
                "settings": {"model": self.gercek_model, "reasoning_effort": self.secenekler.get("efor"), "developer_instructions": None}}
         sonuc = self.kanal.istek("turn/start", {"threadId": self.kimlik, "collaborationMode": kip,
-                                                "input": [{"type": "text", "text": mesaj}]})
+                                                "input": [{"type": "text", "text": mesaj}]
+                                                + [{"type": "localImage", "path": y} for y in self.gorseller]})
         with self.kilit:
             self.tur_no = sonuc["turn"]["id"]
             if self.durduruldu:
@@ -75,9 +77,14 @@ class CodexOturumu(Oturum):
                 yield "metin", p["delta"]
             elif ad == "item/started":
                 ogeler[p["item"].get("id")] = p["item"]
+                if p["item"]["type"] == "commandExecution":
+                    yield "komut", (p["item"].get("id"), p["item"].get("command"), "başladı")
             elif ad == "item/completed":
                 oge = p["item"]
-                if oge["type"] == "plan":
+                if oge["type"] == "commandExecution":
+                    basarili = oge.get("status") == "completed" and oge.get("exitCode", 0) == 0
+                    yield "komut", (oge.get("id"), oge.get("command"), "başarılı" if basarili else "başarısız")
+                elif oge["type"] == "plan":
                     yield "plan", oge.get("text", "")
                 elif oge["type"] == "agentMessage" and oge.get("id") not in akan:
                     yield "metin", oge.get("text", "")
@@ -122,7 +129,7 @@ class CodexOturumu(Oturum):
     def izin(olay, p, ogeler):
         ham = {"no": olay["id"]}
         if olay["method"] == "item/commandExecution/requestApproval":
-            return Izin("komut", KABUK.sub("", p.get("command") or "Ağ erişimi"), p.get("reason") or "", ham)
+            return Izin("komut", KABUK.sub("", p.get("command") or "Ağ erişimi"), p.get("reason") or "", ham, klasor=p.get("cwd"))
         if olay["method"] == "item/fileChange/requestApproval":
             degisen = ogeler.get(p.get("itemId"), {}).get("changes") or []
             return Izin("dosya", ", ".join(d.get("path", "") for d in degisen) or p.get("grantRoot") or "Dosya değişikliği",
