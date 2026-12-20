@@ -3362,13 +3362,23 @@ async function dosyaMenu() {
 }
 async function skillMenu() {
   if (await dosyaMenu()) return;
-  const m = el('mesaj').value.match(/^\/([\p{L}\p{N}_:-]*)$/u), sira = ++skillSira;
+  const m = el('mesaj').value.match(/^\/([\p{L}\p{N}_:./-]*)$/u), sira = ++skillSira;
   if (!m || !d.yol) { if (!el('skill-menu').hidden) menuKapat(); return; }
+  const yol = d.yol;
+  if (d.ozelKomutlar?.yol !== yol) {  // projenin .araclar/komutlar/ dosyaları; asistan değişse de aynı
+    try { d.ozelKomutlar = { yol, liste: (await iste('ozel_komutlar', { yol })).komutlar }; } catch { d.ozelKomutlar = { yol, liste: [] }; }
+    if (sira !== skillSira) return;
+  }
   if (!d.araclar) { try { await araclarYukle(); } catch { return; } if (sira !== skillSira) return; }
+  const komutlar = d.ozelKomutlar.liste.filter(k => arama(k.ad).includes(arama(m[1]))).slice(0, 15);
   const bulunan = d.araclar.skill.filter(s => (s.asistanlar[d.ajan] || 'yok') !== 'yok' && arama(s.ad).includes(arama(m[1]))).slice(0, 30);
   menuKapat();
-  if (!bulunan.length) return;
-  el('skill-menu').replaceChildren(...bulunan.map(s => menuOgesi('/' + s.ad, s.aciklama.slice(0, 90), false, () => { d.skill = s.ad; el('mesaj').value = ''; boyutla(); yazmaCiz(); el('mesaj').focus(); })));
+  if (!bulunan.length && !komutlar.length) return;
+  el('skill-menu').replaceChildren(
+    ...komutlar.map(k => menuOgesi('/' + k.ad, [cevir(k.kaynak === 'proje' ? 'Proje komutu' : 'Komut'), k.asistan ? asistan(k.asistan)?.baslik || k.asistan : '', k.aciklama].filter(Boolean).join(' · ').slice(0, 110), false, () => {
+      el('mesaj').value = `/${k.ad} `; taslakSakla(); boyutla(); el('mesaj').focus();
+    })),
+    ...bulunan.map(s => menuOgesi('/' + s.ad, s.aciklama.slice(0, 90), false, () => { d.skill = s.ad; el('mesaj').value = ''; boyutla(); yazmaCiz(); el('mesaj').focus(); })));
   el('skill-menu').hidden = false;
 }
 function projeSec(yol) {

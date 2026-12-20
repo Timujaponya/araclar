@@ -30,7 +30,7 @@ from asistanlar.gecis import Sohbet
 from baglanti import gizli_surec_secenekleri
 from pano import cekirdek
 
-from . import gelismis, gerial, git_analiz, ileri, isakisi, isler, kayit, sifrele, talimatlar, temizlik, vscode_kopru, yardimci
+from . import gelismis, gerial, git_analiz, ileri, isakisi, isler, kayit, ozel_komut, sifrele, talimatlar, temizlik, vscode_kopru, yardimci
 from .dis_gecmis import DisGecmisEk
 from .gorevler import GorevEk
 from .isplani import PlanEk
@@ -381,7 +381,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
                 "organizator_basla", "organizator_ozet", "plan_dagit", "plan_oneri_ekle", "plan_parca_sil",
                 "dis_sohbetler", "dis_sohbet_oku", "dis_sohbet_al", "sohbet_adlandir", "servis_baslat",
                 "talimat_sablonlari_oku", "talimat_sablon_yaz", "talimat_sablon_sil", "talimat_ayar_yaz", "talimat_projeye_kur",
-                "git_analiz", "git_analiz_commit", "git_analiz_fetch", "yinele") + KuralEk.ISLEMLER
+                "git_analiz", "git_analiz_commit", "git_analiz_fetch", "yinele", "ozel_komutlar") + KuralEk.ISLEMLER
 
     def __init__(self, klasor, guvenli=False):
         self.klasor = Path(klasor)
@@ -1203,6 +1203,10 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
                     raise Hata("Asistan hâlâ çalışıyor. Önce durdur ya da bitmesini bekle.")
                 if not kok.is_dir():
                     raise Hata(f"Proje klasörü bulunamadı: {kok}")
+            if not skill and (komut := ozel_komut.cozumle(kok, self.klasor, mesaj)):  # /ad argümanlar
+                mesaj = komut["metin"]
+                if komut["asistan"] in ADAPTORLER and komut["asistan"] in self._kurulu_ajanlar():
+                    ajan = komut["asistan"]
             mod = self._mod(ajan, mod or "sor")
             if not sizma_onay and (uyari := self._sizma_uyarisi(kok, mesaj, ekler)):
                 return {"sor": uyari}
@@ -1943,6 +1947,15 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk, DisGecmisEk, KuralEk):
                     self.db.execute("UPDATE tur SET ogeler=? WHERE id=?", (json.dumps(ogeler, ensure_ascii=False), t["id"]))
         self.yayinla(tur="sohbet", sohbet=no)
         return {"dosyalar": yollar, "mesaj": turlar[0][0]["mesaj"] if dosyalar is None else None}
+
+    def ozel_komutlar(self, yol):
+        """Projenin .araclar/komutlar/ ve kullanıcının komut dosyaları; / menüsünde görünür."""
+        return {"komutlar": [{k: x[k] for k in ("ad", "aciklama", "asistan", "kaynak")}
+                             for x in ozel_komut.komutlar(Path(yol), self.klasor)],
+                "proje_klasoru": str(Path(yol) / ozel_komut.KLASOR), "kullanici_klasoru": str(self.klasor / "komutlar")}
+
+    def _kurulu_ajanlar(self):
+        return {ad for ad, a in ADAPTORLER.items() if shutil.which(a.KOMUT)}
 
     def yinele(self, no, tur):
         """Son geri almayı iptal eder: dosyalar geri almadan önceki haline döner (OpenCode'un /redo'su)."""

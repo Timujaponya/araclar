@@ -16,6 +16,7 @@ const EN = {
   'Sırada ne var?': "What's next?", 'Ne üzerinde çalışalım?': 'What should we work on?',
   'Model seçimi': 'Model selection', 'Kota sınırı': 'Quota threshold',
   'Bu asistan için kullanılabilir skill yok.': 'No skills available for this assistant.',
+  'Proje komutu': 'Project command',
   'Yinele': 'Redo', 'Geri almayı iptal et, değişiklikleri yeniden uygula': 'Cancel the undo and apply the changes again', 'Değişiklikler yeniden uygulandı': 'Changes applied again', 'Geri alındı. İsteğin yazma kutusuna kondu.': 'Undone. Your request is back in the message box.',
   'Yasak, reddedildi': 'Blocked, denied', 'Kuralla izin verildi': 'Allowed by rule', 'Yasak desen: {0}': 'Blocked pattern: {0}', 'Proje kuralı: {0}': 'Project rule: {0}',
   'Bu projede hep izin ver': 'Always allow in this project', '“Hep izin ver” bu deseni kaydeder: {0}': '“Always allow” saves this pattern: {0}', 'Bu projede kural eklendi: {0}': 'Rule added for this project: {0}',
