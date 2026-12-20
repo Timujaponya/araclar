@@ -422,3 +422,33 @@ test('Canlı turda geçen süre görünür, yeni tur yalnızca bir kez kayarak g
   ctx.govdeCiz();
   assert.doesNotMatch(yazi(el('icerik')), /Çalışıyor/);
 });
+
+test('Skills ekranı: hangi asistanda hangi skill var, ayrıntıda düzenle, kopyala ve sil', () => {
+  const { ctx, el, d } = sayfa();
+  d.ekran = 'skills';
+  d.skl = { yol: 'proje', ara: '', v: {
+    asistanlar: { codex: 'Codex', claude: 'Claude Code', antigravity: 'Antigravity' }, kapsamlar: { kullanici: 'Kullanıcı', proje: 'Proje', eklenti: 'Eklenti' }, kutuphane: [], proje: 'proje',
+    konumlar: [
+      { ad: 'ozet', kapsam: 'kullanici', goreli: '.claude/skills/ozet', ajanlar: ['claude'], aciklama: 'Özet çıkarır', yol: '/ev/.claude/skills/ozet', salt_okunur: false },
+      { ad: 'ozet', kapsam: 'proje', goreli: '.agents/skills/ozet', ajanlar: ['codex', 'antigravity'], aciklama: '', yol: '/p/.agents/skills/ozet', salt_okunur: false },
+      { ad: 'hazir', kapsam: 'eklenti', goreli: '.claude/plugins/cache/x/skills/hazir', ajanlar: ['claude'], aciklama: '', yol: '/ev/x', salt_okunur: true }] } };
+  ctx.skillsCiz();
+  let metin = yazi(el('icerik'));
+  assert.match(metin, /ozet/);
+  assert.match(metin, /Kullanıcı/);
+  assert.match(metin, /Proje/);
+  assert.match(metin, /Eklenti/);
+  assert.doesNotMatch(metin, /Aç ve düzenle/);
+  d.skl.acik = 'ozet';
+  ctx.skillsCiz();
+  metin = yazi(el('icerik'));
+  assert.match(metin, /Aç ve düzenle/);
+  assert.match(metin, /Kopyala/);
+  assert.match(metin, /Kütüphaneye al/);
+  assert.match(metin, /Sil/);
+  d.skl.acik = 'hazir';
+  ctx.skillsCiz();
+  metin = yazi(el('icerik'));
+  assert.match(metin, /Göster/);
+  assert.doesNotMatch(metin, /\bSil\b/);
+});

@@ -369,7 +369,7 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
                 "proje_ekrani", "kayip_projeler", "rol_sec", "vscode_ac", "coklu_sor", "ek_yukle", "ek_sil", "ek_oku", "taslak_bilgi", "test_calistir",
                 "gorsel_fark", "yedek_al", "yedek_yukle", "yedek_vazgec", "is_planlari", "is_bol", "is_plani_kaydet",
                 "is_parcasi_basla", "is_parcasi_bitti", "is_plani_sil", "kapsam", "sinanabilir", "testi_sina", "sinamayi_durdur",
-                "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum",
+                "eklenti_ac", "eklenti_verisi", "kilit_ac", "sifreleme_ac", "sifreleme_kapat", "talimat_esitle", "skill_tablosu", "skill_karsilastir", "skill_taslak", "skill_kaydet", "skill_paket_yaz", "skill_kur", "skill_onceki", "skill_konumlari", "skill_dosya", "skill_dosya_yaz", "skill_olustur", "skill_kopyala", "skill_sil", "skill_kutuphaneye_al", "temizlik_tara", "temizlik_yap", "temizlik_durdur", "oturum_oynat", "panel_eklentileri", "vscode_durum",
                 "gorevler", "gorev_yaz", "gorev_sil", "gorev_tasi", "gorev_basla", "oto_dagit",
                 "organizator_basla", "organizator_ozet", "plan_dagit", "plan_oneri_ekle", "plan_parca_sil")
 
@@ -2033,6 +2033,66 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
         s = self._skill()
         self._skill_yap(lambda: s.onceki_surume_don(ad))
         return {"etkilenen": s.paket_etkilenen_projeler([ad], [p["yol"] for p in self.projeler()])}
+
+    # --- skill dosyaları (Skills ekranı) ---
+    def _skill_degisti(self, yol=None):
+        self.arac_onbellek.pop(yol, None) if yol else self.arac_onbellek.clear()
+        self._bosalt()  # açık süreçler skill listesini baştan okusun
+
+    def skill_konumlari(self, yol=None):
+        """Her skill hangi asistanda, kullanıcı mı proje mi, eklentiden mi geliyor."""
+        s = self._skill()
+
+        def oku():
+            veri = s.oku()
+            return {"konumlar": s.konumlar(yol or None), "asistanlar": s.AJANLAR, "kapsamlar": s.KAPSAM_ADI,
+                    "kutuphane": sorted(veri["skiller"]), "proje": yol or ""}
+        return self._skill_yap(oku)
+
+    def skill_dosya(self, kapsam, goreli, yol=None):
+        s = self._skill()
+        return self._skill_yap(lambda: s.dosya_oku(kapsam, goreli, yol or None))
+
+    def skill_dosya_yaz(self, kapsam, goreli, metin, yol=None):
+        s = self._skill()
+        self._skill_yap(lambda: s.dosya_yaz(kapsam, goreli, metin, yol or None))
+        self._skill_degisti(yol)
+        return self.skill_konumlari(yol)
+
+    def skill_olustur(self, ad, aciklama, metin, kapsam, ajanlar, yol=None):
+        s = self._skill()
+        yazilan = self._skill_yap(lambda: s.olustur((ad or "").strip(), aciklama or "", metin or "", kapsam, ajanlar, yol or None))
+        self._skill_degisti(yol)
+        return {**self.skill_konumlari(yol), "yazilan": yazilan}
+
+    def skill_kopyala(self, kapsam, goreli, hedef_kapsam, ajanlar, yeni_ad="", uzerine=False, yol=None):
+        s = self._skill()
+        yazilan = self._skill_yap(lambda: s.kopyala(kapsam, goreli, hedef_kapsam, ajanlar, yeni_ad, bool(uzerine), yol or None))
+        self._skill_degisti(yol)
+        return {**self.skill_konumlari(yol), "yazilan": yazilan}
+
+    def skill_sil(self, kapsam, goreli, yol=None):
+        s = self._skill()
+        cop = self._skill_yap(lambda: s.sil(kapsam, goreli, yol or None))
+        self._skill_degisti(yol)
+        return {**self.skill_konumlari(yol), "cop": cop}
+
+    def skill_kutuphaneye_al(self, kapsam, goreli, yol=None):
+        """Diskteki bir skill'i kütüphaneye kaydeder; oradan başka projelere kurulabilir."""
+        s = self._skill()
+
+        def al():
+            bilgi = s.dosya_oku(kapsam, goreli, yol or None)
+            ad, aciklama, govde = s.ayristir(bilgi["metin"])
+            ad = Path(goreli).name
+            veri = s.oku()
+            if ad in veri["skiller"]:
+                raise s.c.Hata("Kütüphanede bu adda bir skill zaten var. Oradan düzenle.")
+            ilk = next((x.strip("# *\t") for x in govde.splitlines() if x.strip("# *\t")), ad)
+            veri["skiller"][ad] = s.kayit(ad, aciklama or ilk[:200], "", govde, bilgi["ajanlar"])
+            s.yaz(veri)
+            return {"ad": ad, "ekler": bilgi["ekler"]}
+        return self._skill_yap(al)
 
     def eksikler(self, yol, eski, yeni):
         """Devirden önce: eski asistanda olup yenisinde olmayan proje skill'leri ve MCP sunucuları."""

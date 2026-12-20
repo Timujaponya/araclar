@@ -882,6 +882,31 @@ class ProjeEkraniTestleri(Temel):
             self.assertFalse((self.kok / "node_modules").exists())
             self.assertTrue(list((Path(ev) / ".trash").rglob("x.js")))
 
+    def test_skills_ekrani_asistanlar_arasinda_kopyalar(self):
+        m = self.ac()
+        ayar, ev = self.kayit / "projeler.json", self.kayit / "ev"
+        ev.mkdir(parents=True)
+        s = merkez.Merkez._skill()
+        with patch.object(s.c, "ayar_dosyasi", lambda: ayar), patch.object(Path, "home", lambda: ev):
+            self.assertEqual([], m.skill_konumlari()["konumlar"])
+            v = m.skill_olustur("gozden-gecir", "Kodu gözden geçirir", "Farkı oku.", "kullanici", ["claude"])
+            self.assertEqual(["claude"], [k["ajanlar"] for k in v["konumlar"]][0])
+            v = m.skill_kopyala("kullanici", ".claude/skills/gozden-gecir", "proje", ["codex", "antigravity"], yol=str(self.kok))
+            yerler = {(k["kapsam"], tuple(k["ajanlar"])) for k in v["konumlar"]}
+            self.assertIn(("proje", ("codex", "antigravity")), yerler)  # .agents ortak klasör
+            self.assertIn(("proje", ("antigravity",)), yerler)
+            self.assertEqual("gozden-gecir", m.skill_kutuphaneye_al("proje", ".agents/skills/gozden-gecir", str(self.kok))["ad"])
+            self.assertIn("gozden-gecir", m.skill_konumlari(str(self.kok))["kutuphane"])
+            with self.assertRaises(merkez.Hata):
+                m.skill_kutuphaneye_al("proje", ".agents/skills/gozden-gecir", str(self.kok))
+            metin = m.skill_dosya("kullanici", ".claude/skills/gozden-gecir")["metin"]
+            m.skill_dosya_yaz("kullanici", ".claude/skills/gozden-gecir", metin + "\nTestleri de çalıştır.\n")
+            self.assertIn("Testleri de", (ev / ".claude/skills/gozden-gecir/SKILL.md").read_text("utf-8"))
+            self.assertTrue(m.skill_sil("kullanici", ".claude/skills/gozden-gecir")["cop"])
+            self.assertFalse((ev / ".claude/skills/gozden-gecir").exists())
+            with self.assertRaises(merkez.Hata):
+                m.skill_sil("kullanici", ".claude/skills/gozden-gecir")
+
     def test_skill_kutuphanesi_pencereden_yonetilir(self):
         m, s = self.ac(), merkez.Merkez._skill()
         ayar, ev = self.kayit / "projeler.json", self.kayit / "ev"
