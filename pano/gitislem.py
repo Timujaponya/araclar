@@ -47,7 +47,8 @@ def calistir(kok: str | Path, *args: str, zaman_asimi: int = YEREL_ZAMAN_ASIMI) 
         on += ["-c", "core.autocrlf=input"]  # Windows checkout'u: cekirdek.git ile aynı karşılaştırma
     try:
         return subprocess.run([*on, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              env=ortam, stdin=subprocess.DEVNULL, timeout=zaman_asimi)
+                              env=ortam, stdin=subprocess.DEVNULL, timeout=zaman_asimi,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError as hata:
         raise c.Hata("git bulunamadı") from hata
     except subprocess.TimeoutExpired as hata:

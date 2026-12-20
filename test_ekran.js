@@ -153,6 +153,17 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.locator('#yazma-hal').getByText('Onay bekliyor').waitFor();
   await p.locator('#ayarlar').click();
+  const secim = p.locator('.model-satir select').first();
+  await secim.waitFor();
+  if (await p.evaluate(() => CSS.supports('appearance: base-select'))) {
+    assert.equal(await secim.evaluate(e => getComputedStyle(e).appearance), 'base-select');
+    await secim.click();
+    assert.ok(await secim.evaluate(e => e.matches(':open')));
+    await p.keyboard.press('Escape');
+  }
+  await p.locator('.ayar-gezin').getByText('Otomatik onay').click();
+  const anahtar = p.getByRole('checkbox', { name: 'Sıradan adımları sormadan geçir' });
+  assert.equal(await anahtar.evaluate(e => getComputedStyle(e).width), '36px');
   await p.locator('.ayar-gezin').getByText('Yerel AI').click();
   assert.equal(await p.getByRole('checkbox', { name: 'Yerel AI doğrudan görev de alabilsin' }).isChecked(), false);
   await p.locator('#ayar-ara').fill('otomatik onay');

@@ -70,6 +70,15 @@ def hazirla(hedef, ad, profil):
             raise ValueError("Bu sürümde ayrı test profili doğrulanamadı.")
         if adet:
             py.write_text(yeni, encoding="utf-8")
+    # Eski dalların geçici kopyasında yalnız arka plan Git sorgularını sessizleştir.
+    for yol, son in (("devir/devir.py", 'encoding="utf-8", env=ortam)'),
+                     ("pano/cekirdek.py", 'capture_output=True, env=ortam)')):
+        dosya = hedef / yol
+        if dosya.is_file():
+            metin = dosya.read_text("utf-8")
+            if son in metin:
+                ek = ', creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))'
+                dosya.write_text(metin.replace(son, son[:-1] + ek), encoding="utf-8")
     web = hedef / "pencere/web"
     sayfa = web / "index.html"
     metin = sayfa.read_text("utf-8")

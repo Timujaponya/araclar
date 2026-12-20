@@ -72,7 +72,14 @@ const modAdi = ad => (d.modlar.find(m => m.ad === ad) || {}).baslik || ad;
 const proje = () => d.projeler.find(p => p.yol === d.yol);
 const canli = () => d.sohbet && d.sohbet.turlar.find(t => t.canli);
 const bekleyenVar = t => t.ogeler.some(o => o.karar === 'bekliyor');
-function rozet(ad) { const a = asistan(ad), e = h('span', { class: 'rozet', 'aria-hidden': 'true' }, a.harf || a.baslik?.[0] || '?'); e.style.background = a.renk || '#356b68'; return e; }
+function rozet(ad) {
+  if (['claude', 'antigravity', 'codex'].includes(ad)) {
+    return h('span', { class: 'rozet logo logo-' + ad, 'aria-hidden': 'true' });
+  }
+  const a = asistan(ad), e = h('span', { class: 'rozet', 'aria-hidden': 'true' }, a.harf || a.baslik?.[0] || '?');
+  e.style.background = a.renk || '#356b68';
+  return e;
+}
 function uyar(metin) { el('uyari').textContent = cevir(metin || ''); el('uyari').hidden = !metin; }
 let tostSaati;
 function tost(metin) {  // kısa onay bildirimi; ekran okuyucuya da okunur

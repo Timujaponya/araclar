@@ -24,7 +24,11 @@ class TestSecici(unittest.TestCase):
             sayfa.write_text('<nav id="yan"></nav>', encoding="utf8")
             sunucu = kok / "pencere/sunucu.py"
             sunucu.write_text('Path.home() / ".config" / "araclar"', encoding="utf8")
+            eski = kok / "pano/cekirdek.py"
+            eski.parent.mkdir()
+            eski.write_text("subprocess.run(args, capture_output=True, env=ortam)", encoding="utf8")
             secici.hazirla(kok, "test/abc&def", kok / "profil")
+            self.assertIn("CREATE_NO_WINDOW", eski.read_text("utf8"))
             self.assertIn("test/abc&amp;def", sayfa.read_text("utf8"))
             self.assertNotIn("Path.home()", sunucu.read_text("utf8"))
             self.assertIn("profil", sunucu.read_text("utf8"))
