@@ -174,3 +174,9 @@
 - Change: Görevler ekranından bir asistana iş böldürülebilir. Önerilen parçalar panoya düşer, plan bir kez onaylanır, parçalar dağıtılır ve aynı asistan sonunda özet yazar. 300 Python testi (31 atlanan) ve 26 JavaScript testi geçti; akış Edge'de sahte asistanlarla uçtan uca denendi.
 - Logic: Organizatör Planla modunda çalışır. Arda'nın kararıyla onay plan başınadır. Eksik parça önerileri plana kullanıcı ekleyince girer ve yeniden onay ister. Dal birleştirme kullanıcıdadır.
 - Debt: Gerçek asistanlarla denenmedi. İş planı metinleri `ayar` tablosunda durduğu için parola koruması onları şifrelemez.
+
+### [2026-12-20] Otomatik onay ve dalların birleşmesi
+
+- Change: PR 7'deki otomatik onay bu tasarıma taşındı (`yardimci.oto_onay_engeli`, `Merkez._izin`, Ayarlar). Codex silmeyi `Izin.silme` ile bildiriyor. Veri gönderen `curl` komutları da onay bekliyor. Otomatik dağıtım testindeki zamanlama yarışı giderildi. 303 Python testi (31 atlanan) ve 26 JavaScript testi geçti.
+- Logic: Arda tasarımda PR 6'yı, telefon kontrolünde `mobil.py` çözümünü seçti. Bu yüzden PR 7'nin `telefon.py` dosyası ve PR 8 alınmadı.
+- Debt: Gerçek asistanlarla ve gerçek telefonla denenmedi. Bir betiğin içinde ne yaptığı ve tarayıcıdaki tıklamanın sonucu görülemez.

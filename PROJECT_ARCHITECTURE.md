@@ -86,6 +86,8 @@ Panel eklentisi `/eklenti/<id>` adresinden `allow-scripts` yalıtımlı çerçev
 
 Yanıt dosya değiştirince projenin test komutu arka planda çalışır ve `test` olayı yayılır. Ayrı çalışma kopyası kendi bilgisi yazılana kadar ana klasörün proje bilgisini kullanır. Test sınama sonucu `sinama` olayıyla gelir.
 
+**Otomatik onay.** `ayar.oto_onay` açıkken `Merkez._izin`, `yardimci.oto_onay_engeli` engel bulmazsa izni beklemeden verir ve denetim kaydına `otomatik` yazar. Engel bulursa nedeni ögeye `engel` olarak ekler ve kullanıcıyı bekler. Kural adaptörden bağımsızdır. Planla modunda devre dışıdır.
+
 ### Kalıcı kayıtlar ve güvenlik
 
 | Kayıt | Kapsam ve sorumlu |

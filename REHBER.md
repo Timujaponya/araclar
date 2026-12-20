@@ -234,7 +234,7 @@ Büyük bir işi **Görevler → Organizatöre ver** ile bir asistana böldüreb
 
 1. Hedefi yaz, projeyi ve organizatör olacak asistanı seç. Organizatör Planla modunda çalışır, dosyalara dokunmaz.
 2. Parçalar Yapılacak sütununa düşer. Görevi ya da asistanı değiştir, gereksizini çıkar. Planı baştan değiştirtmek için organizatörün sohbetine yaz, taslak yenilenir.
-3. **Dağıt** planın tek onayıdır. Parçalar için yeniden sorulmaz, komut ve dosya onayları yine sana gelir. Onay plana kaydedilir: Araçlar kapanıp açılınca dağıtım sürer. **Dağıtımı durdur** yeni parça başlamasını engeller.
+3. **Dağıt** planın tek onayıdır. Parçalar için yeniden sorulmaz, komut ve dosya onayları **Otomatik onay** kapalıysa yine sana gelir. Onay plana kaydedilir: Araçlar kapanıp açılınca dağıtım sürer. **Dağıtımı durdur** yeni parça başlamasını engeller.
 4. Başka bir parçaya dayanan parça, o parçayı **Bitti**’ye taşıyınca başlar. Önce dalını birleştir, yoksa yeni kopya o değişiklikleri görmez.
 5. Bütün parçalar yanıtlanınca organizatör sonuçları okuyup tek özet yazar. Eksik görürse yeni parça önerir. Eklersen plan yeniden onay ister.
 
@@ -346,6 +346,17 @@ Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. K
 **Başka bilgisayara taşıma.** **Yedek al** sohbetleri, ayarları, proje listesini ve devir kartlarını İndirilenler klasörüne tek zip olarak yazar. Öbür bilgisayarda **Yedeği yükle** ile seç, Araçlar'ı kapatıp açınca yüklenir. Yükleme oradaki sohbetlerin yerine geçer, önce yedekleri alınır.
 
 **Simge olarak çalışma (Windows).** Açarsan pencereyi kapatınca Araçlar saatin yanındaki simgede kalır. Sola tıklama pencereyi, sağa tıklama menüyü açar.
+
+**Otomatik onay.** Ayarlar'da açarsan proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer. Aynı kural bütün sohbetlerde ve asistanlarda geçerlidir, telefondan da açıp kapatabilirsin. Şunlar yine onayını bekler ve kartta nedeni yazar:
+
+- silme komutları ve dosya silme
+- `git push`, yayın ve dışarıya veri gönderen komutlar
+- proje dışındaki dosya ya da klasör
+- `.env` gibi sır taşıyabilen dosyalar ve `.git` içi
+- başka bir işin üstünde çalıştığı dosya
+- adında silme ya da gönderme geçen MCP araçları
+
+Planla modunda işlemez. Kendiliğinden verilen izinler **İzin geçmişi**'nde "otomatik" diye görünür. Pencere yalnızca komut satırını görür: bir betik kendi içinde dosya silebilir, tarayıcıdaki bir tıklama form gönderebilir. Güvenmediğin projede açma.
 
 **Kota ve izin geçmişi.** Denetim bölümündedir. Kota yenilenince bildirim isteyebilir, verdiğin izinleri tek düğmeyle iptal edebilirsin.
 

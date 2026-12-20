@@ -322,7 +322,7 @@ function izinKarti(oge) {
     ? h('div', { class: 'metin soluk' }, `İkili dosya · ${oge.ikili.boyut_metin} · ${oge.ikili.tur}`)
     : dosya ? (oge.fark.length ? izinFarki(oge) : farkGoster(oge)) : h('pre', { tabindex: '0' }, komut ? oge.baslik : oge.ayrinti);
   if (oge.karar !== 'bekliyor') {
-    const ad = { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
+    const ad = oge.otomatik && oge.karar === 'kabul' ? 'Otomatik onaylandı' : { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
     return h('details', { class: 'kart' }, h('summary', {}, h('strong', {}, ad), ' ', h('span', { class: 'soluk' }, oge.baslik.split('\n')[0].slice(0, 160))), icerik);
   }
   const yanitla = kabul => dene(async e => {
@@ -336,6 +336,7 @@ function izinKarti(oge) {
     h('div', { class: 'kart-ust' }, h('strong', {}, dosya ? 'Bu değişiklik uygulansın mı?' : komut ? 'Bu komut çalışsın mı?' : 'Bu araç kullanılsın mı?'),
       komut && oge.etki ? h('span', { class: oge.etki.risk === 'yuksek' ? 'hata' : 'soluk' }, `[${oge.etki.rozet}] ${oge.etki.aciklama}`) : null,
       h('span', { class: oge.disarida ? 'hata' : 'soluk' }, (oge.disarida ? 'Proje dışında: ' : '') + ozet)),
+    oge.engel ? h('p', { class: 'metin sorun' }, `Otomatik onay bunu sana bıraktı: ${oge.engel}`) : null,
     oge.cakisma ? h('p', { class: 'metin sorun' }, `${oge.cakisma} de bu dosyada çalışıyor. Uygularsan değişiklikler çakışabilir.`) : null,
     icerik,
     komut && oge.ayrinti && !oge.ayrinti.startsWith('{') ? h('div', { class: 'metin soluk' }, oge.ayrinti) : null,
@@ -1389,7 +1390,7 @@ function planSeridi(p, kartlar) {
       p.oneriler.length ? h('details', { class: 'kucuk' }, h('summary', {}, `Organizatör ${p.oneriler.length} yeni parça öneriyor`), h('ul', {}, p.oneriler.map(x => h('li', {}, ham(x))))) : null),
     h('div', { class: 'gorev-alt' },
       !p.dagit && !p.calisiyor && p.bekleyen ? dugme('Dağıt', async () => {
-        if (onayla('Planın parçaları boştaki asistanlara dağıtılsın mı? Asistanların kotasını kullanır. Parçalar için yeniden sorulmaz, komut ve dosya onayları yine sana gelir.')) await iste('plan_dagit', { plan: p.no });
+        if (onayla('Planın parçaları boştaki asistanlara dağıtılsın mı? Asistanların kotasını kullanır. Parçalar için yeniden sorulmaz, komut ve dosya onayları Otomatik onay ayarına göre işler.')) await iste('plan_dagit', { plan: p.no });
       }, { class: 'dugme ana kucuk-dugme' }) : null,
       p.dagit ? dugme('Dağıtımı durdur', () => iste('plan_dagit', { plan: p.no, acik: false }), { title: 'Çalışan parçalar sürer, yenisi başlamaz' }) : null,
       p.oneriler.length && !p.calisiyor ? dugme('Parçaları ekle', () => iste('plan_oneri_ekle', { plan: p.no })) : null,
@@ -1671,7 +1672,7 @@ function denetimCiz() {
   if (x.tur === 'kota') return kotaGrafigi(x.v.kayitlar);
   if (x.tur === 'baglanti') return h('div', { class: 'liste' }, x.v.asistanlar.map(a => satir(a.baslik, a.mesaj)));
   if (x.tur === 'izin') return x.v.kayitlar.length ? h('div', { class: 'liste kaydir' }, x.v.kayitlar.map(k =>
-    satir(k.baslik, [tarih(k.zaman), asistan(k.ajan).baslik, { kabul: 'izin verildi', ret: 'reddedildi' }[k.karar] || k.karar, k.sohbet_baslik].filter(Boolean).join(' · ')))) : h('p', { class: 'soluk' }, 'Henüz onay istenmemiş.');
+    satir(k.baslik, [tarih(k.zaman), asistan(k.ajan).baslik, { kabul: 'izin verildi', ret: 'reddedildi', otomatik: 'otomatik' }[k.karar] || k.karar, k.sohbet_baslik].filter(Boolean).join(' · ')))) : h('p', { class: 'soluk' }, 'Henüz onay istenmemiş.');
   if (x.tur === 'hata') return sonucKutusu(JSON.stringify(x.v.rapor, null, 2), `${x.v.maskelenen} olası sır gizlendi. Paylaşmadan önce gözden geçir.`);
   return x.v.projeler.length ? h('div', { class: 'liste' }, x.v.projeler.map(p => {
     const yeni = h('input', { class: 'girdi', 'aria-label': 'Yeni klasör', placeholder: 'Yeni klasörün yolu' });
@@ -1887,6 +1888,11 @@ function ayarlarCiz() {
           const metin = prompt(cevir('İstem metni:')); if (!metin) return;
           d.ayar.istemler = (await iste('istem_yaz', { ad, metin })).istemler; ciz();
         }) }, 'Yeni istem ekle'))),
+    h('section', { class: 'bolum' }, h('h2', {}, 'Otomatik onay'),
+      h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: !!d.ayar.oto_onay, onchange: dene(e => yaz({ oto_onay: e.target.checked })) }), 'Sıradan adımları sormadan geçir'),
+      h('p', { class: 'soluk kucuk' }, d.ayar.oto_onay
+        ? 'Açık: proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer. Silme, proje dışı, push ya da yayın, sır dosyaları ve başka işin dosyası yine onayını bekler. Her karar İzin geçmişi’nde “otomatik” diye görünür.'
+        : 'Kapalı: her değişiklik ve komut için onayın beklenir. Açarsan sıradan adımlar sormadan geçer, riskli adımlar yine sana kalır.')),
     h('section', { class: 'bolum' }, h('h2', {}, 'Yeni sohbetin modu'), h('div', {}, secim('Yeni sohbetin modu', d.ayar.mod, d.modlar.filter(m => !['otomatik', 'tam_otomatik'].includes(m.ad)).map(m => [m.ad, m.baslik]), mod => yaz({ mod }))),
       h('p', { class: 'soluk kucuk' }, 'Otomatik varsayılan yapılamaz, her sohbette ayrıca seçilir.')),
     h('section', { class: 'bolum' }, h('h2', {}, 'Denetim'),
@@ -2651,6 +2657,7 @@ function bildir(baslik, metin) {
   try { new Notification(cevir(baslik), { body: cevir(metin) }); } catch {}
 }
 async function olay(o) {
+  if (o.tur === 'ayar') { d.ayar = await iste('ayar_oku'); if (d.ekran === 'ayarlar') ciz(); return; }
   if (o.tur === 'liste') { Object.assign(d, await iste('liste')); listeCiz(); if (d.ekran === 'panel' || (d.ekran === 'sohbet' && !d.no)) govdeCiz();
     if (d.ekran === 'kullanim') await kullanimYukle();
     if (d.ekran === 'gorevler') await gorevYukle();

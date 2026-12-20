@@ -3,13 +3,20 @@
 // İki noktayla biten anahtar, ardından ne gelirse gelsin metnin başı için de kullanılır.
 // Burada olmayan metin Türkçe kalır. Mesajlar, yanıtlar ve dosya içerikleri çevrilmez.
 const EN = {
+  'Otomatik onay': 'Auto-approve', 'Otomatik onaylandı': 'Auto-approved', 'Sıradan adımları sormadan geçir': 'Approve ordinary steps without asking', 'otomatik': 'automatic',
+  'Açık: proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer. Silme, proje dışı, push ya da yayın, sır dosyaları ve başka işin dosyası yine onayını bekler. Her karar İzin geçmişi’nde “otomatik” diye görünür.': 'On: file changes inside the project and ordinary commands go through without asking. Deletions, anything outside the project, pushes or publishing, secret files and files another job is using still wait for you. Every decision appears as “automatic” in the permission history.',
+  'Kapalı: her değişiklik ve komut için onayın beklenir. Açarsan sıradan adımlar sormadan geçer, riskli adımlar yine sana kalır.': 'Off: every change and command waits for your approval. Turn it on to let ordinary steps through. Risky steps still wait for you.',
+  'Otomatik onay bunu sana bıraktı: {0}': 'Auto-approve left this to you: {0}', 'Silme ya da geri alınması zor bir komut.': 'A command that deletes or is hard to undo.',
+  'Dışarıya gönderen bir komut (push, yayın, uzak sunucu).': 'A command that sends something out (push, publish, remote server).', 'Proje dışındaki bir klasörde çalışacak.': 'It would run in a folder outside the project.',
+  'Proje dışındaki bir dosya.': 'A file outside the project.', 'Dosya siliniyor ya da boşaltılıyor.': 'The file is being deleted or emptied.', 'Sır taşıyabilecek ya da Git\'in iç dosyası.': 'A file that may hold secrets, or an internal Git file.',
+  'Başka bir işin üstünde çalıştığı dosya.': 'A file another job is working on.', 'Dışarıda iz bırakabilecek bir araç.': 'A tool that may have effects outside this computer.', 'Bilinmeyen izin türü.': 'Unknown permission type.',
   'Organizatöre ver': 'Give to an organizer', 'Plan hazırlat': 'Prepare a plan', 'Çıkar': 'Remove', 'Parça plandan çıkarılsın mı?': 'Remove this part from the plan?',
   'Seçtiğin asistan projeyi okur ve işi parçalara böler. Dosyalara dokunmaz. Planı sen onaylayınca parçalar dağıtılır, bitince aynı asistan özet yazar.': 'The assistant you choose reads the project and splits the work into parts. It does not change files. Once you approve the plan, the parts are assigned, and the same assistant writes a summary at the end.',
   'Özet yazılıyor…': 'Writing the summary…', 'Plan hazırlanıyor…': 'Preparing the plan…', 'Özet hazır': 'Summary ready', 'Dağıtılıyor': 'Assigning', 'Onayını bekliyor': 'Waiting for your approval',
   '{0}/{1} bitti': '{0}/{1} done', 'Organizatör {0} yeni parça öneriyor': 'The organizer suggests {0} more parts', 'Dağıt': 'Assign', 'Dağıtımı durdur': 'Stop assigning',
   'Çalışan parçalar sürer, yenisi başlamaz': 'Running parts continue, no new ones start', 'Parçaları ekle': 'Add the parts', 'Özet iste': 'Ask for a summary', 'Özeti aç': 'Open summary',
   'Sıradaki parça, önceki parçanın bitmesini bekliyor. Değişikliklerini birleştir, sonra kartını Bitti sütununa taşı.': 'The next part is waiting for an earlier one. Merge its changes, then move its card to Done.',
-  'Planın parçaları boştaki asistanlara dağıtılsın mı? Asistanların kotasını kullanır. Parçalar için yeniden sorulmaz, komut ve dosya onayları yine sana gelir.': 'Assign the parts of this plan to idle assistants? This uses their quota. You are not asked again per part, but you still approve commands and file changes.',
+  'Planın parçaları boştaki asistanlara dağıtılsın mı? Asistanların kotasını kullanır. Parçalar için yeniden sorulmaz, komut ve dosya onayları Otomatik onay ayarına göre işler.': 'Assign the parts of this plan to idle assistants? This uses their quota. You are not asked again per part. Commands and file changes follow your Auto-approve setting.',
   'Organizatörün yanıtı yarım kaldı. Sohbetinden devam ettir.': 'The organizer’s reply was interrupted. Continue it from its chat.',
   'Görevler': 'Tasks', 'Görev': 'Task', 'Yapılacak': 'To do', 'Kontrol et': 'To review',
   'Görev ekle ya da buraya geri taşı.': 'Add a task or move one back here.', 'Başlatmak için görevi buraya bırak.': 'Drop a task here to start it.',

@@ -21,7 +21,7 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   const projeVerisi = { yol: proje.yol, git: true, profil: { diller: ['Python'], test_komutlari: [], derleme_komutlari: [], giris_noktalari: [] },
     ortak: [], dal_cakismasi: { cakisan: [] }, kopyalar: [], kilitler: [], talimat: [], bugun: { commitler: ['ilk'], acik_dosyalar: ['app.py'] },
     eski: [], isler: [], not: '', son_test: 'basarili', bilgi: { sabit_dosyalar: [], kararlar: [], baglantilar: [], terimler: [], test_komutu: 'pytest' } };
-  const yanit = { proje_ekrani: projeVerisi, is_planlari: { planlar: [] }, acilis: { ...liste, son_kotalar: { a: [{ ad: 'Hafta', kullanilan: 25 }, { ad: 'Eski', kullanilan: 10, yenilenme: 1 }] },
+  const yanit = { ayar_yaz: { mod: 'sor', asistan: {}, oto_onay: true }, proje_ekrani: projeVerisi, is_planlari: { planlar: [] }, acilis: { ...liste, son_kotalar: { a: [{ ad: 'Hafta', kullanilan: 25 }, { ad: 'Eski', kullanilan: 10, yenilenme: 1 }] },
     yerel_olcum: { yerel: { tamam: 2, hata: 1, saniye: 5 } }, projeler: [proje, diger], asistanlar: [{ ad: 'a', baslik: 'Asistan', harf: 'A', renk: '#2659b8', kurulu: true, modlar: ['sor', 'tam_otomatik'] },
       { ad: 'yerel', baslik: 'Yerel AI', yerel: true, kurulu: true, modlar: ['sor'] }],
     modlar: [{ ad: 'sor', baslik: 'Sor' }, { ad: 'tam_otomatik', baslik: 'Tam otomatik' }], ayar: { mod: 'sor', asistan: {} } }, sohbet, liste,
@@ -128,6 +128,10 @@ test('Dar pencere, yüksek karşıtlık ve onay kartı', async t => {
   await p.locator('#ayarlar').click();
   await p.locator('.ayar-gezin').getByText('Yerel AI').click();
   assert.equal(await p.getByRole('checkbox', { name: 'Yerel AI doğrudan görev de alabilsin' }).isChecked(), false);
+  await p.locator('#ayar-ara').fill('otomatik onay');
+  const oto = p.waitForRequest(r => r.url().endsWith('/islem') && r.postDataJSON().islem === 'ayar_yaz');
+  await p.getByRole('checkbox', { name: 'Sıradan adımları sormadan geçir' }).click();
+  assert.deepEqual((await oto).postDataJSON().veri, { oto_onay: true });
   await p.locator('#ayar-ara').fill('gorunum');
   await p.getByRole('heading', { name: 'Görünüm' }).waitFor();
   assert.equal(await p.locator('#icerik > section:visible').count(), 1);

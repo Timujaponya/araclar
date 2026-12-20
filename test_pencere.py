@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from asistanlar.temel import Izin, Kota, KotaBitti, Oturum
-from pencere import isplani, kayit, gerial, isler, merkez, sunucu
+from pencere import isplani, kayit, gerial, isler, merkez, sunucu, yardimci
 from pencere.sunucu import Sunucu, acik_pencere
 
 
@@ -41,6 +41,8 @@ class Sahte(Oturum):
         if son == "bekle":
             while not self.durduruldu:
                 time.sleep(0.01)
+        if son == "temizle":
+            yield "izin", Izin("komut", "rm -rf build")
         if son.startswith("yaz"):
             izin = Izin("dosya", str(self.kok / "a.txt"), yeni="bir\nüç\n")
             yield "izin", izin
@@ -1209,9 +1211,8 @@ class GorevPanosuTestleri(Temel):
         time.sleep(0.1)
         self.assertFalse(m.canlilar)  # açılmadan hiçbir şey başlamaz
         m.oto_dagit(True)
-        self.bekle(lambda: len(m.canlilar) == 2)
+        self.bekle(lambda: [self.sutun(m, g) for g in isler_] == ["suruyor", "suruyor", "yapilacak"])  # kart sohbete başlangıçtan az sonra bağlanır
         self.assertEqual({c.ajan for c in m.canlilar.values()}, {"sahte", "ikinci"})
-        self.assertEqual([self.sutun(m, g) for g in isler_], ["suruyor", "suruyor", "yapilacak"])
         ilk = self.kart(m, isler_[0])["sohbet"]
         self.bekle(lambda: m.canlilar[ilk].oturum)
         m.durdur(ilk)
@@ -2017,6 +2018,56 @@ class SunucuTestleri(Temel):
         fark = mod.hizli_fark("a\nb\n", "a\nc\n")
         self.assertIn(fark["motor"], ("rust", "python"))
         self.assertTrue(len(fark["satirlar"]) >= 2)
+
+
+class OtomatikOnayTestleri(Temel):
+    def test_engel_kurallari(self):
+        kok = self.kok
+        engel = lambda izin, **oge: yardimci.oto_onay_engeli(izin, oge, kok)
+        self.assertIsNone(engel(Izin("komut", "python -m unittest")))
+        self.assertIsNone(engel(Izin("komut", "npm install")))
+        self.assertIsNone(engel(Izin("komut", "curl http://localhost:3000")))
+        for komut in ("rm -rf build", "Remove-Item a.txt", "git push origin main", "git reset --hard", "find . -name x -delete",
+                      "git branch -D eski", "gh pr create", "curl -X POST https://ornek.com", "curl -d x=1 https://ornek.com"):
+            self.assertTrue(engel(Izin("komut", komut)), komut)
+        self.assertTrue(engel(Izin("komut", "ls", klasor=str(kok.parent))))
+        self.assertIsNone(engel(Izin("dosya", "a.txt"), baslik="a.txt"))
+        self.assertTrue(engel(Izin("dosya", "a.txt"), baslik="a.txt", disarida=True))
+        self.assertTrue(engel(Izin("dosya", "a.txt", silme=True), baslik="a.txt"))
+        self.assertTrue(engel(Izin("dosya", ".env"), baslik=".env"))
+        self.assertTrue(engel(Izin("dosya", ".git/config"), baslik=".git/config"))
+        self.assertTrue(engel(Izin("dosya", "a.txt"), baslik="a.txt", cakisma="codex"))
+        self.assertIsNone(engel(Izin("arac", "tarayici · browser_snapshot")))
+        self.assertTrue(engel(Izin("arac", "github · delete_file")))
+        self.assertTrue(engel(Izin("baska", "x")))
+
+    def test_sirada_adim_sormadan_gecer_riskli_bekler(self):
+        m = self.ac()
+        m.ayar_yaz(oto_onay=True)
+        no = m.gonder("yaz", yol=str(self.kok), ajan="sahte")["no"]
+        self.bitir(m)
+        self.assertEqual((self.kok / "a.txt").read_text("utf-8"), "bir\nüç\n")
+        izin = next(o for o in m.sohbet(no)["turlar"][-1]["ogeler"] if o["tur"] == "izin")
+        self.assertEqual((izin["karar"], izin.get("otomatik")), ("kabul", True))
+        self.assertEqual(m.db.execute("SELECT karar FROM denetim_kaydi").fetchone()[0], "otomatik")
+        m.gonder("temizle", no=no)
+        oge = self.izin(m, no)
+        self.assertIn("Silme", oge["engel"])
+        m.yanitla(no, oge["no"], False)
+        self.bitir(m)
+        m.ayar_yaz(oto_onay=False)
+        m.gonder("yaz", no=no)
+        self.assertNotIn("engel", self.izin(m, no))
+        m.durdur(no)
+        self.bitir(m)
+
+    def test_planla_modunda_otomatik_onay_yok(self):
+        m = self.ac()
+        m.ayar_yaz(oto_onay=True)
+        no = m.gonder("yaz", yol=str(self.kok), ajan="sahte", mod="planla")["no"]
+        self.assertNotIn("otomatik", self.izin(m, no))
+        m.durdur(no)
+        self.bitir(m)
 
 
 if __name__ == "__main__":

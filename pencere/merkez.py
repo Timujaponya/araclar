@@ -45,7 +45,7 @@ EK_SUTUNLAR = {"sohbet": ("ajan TEXT", "mod TEXT", "durumu TEXT", "zaman REAL"),
 FARK_SATIRI = 400
 ARAC_SURESI = 600  # skill ve MCP listeleri bu kadar süre yeniden sorulmaz
 TAM_OTOMATIK = "tam_otomatik"
-VARSAYILAN_AYAR = {"yerel_gorev": False, "mod": "sor", "tarayici": False, "asistan": {}, "mcp": {}, "kota": {},
+VARSAYILAN_AYAR = {"yerel_gorev": False, "oto_onay": False, "mod": "sor", "tarayici": False, "asistan": {}, "mcp": {}, "kota": {},
                    "gorunum": {"yazi": "normal", "satir": "normal", "karsitlik": False},
                    "bildirim": False, "saklama_gun": 0, "istemler": [], "dil": "tr", "kota_bildirim": False, "tepsi": False}
 KOTA_ESIK_VARSAYILAN = 20
@@ -1570,8 +1570,14 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
         oge = izin_ogesi(izin_no, izin, c.kok)
         if izin.tur == "dosya" and not oge.get("disarida"):
             oge["cakisma"] = isler.dosyada_calisan(isler.kartlar(c.kok), oge["baslik"], self._durumu(no)["etiket"])
+        otomatik = self.ayar_oku()["oto_onay"] and c.mod != "planla"
+        if otomatik and (engel := yardimci.oto_onay_engeli(izin, oge, c.kok)):
+            oge["engel"], otomatik = engel, False  # kartta neden beklediği görünür
         with self.kilit:
             c.kabul, c.bekleyen = False, (izin_no, olay)
+            if otomatik:
+                oge["otomatik"], c.kabul = True, not c.iptal
+                olay.set()
             sira = self._oge(no, c, oge)
             self.yayinla(tur="liste")
             if c.iptal:
@@ -1585,7 +1591,8 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
             with self.db:
                 self.db.execute(
                     "INSERT INTO denetim_kaydi(sohbet, ajan, tur, baslik, karar, zaman) VALUES (?,?,?,?,?,?)",
-                    (no, c.ajan, izin.tur, isler.kisalt(izin.baslik, 200), oge["karar"], time.time()),
+                    (no, c.ajan, izin.tur, isler.kisalt(izin.baslik, 200),
+                     "otomatik" if oge.get("otomatik") and c.kabul else oge["karar"], time.time()),
                 )
             if c.kabul:
                 self.gecici_izinler.setdefault(no, []).append({"tur": izin.tur, "baslik": izin.baslik, "zaman": time.time()})
@@ -2076,7 +2083,10 @@ class Merkez(SohbetEk, PlanEk, GorevEk, OrganizatorEk):
         yol = vscode_kopru.vscode_bul()
         return {"kurulu": bool(yol), "yol": yol or ""}
 
-    def ayar_yaz(self, mod=None, tarayici=None, ajan=None, model=None, efor=None, kota_esik=None, kota_davranis=None, gorunum=None, bildirim=None, saklama_gun=None, dil=None, kota_bildirim=None, tepsi=None, yerel_gorev=None):
+    def ayar_yaz(self, mod=None, tarayici=None, ajan=None, model=None, efor=None, kota_esik=None, kota_davranis=None, gorunum=None, bildirim=None, saklama_gun=None, dil=None, kota_bildirim=None, tepsi=None, yerel_gorev=None, oto_onay=None):
+        if oto_onay is not None:
+            self._ayar("oto_onay", oto_onay is True)
+            self.yayinla(tur="ayar")
         if yerel_gorev is not None:
             self._ayar("yerel_gorev", yerel_gorev is True)
         if mod is not None:
