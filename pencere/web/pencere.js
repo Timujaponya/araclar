@@ -455,7 +455,7 @@ function izinKarti(oge) {
     const ad = oge.yasak ? 'Yasak, reddedildi' : oge.kural && oge.karar === 'kabul' ? 'Kuralla izin verildi' : oge.otomatik && oge.karar === 'kabul' ? 'Otomatik onaylandı' : { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
     const neden = oge.yasak ? `Yasak desen: ${oge.yasak}` : oge.kural ? `Proje kuralı: ${oge.kural}` : '';
     return h('details', { class: 'kart' }, h('summary', {}, h('strong', { class: oge.yasak ? 'hata' : null }, ad), ' ', h('span', { class: 'soluk' }, oge.baslik.split('\n')[0].slice(0, 160))),
-      neden ? h('p', { class: 'soluk kucuk' }, neden) : null, icerik);
+      neden ? h('p', { class: 'metin soluk kucuk' }, neden) : null, icerik);
   }
   const yanitla = (kabul, hep = false) => dene(async e => {
     const dugmeler = [...e.target.closest('.kart').querySelectorAll('button')], basilan = e.target.closest('button');
@@ -479,7 +479,7 @@ function izinKarti(oge) {
       h('button', { type: 'button', class: 'dugme ana', onclick: yanitla(true) }, dosya ? 'Uygula' : komut ? 'Çalıştır' : 'İzin ver'),
       oge.oneri ? h('button', { type: 'button', class: 'dugme', title: `Desen: ${oge.oneri}`, onclick: yanitla(true, true) }, 'Bu projede hep izin ver') : null,
       h('button', { type: 'button', class: 'dugme', onclick: yanitla(false) }, 'Vazgeç')),
-    oge.oneri ? h('p', { class: 'soluk kucuk' }, `“Hep izin ver” bu deseni kaydeder: ${oge.oneri}`) : null);
+    oge.oneri ? h('p', { class: 'metin soluk kucuk' }, `“Hep izin ver” bu deseni kaydeder: ${oge.oneri}`) : null);
 }
 function planKarti(oge, acik) {
   return h('section', { class: 'kart acik', 'aria-label': 'Plan' }, h('div', { class: 'kart-ust' }, h('strong', {}, 'Plan')), bicimle(oge.metin),
