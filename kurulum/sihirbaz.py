@@ -338,7 +338,7 @@ def arayuz_baslat() -> int:
                 w.after(0, lambda: ac_btn.pack(side="right", padx=(0, 8)))
             except Exception as err:
                 log_yaz(f"HATA: {err}")
-                w.after(0, lambda: messagebox.showerror("Araçlar Kurulum", str(err)))
+                w.after(0, lambda mesaj=str(err): messagebox.showerror("Araçlar Kurulum", mesaj))
             finally:
                 calisiyor["aktif"] = False
                 w.after(0, lambda: dugme_durumu(True))
@@ -361,7 +361,7 @@ def arayuz_baslat() -> int:
                 kaldirma_yap(hedef, path_temizle=True, bildir=log_yaz)
             except Exception as err:
                 log_yaz(f"HATA: {err}")
-                w.after(0, lambda: messagebox.showerror("Araçlar Kaldır", str(err)))
+                w.after(0, lambda mesaj=str(err): messagebox.showerror("Araçlar Kaldır", mesaj))
             finally:
                 calisiyor["aktif"] = False
                 w.after(0, lambda: dugme_durumu(True))
