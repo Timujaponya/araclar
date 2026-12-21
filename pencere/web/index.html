@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Araçlar</title>
+<link rel="stylesheet" href="pencere.css">
+<link rel="icon" type="image/png" sizes="256x256" href="araclar-256.png?v=3">
+<link rel="icon" type="image/png" sizes="64x64" href="araclar-64.png?v=3">
+<link rel="icon" type="image/png" sizes="48x48" href="araclar-48.png?v=3">
+<link rel="icon" type="image/png" sizes="32x32" href="araclar-32.png?v=3">
+<link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
+<script src="en.js" defer></script>
+<script src="pencere.js" defer></script>
+</head>
+<body>
+<svg hidden>
+<symbol id="i-nabiz" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+<symbol id="i-devam" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 5v5h5M11 9l4 3-4 3z"/></symbol>
+<symbol id="i-kalkan" viewBox="0 0 24 24"><path d="M12 2 3.5 6v6c0 4.5 4 8 8.5 10 4.5-2 8.5-5.5 8.5-10V6zM12 8v4m0 4h.01"/></symbol>
+<symbol id="i-telefon" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+<symbol id="i-ajanlar" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 3v4M8 12v2m8-2v2"/></symbol>
+<symbol id="i-klasor" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-arti" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-asagi" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+<symbol id="i-gonder" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-dur" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor"/></symbol>
+<symbol id="i-tamam" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-kutu" viewBox="0 0 24 24"><path d="M4 8h16v11H4z"/><path d="M9 8V5h6v3M4 13h16"/></symbol>
+<symbol id="i-skill" viewBox="0 0 24 24"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/></symbol>
+<symbol id="i-gorev" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/></symbol>
+<symbol id="i-kullanim" viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/></symbol>
+<symbol id="i-ayar" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-gecmis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-liste" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-ara" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="i-sil" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+<symbol id="i-gunes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+<symbol id="i-ay" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></symbol>
+<symbol id="i-sistem" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-kopyala" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+<symbol id="i-kenar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+<symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 4-3 5.5-9.5 5.5"/></symbol>
+</svg>
+<nav id="yan" aria-label="Sohbetler">
+<div class="yan-baslik">
+<button type="button" id="marka" class="marka" aria-label="Genel bakış"><span class="amblem" aria-hidden="true"></span><strong translate="no">Araçlar</strong></button>
+<div class="yan-araclar">
+<button type="button" id="ara" class="simge" aria-label="Ara ve çalıştır" aria-haspopup="dialog" aria-keyshortcuts="Control+k" title="Ara ve çalıştır (Ctrl+K)"><svg aria-hidden="true"><use href="#i-ara"/></svg></button>
+<button type="button" id="yan-daralt" class="simge" aria-label="Kenar çubuğunu daralt" aria-pressed="false" title="Kenar çubuğunu daralt / genişlet"><svg aria-hidden="true"><use href="#i-kenar"/></svg></button>
+</div>
+</div>
+<div class="konumlu"><button type="button" id="proje" class="proje" aria-haspopup="true" aria-expanded="false"></button><div id="proje-menu" class="menu asagi" hidden></div></div>
+<div class="yan-ust">
+<button type="button" id="yeni" class="dugme sola"><svg aria-hidden="true"><use href="#i-arti"/></svg><span>Yeni sohbet</span></button>
+</div>
+<div class="yan-gezin">
+<button type="button" id="panel" class="satir"><svg aria-hidden="true"><use href="#i-panel"/></svg><span>Genel bakış</span></button>
+<button type="button" id="gorevler" class="satir"><svg aria-hidden="true"><use href="#i-gorev"/></svg><span>Görevler</span></button>
+<button type="button" id="asistan-gecmisi" class="satir"><svg aria-hidden="true"><use href="#i-gecmis"/></svg><span>Asistan geçmişi</span></button>
+<button type="button" id="skills" class="satir"><svg aria-hidden="true"><use href="#i-skill"/></svg><span>Skills</span></button>
+<button type="button" id="proje-ekrani" class="satir"><svg aria-hidden="true"><use href="#i-klasor"/></svg><span>Proje</span></button>
+<button type="button" id="git-analiz" class="satir"><svg aria-hidden="true"><use href="#i-git"/></svg><span>Git Analizi</span></button>
+<button type="button" id="araclar" class="satir"><svg aria-hidden="true"><use href="#i-kutu"/></svg><span>Araçlar</span></button>
+</div>
+<div class="yan-sohbet-alani">
+<p id="yan-bos" class="soluk" hidden>Sohbetlerin proje seçince burada listelenir.</p>
+<div id="sohbetler"></div>
+</div>
+<div class="yan-alt">
+<button type="button" id="kullanim" class="satir"><svg aria-hidden="true"><use href="#i-kullanim"/></svg><span>Kullanım</span></button>
+<button type="button" id="ayarlar" class="satir" aria-keyshortcuts="Control+," title="Ayarlar (Ctrl+,)"><svg aria-hidden="true"><use href="#i-ayar"/></svg><span>Ayarlar</span><kbd class="yan-kisayol">Ctrl+,</kbd></button>
+</div>
+<div id="yan-boyut" class="yan-boyut" role="separator" aria-orientation="vertical" aria-label="Kenar çubuğu genişliği" title="Sürükleyerek genişliği ayarla (çift tıkla: varsayılan)"></div>
+</nav>
+<main>
+<header>
+<button type="button" id="yan-ac" class="simge" aria-label="Sohbet listesi" aria-expanded="false"><svg aria-hidden="true"><use href="#i-liste"/></svg></button>
+<div class="baslik"><h1 id="baslik"></h1><span id="alt"></span></div>
+<div class="ust-eylemler">
+<button type="button" id="devret" class="dugme ust-dugme" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>Devret</button>
+<button type="button" id="islemler" class="simge" popovertarget="sohbet-islemleri" aria-label="Sohbet işlemleri" title="Sohbet işlemleri" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/></svg></button>
+<div id="sohbet-islemleri" popover>
+<button type="button" id="bul" class="satir">Sohbet içinde ara<kbd>Ctrl+F</kbd></button>
+<button type="button" id="odak" class="satir" aria-pressed="false" title="Sohbet listelerini gizle">Odak</button>
+<button type="button" id="yan-yana" class="satir" aria-pressed="false">Yan yana aç</button>
+<button type="button" id="bitir" class="satir" hidden>Sohbeti bitti say</button>
+<button type="button" id="aktar" class="satir" hidden>Markdown olarak indir</button>
+<button type="button" id="tema" class="satir">Tema: Sistem</button>
+<button type="button" id="sil" class="satir" hidden>Sohbeti sil</button>
+</div>
+</div>
+</header>
+<p id="uyari" role="alert" hidden></p>
+<div id="servis-uyari" class="servis-uyari" role="status" aria-live="polite" hidden></div>
+<div id="tost" role="status" aria-live="polite" hidden></div>
+<div id="sohbet-ara" class="sohbet-ara" role="search" aria-label="Sohbet içinde ara" hidden>
+<input id="sohbet-sorgu" type="search" placeholder="Sohbet içinde ara (Enter: sonraki, Shift+Enter: önceki)" aria-label="Sohbet içinde ara">
+<span id="sohbet-eslesme" class="soluk kucuk" role="status"></span>
+<button type="button" id="eslesme-once" class="dugme kucuk-dugme" aria-label="Önceki eşleşme">↑</button>
+<button type="button" id="eslesme-sonra" class="dugme kucuk-dugme" aria-label="Sonraki eşleşme">↓</button>
+<button type="button" id="sohbet-ara-kapat" class="dugme kucuk-dugme" aria-label="Aramayı kapat">Esc</button>
+</div>
+<div id="sohbet-alani" class="sohbet-alani">
+<div id="govde" tabindex="-1"><div id="icerik"></div></div>
+<aside id="ikinci-sohbet" class="ikinci-sohbet" aria-label="İkinci sohbet" hidden></aside>
+</div>
+<button type="button" id="okunmayan-don" class="dugme okunmayan-don" hidden>Son okunmayan satıra dön</button>
+<form id="yazma" autocomplete="off" hidden>
+<section id="hata-ozeti" class="kart" aria-label="Son test veya derleme hatası" hidden></section>
+<section id="soru" class="kart acik" aria-label="Onay gerekiyor" hidden></section>
+<div class="kutu">
+<div class="yazma-ust">
+<button type="button" id="dosya-kisayol" class="yazma-kisayol"><span aria-hidden="true">@</span>Dosya</button>
+<button type="button" id="skill-kisayol" class="yazma-kisayol"><span aria-hidden="true">/</span>Skill</button>
+<span id="yazma-hal" role="status" hidden></span>
+</div>
+<div id="skill-menu" class="menu" hidden></div>
+<div id="ajan-menu" class="menu" hidden></div><div id="mod-menu" class="menu" hidden></div>
+<p id="bilgi" role="status" hidden></p>
+<div id="ekler" class="ekler" role="group" aria-label="Ekler" hidden></div>
+<button type="button" id="alinti" class="dugme" hidden>Seçimi alıntıla</button>
+<label for="mesaj" class="gizli">Mesaj</label>
+<textarea id="mesaj" rows="1"></textarea>
+<div class="alt">
+<button type="button" id="ekle" class="simge" aria-label="Dosya ekle" title="Dosya ya da görsel ekle. Sürükleyip bırakabilir veya yapıştırabilirsin."><svg aria-hidden="true"><use href="#i-arti"/></svg></button>
+<button type="button" id="ajan" class="secici" aria-haspopup="true" aria-expanded="false"></button>
+<button type="button" id="mod" class="secici" aria-haspopup="true" aria-expanded="false"></button>
+<input type="file" id="ek-sec" multiple hidden>
+<button type="button" id="dikte" class="simge" aria-label="Dikte" aria-pressed="false" title="Sesli dikteyi taslak olarak ekle"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+<button type="submit" id="gonder" aria-label="Gönder"></button>
+</div>
+</div>
+<p id="taslak-bilgi" class="soluk kucuk taslak-bilgi" hidden></p>
+</form>
+</main>
+<dialog id="kirp" class="kirp" closedby="any" aria-label="Görseli kırp"></dialog>
+<dialog id="komutlar" closedby="any" aria-label="Ara ve çalıştır">
+<div class="arama-satiri">
+<svg aria-hidden="true"><use href="#i-ara"/></svg>
+<input id="arama" autofocus autocomplete="off" role="combobox" aria-label="İşlem, proje veya sohbet ara" placeholder="İşlem, proje veya sohbet ara" aria-controls="sonuclar" aria-expanded="true" aria-autocomplete="list">
+<button type="button" id="ara-kapat" class="dugme" aria-label="Aramayı kapat">Esc</button>
+</div>
+<div id="sonuclar" role="listbox" aria-label="Arama sonuçları"></div>
+<p id="bulunamadi" role="status" hidden>Sonuç bulunamadı. Daha kısa bir ifade dene.</p>
+</dialog>
+<dialog id="ayar-pencere" class="ayar-modal" closedby="any" aria-label="Ayarlar"><div id="ayar-icerik" class="ayar-modal-icerik"></div></dialog>
+<div id="bildirimler" class="bildirimler" popover="manual" aria-live="polite" aria-label="Bildirimler"></div>
+</body>
+</html>

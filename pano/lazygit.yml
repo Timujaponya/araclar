@@ -1,0 +1,22 @@
+# pano'nun lazygit eklemeleri. pano lazygit'i açarken bu dosyayı kullanıcının kendi
+# config.yml'inin ardından LG_CONFIG_FILE ile ekler; kullanıcının ayarı değişmez.
+# Tuşlar lazygit 0.67'de boş olanlardan seçildi (X, Y).
+customCommands:
+  - key: X
+    context: global
+    description: "pano: worktree'ler, devir kartları ve okunmamış mesajlar"
+    command: pano ozet
+    output: popup
+    outputTitle: pano özeti
+  - key: Y
+    context: localBranches
+    description: "pano: seçili dalın ana dala göre önde/geride ve birleştirilmiş mi"
+    command: pano dal "{{.SelectedLocalBranch.Name}}"
+    output: popup
+    outputTitle: Dal / ana dal
+  - key: Y
+    context: worktrees
+    description: "pano: worktree'lerin dalı ve commit edilmemiş değişiklikleri"
+    command: pano ozet
+    output: popup
+    outputTitle: pano özeti
