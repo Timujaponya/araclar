@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SURUM = "1.0.0"
+SURUM = "1.1.0"
 KOK = Path(__file__).resolve().parent
 SECENEKLER = {
     "1": ("Pano", "Projeler, dallar ve Git", "pano"),

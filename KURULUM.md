@@ -21,7 +21,7 @@ Bu rehber **Araçlar**'ı Windows (PowerShell, cmd, Git Bash), WSL, Linux veya m
 
 Komut satırıyla uğraşmadan görsel arayüzle kurulum yapmak için:
 
-1. [GitHub Releases](https://github.com/Timujaponya/araclar/releases) sayfasından **`Araclar-Kurulum-1.0.0.exe`** dosyasını indir.
+1. [GitHub Releases](https://github.com/Timujaponya/araclar/releases) sayfasından **`Araclar-Kurulum-1.1.0.exe`** dosyasını indir.
 2. Dosyaya çift tıkla — sihirbaz Python, Git ve lazygit durumunu otomatik kontrol eder.
 3. Kurulum klasörünü ve isteğe bağlı kısayolları seç (PATH, Başlat menüsü, Masaüstü kısayolu, Windows Terminal profili, Textual ortamı).
 4. **Kur / Güncelle** düğmesine tıkla. Kurulum bittiğinde **Araçlar'ı Aç →** düğmesiyle sohbet penceresini hemen başlatabilirsin.
@@ -34,7 +34,7 @@ Sihirbaz aynı zamanda mevcut bir kurulumu tek tıkla güncellemek ve kaldırmak
 
 Bilgisayara hiçbir şey kurmadan, PATH'e dokunmadan hemen denemek için:
 
-1. [GitHub Releases](https://github.com/Timujaponya/araclar/releases) sayfasından **`araclar-1.0.0-tasinabilir.zip`** arşivini indir ve istediğin bir klasöre çıkar.
+1. [GitHub Releases](https://github.com/Timujaponya/araclar/releases) sayfasından **`araclar-1.1.0-tasinabilir.zip`** arşivini indir ve istediğin bir klasöre çıkar.
 2. **Windows'ta:**
    - Kurulumsuz çalıştırmak için **`Araclar.cmd`** dosyasına çift tıkla (sohbet penceresi doğrudan açılır).
    - İstersen sonradan kalıcı kurulum için **`Kur.cmd`** dosyasını çalıştırabilirsin.
@@ -46,7 +46,7 @@ Bilgisayara hiçbir şey kurmadan, PATH'e dokunmadan hemen denemek için:
 > [!NOTE]
 > İndirdiğin `.exe` veya `.zip` dosyasının bütünlüğünü aynı sürümdeki `SHA256SUMS.txt` dosyasıyla doğrulayabilirsin:
 > ```powershell
-> Get-FileHash .\Araclar-Kurulum-1.0.0.exe -Algorithm SHA256
+> Get-FileHash .\Araclar-Kurulum-1.1.0.exe -Algorithm SHA256
 > ```
 
 ---

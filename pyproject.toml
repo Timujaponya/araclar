@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "araclar"
-version = "1.0.0"
+version = "1.1.0"
 description = "Claude Code, Codex, Antigravity ve Ollama için yerel sohbet penceresi, Git panosu, Skill yöneticisi, iş devri ve bakım merkezi."
 readme = "README.md"
 license = { text = "MIT" }

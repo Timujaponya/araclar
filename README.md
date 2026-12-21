@@ -31,7 +31,7 @@ Birden fazla yapay zekâ kodlama asistanıyla aynı projede çalışırken yaşa
 ## Hızlı Kurulum
 
 > [!TIP]
-> **Windows'ta en kolay yol:** [v1.0.0 Releases](https://github.com/Timujaponya/araclar/releases/tag/v1.0.0) sayfasından **`Araclar-Kurulum-1.0.0.exe`** görsel kurulum sihirbazını veya kurulumsuz aç-çalıştır **`araclar-1.0.0-tasinabilir.zip`** paketini indir.
+> **Windows'ta en kolay yol:** [v1.1.0 Releases](https://github.com/Timujaponya/araclar/releases/tag/v1.1.0) sayfasından **`Araclar-Kurulum-1.1.0.exe`** görsel kurulum sihirbazını veya kurulumsuz aç-çalıştır **`araclar-1.1.0-tasinabilir.zip`** paketini indir.
 
 ### Tek Satırlık Otomatik Kurulum
 
@@ -146,8 +146,8 @@ Güvenlik açığı bildirmek için → [SECURITY.md](SECURITY.md)
 ### Dağıtım Paketlerini Üretme
 
 ```powershell
-python paketle.py --zip       # dist/araclar-1.0.0-tasinabilir.zip
-python paketle.py --setup     # dist/Araclar-Kurulum-1.0.0.exe (Windows + PyInstaller)
+python paketle.py --zip       # dist/araclar-1.1.0-tasinabilir.zip
+python paketle.py --setup     # dist/Araclar-Kurulum-1.1.0.exe (Windows + PyInstaller)
 python paketle.py --hepsi     # Her ikisi + dist/SHA256SUMS.txt
 ```
 
