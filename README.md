@@ -68,7 +68,9 @@ Güncelleme, geri alma (`kur.py gerial`), kaldırma ve tüm kurulum seçenekleri
 - **Canlı animasyonlu görev adımları:** Asistan çalışırken tamamladığı, aktif yürüttüğü ve sıradaki adımları canlı zaman sayacıyla tek kartta izle.
 - **Kesintisiz asistan geçişi ve kota devri:** Aynı sohbetin ortasında asistan değiştir, düşük kota eşiği belirle, tam otomatik modda kota dolduğunda görevi uygun diğer asistana otomatik aktar.
 - **Hepsine sor & İkinci görüş:** Aynı soruyu kurulu tüm asistanlara paralel sor (isteğe bağlı hakemle), yanıt sonrası başka asistandan odaklanmış kod incelemesi iste.
-- **Onay kartları ve seçmeli geri alma:** Komut risk etiketleri, yan yana diff görünümü, görsel fark karşılaştırması ve dosya seçerek geri alma.
+- **Onay kartları ve seçmeli geri alma:** Komut risk etiketleri, yan yana diff görünümü, görsel fark karşılaştırması ve dosya seçerek geri alma. Geri alınca istek yazma kutusuna döner, **Yinele** geri getirir.
+- **İzin kuralları ve yasaklar:** Onay kartında **Bu projede hep izin ver** ile desen kaydet (ör. `npm test *`); **Yasaklar**'daki desenler her asistanda ve her modda sormadan reddedilir.
+- **Özel komutlar ve referanslar:** Projedeki `.araclar/komutlar/*.md` dosyaları `/ad` komutu olur; `@ad` ile başka bir klasörü mesaja ekle. Yanıttan sonra projenin biçimlendiricisi isteğe bağlı çalışır.
 - **Asistan geçmişi:** Claude Code, Codex ve Antigravity'nin kendi uygulamalarında başlattığın sohbetleri tek listeden tara, önizle ve Araçlar'a al.
 - **Modern arayüz:** Sürüklenebilir/daraltılabilir kenar çubuğu, açılır **Ayarlar** penceresi (`Ctrl+,`), **9 renk teması + 6 vurgu rengi**, Türkçe/İngilizce dil desteği, köşe bildirimleri, yerel parola şifrelemesi, taşınabilir `.zip` yedekleme ve Tailscale üzerinden **mobil erişim**.
 

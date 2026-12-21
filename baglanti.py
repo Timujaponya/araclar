@@ -88,6 +88,7 @@ class Kanal:
         self.kuyruk = queue.Queue()
         self.sira = 0
         self.bekleyen = deque()
+        self.bildirim = None  # istek() yanıt beklerken gelen bildirimleri isteyen adaptörler için
         threading.Thread(target=self.oku, daemon=True).start()
 
     def oku(self):
@@ -133,6 +134,8 @@ class Kanal:
                 self.bekleyen.append(olay)
                 continue
             if "method" in olay or olay.get("id") != self.sira:
+                if self.bildirim and "method" in olay and "id" not in olay:
+                    self.bildirim(olay)
                 continue
             if "error" in olay:
                 raise RuntimeError(olay["error"].get("message", "İstek reddedildi."))

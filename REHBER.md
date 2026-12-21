@@ -302,6 +302,8 @@ Dosya yazma aracı proje dışına ya da `.git` ve asistan ayarı klasörlerine 
 - **Benzer iş:** Yazarken kutunun altında benzer eski sohbetler ve uzun konuşmalarda isteğin yaklaşık boyutu görünür. Boyut tahmindir.
 - **Hepsine sor:** Yeni sohbette sorunu yaz, asistan menüsünden **Hepsine sor** bölümünü kullan. Kurulu bütün asistanlar Planla modunda yanıtlar. İstersen bir hakem, kimin yazdığını bilmeden yanıtları karşılaştırır. Her yanıt ayrı kota harcar.
 - **Rol:** Mod menüsünden planlayıcı, uygulayıcı, inceleyici ya da testçi seçebilirsin.
+- **Özel komut:** Projede `.araclar/komutlar/inceleme.md` gibi bir dosya `/inceleme` komutu olur (alt klasör `/ekip/inceleme`). Kendine ait olanlar `~/.config/araclar/komutlar/` içinde durur. Mesaja `/` yazınca skill'lerle birlikte listelenir. `/inceleme main` yazıp gönderince dosyadaki `$ARGUMENTS` yerine `main`, `$1`, `$2` yerine sırayla argümanlar konur. Dosyanın başındaki `---` bloğuna `aciklama:` ve `asistan: codex` yazabilirsin; asistan kuruluysa komut onunla çalışır. Komut dosyası kendi başına komut çalıştıramaz.
+- **Referans:** Proje ekranında **Referanslar** alanına `lib: C:/kodlar/kutuphane` gibi satırlar yaz. Mesajda `@lib` o klasörün içindekilerini, `@lib/api.py` o dosyayı ekler. Sır taşıyan dosyalar eklenmez.
 
 ### Değişiklikleri inceleme
 
@@ -318,6 +320,8 @@ Sol alttaki **Proje** ekranı bugünkü commit sayısını, commit edilmemiş do
 - **Asistanlar için notlar** bölümündeki ortak not yazdıkça kaydedilir ve bu projede yazdığın her mesaja eklenir. Parola yazma.
 - **İş planı** büyük işi parçalara ayırır. Her parça kendi dalında, klasöründe ve sohbetinde ilerler, farklı projelerde olabilir. Bir parça öbürünü bekliyorsa öncekini **Bitti** yapmadan başlamaz. Parçalar kendiliğinden birleşmez.
 - **İşler** devir kartlarını, **Temizlik** yeniden üretilebilen klasörleri gösterir. Temizlikte seçtiklerin çöpe taşınır, yer `bakim sistem cop` ile açılır.
+- **Test komutu** bölümündeki **Yanıttan sonra değişen dosyaları biçimlendir** kutusu açıksa, dosya değiştiren her yanıttan sonra projenin kendi biçimlendiricisi çalışır (Prettier, Ruff, Black, gofmt, rustfmt, clang-format, dart format). Proje o aracı kullanmıyorsa, örneğin `.prettierrc` ya da `pyproject.toml`'da `[tool.ruff]` yoksa çalışmaz. **Geri al** biçimlendirmeyi de geri alır.
+- **İzin kuralları** onay kartındaki **Bu projede hep izin ver** ile kaydettiğin desenleri gösterir, **Kaldır** ile silersin. Aynı yerde **Yasaklar** var: buraya eklediğin desen (ör. `docker *`) bütün projelerde, her asistanda ve her modda sormadan reddedilir. Zorla push ve diski silen komutlar gibi birkaç yasak yerleşiktir.
 
 ### İşi başka asistana geçirme
 
@@ -340,9 +344,13 @@ Ters yönde de çalışır. Araçlar'da başlattığın sohbet asistanın kendi 
 
 **Ayarlar → Sohbetler** Araçlar'daki bütün sohbetleri tek listede toplar: başlıkta ara, projeye göre süz, aç, yeniden adlandır, tek tek ya da seçerek toplu sil. **Asistanlardaki sohbetleri tara ve ekle** Asistan geçmişi ekranını açar. Çalışan sohbetler seçilemez ve silinemez.
 
+### Onay kartında hep izin ver
+
+Komut, dosya ya da araç onayında **Bu projede hep izin ver** düğmesi çıkarsa, altında kaydedeceği desen yazar (ör. `npm test *`). Bastığında bu istek çalışır ve aynı desene uyan sonraki istekler bu projede sorulmadan geçer. Kartta **Kuralla izin verildi** görünür. `a && b` gibi birleşik komutta her parça bir kurala uymalı; `$(...)`, ters tırnak ve `>` içeren komutlar her zaman sorulur. Silme, proje dışı, push ve sır dosyaları kurala rağmen sorulur, Planla modunda kural uygulanmaz. Yasaklanmış bir istek kart **Yasak, reddedildi** diye kapanır.
+
 ### Geri alma
 
-**Geri al** son yanıtın dosya değişikliklerini geri çevirir. Daha eski bir yanıtta **Bu yanıttan öncesine dön** sonraki değişiklikleri de geri alır, konuşma kalır. Git deposu ister. Dosyalardan biri sonradan elle değiştiyse ya da commit atıldıysa hiçbirine dokunmaz ve elle değişen satırları gösterir. Son yanıtta **Dosya seçerek geri al** ile yalnızca seçtiklerini geri alabilirsin. `.env`, anahtar dosyaları ve 5 MB'tan büyük dosyalar geri alma için saklanmaz. Git'in yok saydığı dosyalar ve komutların proje dışındaki etkileri geri alınmaz.
+**Geri al** son yanıtın dosya değişikliklerini geri çevirir. Yazma kutusu boşsa son isteğin oraya geri konur; düzeltip yeniden gönderebilirsin. Fikrini değiştirirsen kartta **Yinele** değişiklikleri yeniden uygular; dosyalar bu arada elle değiştiyse dokunmaz. Daha eski bir yanıtta **Bu yanıttan öncesine dön** sonraki değişiklikleri de geri alır, konuşma kalır. Git deposu ister. Dosyalardan biri sonradan elle değiştiyse ya da commit atıldıysa hiçbirine dokunmaz ve elle değişen satırları gösterir. Son yanıtta **Dosya seçerek geri al** ile yalnızca seçtiklerini geri alabilirsin. `.env`, anahtar dosyaları ve 5 MB'tan büyük dosyalar geri alma için saklanmaz. Git'in yok saydığı dosyalar ve komutların proje dışındaki etkileri geri alınmaz.
 
 ### Skill, MCP ve tarayıcı
 
@@ -383,7 +391,9 @@ Planla modunda işlemez. Kendiliğinden verilen izinler **İzin geçmişi**'nde 
 
 **Kota ve izin geçmişi.** Denetim bölümündedir. Kota yenilenince bildirim isteyebilir, verdiğin izinleri tek düğmeyle iptal edebilirsin.
 
-**Gemini CLI ve OpenCode.** Bilgisayarda kuruluysa listede çıkar. İkisi de deneyseldir, gerçek sürümleriyle denenmedi.
+**Gemini CLI ve OpenCode.** Bilgisayarda kuruluysa listede çıkar. İkisi de deneyseldir. OpenCode 2.6.6 ile açılış, mod, model ve izin ayarı denendi, gerçek bir yanıt turu denenmedi. OpenCode 2 bütün pencereleri tek bir arka plan hizmetine bağlar. Bu hizmet Araçlar'dan önce açıldıysa sohbet açılmaz, çünkü dosya yazma ve komutlar sorulmadan yapılırdı. OpenCode pencerelerini kapatıp `opencode service stop` çalıştır ya da `~/.config/opencode/opencode.jsonc` dosyana `"permissions": [{"action": "edit", "resource": "*", "effect": "ask"}, {"action": "shell", "resource": "*", "effect": "ask"}]` ekle.
+
+**Asistan değişiminde uzun geçmiş.** Yeni asistana giden geçmiş 12 000 karakteri aşarsa son 6000 karakter olduğu gibi gider, öncesinin yerine özet geçer. Özeti, bilgisayarda yerel model varsa geçmiş dolmaya yaklaşınca arka planda o yazar; yoksa önceki isteklerin listesi gönderilir. Bulut asistanının kotası harcanmaz.
 
 Parola koruması kapalıyken sohbetler, her durumda ekler ve ekran görüntüleri `~/.config/araclar` içinde şifrelenmeden saklanır. Çöp kutusu düğmesi bir sohbeti, Ayarlar'daki düğme hepsini kalıcı olarak siler. Pencereyi kapatırsan süren yanıt bitene kadar Araçlar arka planda açık kalır, en çok bir saat bekler. Onay bekleyen iş için pencereyi yeniden aç.
 

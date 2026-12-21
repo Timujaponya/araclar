@@ -452,14 +452,16 @@ function izinKarti(oge) {
     ? h('div', { class: 'metin soluk' }, `İkili dosya · ${oge.ikili.boyut_metin} · ${oge.ikili.tur}`)
     : dosya ? (oge.fark.length ? izinFarki(oge) : farkGoster(oge)) : h('pre', { tabindex: '0' }, komut ? oge.baslik : oge.ayrinti);
   if (oge.karar !== 'bekliyor') {
-    const ad = oge.otomatik && oge.karar === 'kabul' ? 'Otomatik onaylandı' : { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
-    return h('details', { class: 'kart' }, h('summary', {}, h('strong', {}, ad), ' ', h('span', { class: 'soluk' }, oge.baslik.split('\n')[0].slice(0, 160))), icerik);
+    const ad = oge.yasak ? 'Yasak, reddedildi' : oge.kural && oge.karar === 'kabul' ? 'Kuralla izin verildi' : oge.otomatik && oge.karar === 'kabul' ? 'Otomatik onaylandı' : { kabul: dosya ? 'Onaylandı' : 'İzin verildi', ret: 'Vazgeçildi', durduruldu: 'Durduruldu' }[oge.karar];
+    const neden = oge.yasak ? `Yasak desen: ${oge.yasak}` : oge.kural ? `Proje kuralı: ${oge.kural}` : '';
+    return h('details', { class: 'kart' }, h('summary', {}, h('strong', { class: oge.yasak ? 'hata' : null }, ad), ' ', h('span', { class: 'soluk' }, oge.baslik.split('\n')[0].slice(0, 160))),
+      neden ? h('p', { class: 'metin soluk kucuk' }, neden) : null, icerik);
   }
-  const yanitla = kabul => dene(async e => {
+  const yanitla = (kabul, hep = false) => dene(async e => {
     const dugmeler = [...e.target.closest('.kart').querySelectorAll('button')], basilan = e.target.closest('button');
     for (const b of dugmeler) b.disabled = true;
     basilan?.setAttribute('aria-busy', 'true');
-    try { await iste('yanitla', { no: d.no, izin: oge.no, kabul }); } catch (hata) { for (const b of dugmeler) b.disabled = false; basilan?.removeAttribute('aria-busy'); throw hata; }
+    try { await iste('yanitla', { no: d.no, izin: oge.no, kabul, hep }); if (hep) tost(`Bu projede kural eklendi: ${oge.oneri}`); } catch (hata) { for (const b of dugmeler) b.disabled = false; basilan?.removeAttribute('aria-busy'); throw hata; }
     if (kabul) tost(dosya ? 'Değişiklik uygulandı' : komut ? 'Komut çalıştırılıyor' : 'İzin verildi');
     el('mesaj').focus();
   });
@@ -475,7 +477,9 @@ function izinKarti(oge) {
     h('div', { class: 'kart-alt' },
       komut ? h('span', { class: 'konum' }, (oge.varsayilan || !oge.klasor ? 'Proje klasörü · ' : 'Çalışma klasörü · ') + (oge.klasor || d.sohbet.yol)) : null,
       h('button', { type: 'button', class: 'dugme ana', onclick: yanitla(true) }, dosya ? 'Uygula' : komut ? 'Çalıştır' : 'İzin ver'),
-      h('button', { type: 'button', class: 'dugme', onclick: yanitla(false) }, 'Vazgeç')));
+      oge.oneri ? h('button', { type: 'button', class: 'dugme', title: `Desen: ${oge.oneri}`, onclick: yanitla(true, true) }, 'Bu projede hep izin ver') : null,
+      h('button', { type: 'button', class: 'dugme', onclick: yanitla(false) }, 'Vazgeç')),
+    oge.oneri ? h('p', { class: 'metin soluk kucuk' }, `“Hep izin ver” bu deseni kaydeder: ${oge.oneri}`) : null);
 }
 function planKarti(oge, acik) {
   return h('section', { class: 'kart acik', 'aria-label': 'Plan' }, h('div', { class: 'kart-ust' }, h('strong', {}, 'Plan')), bicimle(oge.metin),
@@ -488,8 +492,11 @@ function degisenKarti(oge, tur, son) {
   const olcut = h('select', { 'aria-label': 'İnceleme ölçütü' },
     ['Genel', 'Hata riski', 'Test kapsamı', 'Performans', 'Erişilebilirlik'].map(ad => h('option', {}, ad)));
   return h('section', { class: 'kart', 'data-atla': 'fark' }, h('div', { class: 'kart-ust' },
-    h('span', { class: 'durum' }, simge('tamam'), h('span', {}, h('strong', {}, oge.geri_alindi ? 'Geri alındı' : 'Değişti'), ' ', oge.sayi === 1 ? oge.dosyalar[0] : `${oge.sayi} dosya`)),
-    oge.geri && !oge.geri_alindi ? h('button', { type: 'button', class: 'dugme', disabled: !!canli(), onclick: dene(() => geriAl(tur.no, son)) }, son ? (oge.geri_alinan ? 'Kalanları geri al' : 'Geri al') : 'Bu yanıttan öncesine dön') : null),
+    h('span', { class: 'durum' }, simge('tamam'), h('span', {}, h('strong', {}, oge.geri_alindi ? 'Geri alındı' : 'Değişti'), ' ', oge.sayi === 1 ? oge.dosyalar[0] : `${oge.sayi} dosya`,
+      oge.bicimlenen?.length ? h('span', { class: 'soluk', title: oge.bicimlenen.join(', ') }, ` · ${oge.bicimlenen.length} ${cevir('dosya biçimlendirildi')}`) : null,
+      oge.hatalar?.length ? h('span', { class: 'sorun', title: oge.hatalar.join('\n') }, ` · ${cevir('biçimlendirilemedi')}`) : null)),
+    oge.geri && !oge.geri_alindi ? h('button', { type: 'button', class: 'dugme', disabled: !!canli(), onclick: dene(() => geriAl(tur.no, son)) }, son ? (oge.geri_alinan ? 'Kalanları geri al' : 'Geri al') : 'Bu yanıttan öncesine dön') : null,
+    oge.yinele ? h('button', { type: 'button', class: 'dugme', disabled: !!canli(), title: 'Geri almayı iptal et, değişiklikleri yeniden uygula', onclick: dene(async () => { await iste('yinele', { no: d.no, tur: tur.no }); tost('Değişiklikler yeniden uygulandı'); }) }, 'Yinele') : null),
     oge.geri && !oge.geri_alindi && son && oge.sayi > 1 && oge.sayi === oge.dosyalar.length ? dosyaSecimi(oge, tur) : null,
     oge.sayi > 1 ? h('div', { class: 'metin soluk' }, oge.dosyalar.join(', ') + (oge.sayi > oge.dosyalar.length ? ' …' : '')) : null,
     d.vscode && tur.no && !oge.geri_alindi ? h('details', { class: 'metin' }, h('summary', {}, 'VS Code’da farkı aç'),
@@ -517,8 +524,12 @@ async function geriAl(tur, son, dosyalar) {
   const elle = Object.entries(degisen).filter(([y]) => dosyalar ? dosyalar.includes(y) : !kalan.includes(y));
   if (elle.length) throw new Error('Sonradan düzenlenen dosya var, hiçbirine dokunulmadı: ' +
     elle.slice(0, 3).map(([y, s]) => `${y} (satır ${s.slice(0, 5).join(', ')}${s.length > 5 ? ' …' : ''})`).join(', ') + '. Diğer dosyaları seçerek geri alabilirsin.');
-  await iste('geri_al', { no, tur, ...(dosyalar ? { dosyalar } : {}) });
-  tost('Geri alındı');
+  const sonuc = await iste('geri_al', { no, tur, ...(dosyalar ? { dosyalar } : {}) });
+  const kutu = el('mesaj');
+  if (son && sonuc.mesaj && d.no === no && kutu && !kutu.value.trim()) {  // OpenCode'daki gibi: isteği düzenleyip yeniden göndermek için
+    kutu.value = sonuc.mesaj; kutu.dispatchEvent(new Event('input')); kutu.focus();
+    tost('Geri alındı. İsteğin yazma kutusuna kondu.');
+  } else tost('Geri alındı');
 }
 const resimler = {};
 function resimKarti(oge) {
@@ -1615,11 +1626,12 @@ function projeCiz() {
   const b = v.bilgi, yaz = async veri => { v.bilgi = await iste('proje_bilgi_yaz', { yol: v.yol, ...veri }); };
   const bilgi = bolum('Asistanlar için notlar', h('p', { class: 'soluk kucuk' }, 'Bu projede yazdığın her mesaja eklenir. Parola ve anahtar yazma.'),
     v.git ? ortakNotAlani(v) : null,
-    h('details', { open: !!(b.sabit_dosyalar.length || b.kararlar.length || b.baglantilar.length || b.terimler.length) }, h('summary', {}, 'Dosyalar, kararlar, bağlantılar ve terimler'),
+    h('details', { open: !!(b.sabit_dosyalar.length || b.kararlar.length || b.baglantilar.length || b.terimler.length || b.referanslar?.length) }, h('summary', {}, 'Dosyalar, kararlar, bağlantılar ve terimler'),
       alan('Sabit dosyalar', 'Her satıra bir dosya yolu.', b.sabit_dosyalar.join('\n'), m => yaz({ sabit_dosyalar: m.split('\n') })),
       alan('Kararlar', 'Karar: gerekçe', satirYaz(b.kararlar, 'baslik', 'gerekce'), m => yaz({ kararlar: satirlaraBol(m, 'baslik', 'gerekce').map(k => ({ ...k, tarih: v.bilgi.kararlar.find(e => e.baslik === k.baslik)?.tarih })) })),
       alan('Bağlantılar', 'Ad: adres', satirYaz(b.baglantilar, 'ad', 'url'), m => yaz({ baglantilar: satirlaraBol(m, 'ad', 'url') })),
-      alan('Terimler', 'Terim: açıklama', satirYaz(b.terimler, 'terim', 'aciklama'), m => yaz({ terimler: satirlaraBol(m, 'terim', 'aciklama') }))));
+      alan('Terimler', 'Terim: açıklama', satirYaz(b.terimler, 'terim', 'aciklama'), m => yaz({ terimler: satirlaraBol(m, 'terim', 'aciklama') })),
+      alan('Referanslar', 'ad: klasör yolu. Mesajda @ad klasörü, @ad/dosya o dosyayı ekler.', satirYaz(b.referanslar || [], 'ad', 'yol'), m => yaz({ referanslar: satirlaraBol(m, 'ad', 'yol') }))));
   const kartYap = async (kart, eylem, ek = {}) => { await iste('kart_islem', { yol: v.yol, ajan: kart, eylem, ...ek }); await projeYukle(); };
   const eski = new Map(v.eski.map(e => [e.ajan, e]));
   const HALLER = { aktif: 'sürüyor', beklemede: 'bekliyor', bitti: 'bitti' };
@@ -1645,6 +1657,7 @@ function projeCiz() {
   const temizlik = bolum('Temizlik', temizlikCiz(v));
   const raporDilim = d.peGenel?.rapor ? sayfaDilimi(d.peGenel.rapor.projeler, st.rapor, 10) : null;
   if (raporDilim) st.rapor = raporDilim.sayfa;
+  const izinKurallari = bolum('İzin kuralları', izinKurallariCiz(v));
   const tumu = bolum('Bütün projeler', h('div', { class: 'alan' },
     h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { st.rapor = 1; d.peGenel = { rapor: await iste('rapor') }; projeCiz(); }) }, 'Son 7 gün'),
     h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { d.peGenel = { pano: await iste('pano_gorunumu') }; projeCiz(); }) }, 'İş panosu')),
@@ -1669,8 +1682,33 @@ function projeCiz() {
     h('div', {}, h('span', { class: 'soluk kucuk' }, 'Son test'), sonTest),
     metrik('Açık iş', acik + ' ' + cevir('sohbet')));
   const ana = h('div', { class: 'proje-ana' }, gitBolumu, h('div', { class: 'proje-sag' }, test, bilgi));
-  kutu.replaceChildren(...[kimlikSerit, sayilar, uyariSayisi ? ozet : null, ana, !uyariSayisi ? ozet : null, plan, isler, temizlik, tumu].filter(Boolean));
+  kutu.replaceChildren(...[kimlikSerit, sayilar, uyariSayisi ? ozet : null, ana, !uyariSayisi ? ozet : null, plan, isler, izinKurallari, temizlik, tumu].filter(Boolean));
   el('govde').scrollTop = ust;
+}
+
+const KURAL_TURU = { komut: 'Komut', dosya: 'Dosya', arac: 'Araç' };
+// Projeye özel "hep izin ver" kuralları ve hiçbir asistanın aşamayacağı yasaklar (pencere/kurallar.py).
+function izinKurallariCiz(v) {
+  if (!v.kurallar) {
+    iste('izin_kurallari', { yol: v.yol }).then(k => { v.kurallar = k; if (d.pe === v) projeCiz(); }).catch(() => {});
+    return h('p', { class: 'soluk' }, 'Yükleniyor…');
+  }
+  const k = v.kurallar, yenile = async yanit => { v.kurallar = { ...k, ...yanit }; projeCiz(); };
+  const satir = (x, sil) => h('div', { class: 'is' }, h('div', {}, h('strong', {}, x.desen), h('span', { class: 'soluk' }, [cevir(KURAL_TURU[x.tur]), x.neden].filter(Boolean).join(' · '))),
+    sil ? h('button', { type: 'button', class: 'dugme', onclick: dene(sil) }, 'Kaldır') : null);
+  const tur = h('select', { 'aria-label': 'Yasak türü' }, Object.entries(KURAL_TURU).map(([a, b]) => h('option', { value: a }, b)));
+  const desen = h('input', { class: 'girdi', 'aria-label': 'Yasak deseni', placeholder: 'ör. docker * ya da secrets/*' });
+  const neden = h('input', { class: 'girdi', 'aria-label': 'Yasağın nedeni', placeholder: 'Neden (isteğe bağlı)' });
+  return [
+    h('p', { class: 'soluk kucuk' }, 'Onay kartındaki “Bu projede hep izin ver” buraya kural ekler. Eşleşen istek sorulmadan geçer; silme, proje dışı ve push gibi adımlar yine sorulur. * her şeyle eşleşir.'),
+    k.proje.length ? h('div', { class: 'liste' }, k.proje.map(x => satir(x, async () => yenile(await iste('izin_kurali_yaz', { yol: v.yol, tur: x.tur, desen: x.desen, sil: true }))))) : h('p', { class: 'soluk' }, 'Bu projede kural yok.'),
+    h('h3', {}, 'Yasaklar'),
+    h('p', { class: 'soluk kucuk' }, 'Bütün projelerde, her asistanda ve her modda sormadan reddedilir. Proje kuralı yasağı aşamaz.'),
+    k.yasaklar.length ? h('div', { class: 'liste' }, k.yasaklar.map(x => satir(x, async () => yenile(await iste('yasak_yaz', { tur: x.tur, desen: x.desen, sil: true }))))) : null,
+    h('div', { class: 'alan' }, tur, desen, neden, h('button', { type: 'button', class: 'dugme', onclick: dene(async () => {
+      yenile(await iste('yasak_yaz', { tur: tur.value, desen: desen.value, neden: neden.value }));
+    }) }, 'Yasak ekle')),
+    h('details', {}, h('summary', {}, `${k.yerlesik.length} yerleşik yasak`), h('div', { class: 'liste' }, k.yerlesik.map(x => satir(x))))];
 }
 
 function ortakNotAlani(v) {
@@ -1734,6 +1772,10 @@ function testBolumu(v) {
   return h('section', { class: 'bolum' }, h('h2', {}, 'Test komutu'), h('p', { class: 'soluk kucuk' }, 'Bir yanıt dosya değiştirince bu komut kendiliğinden çalışır, sonucu sohbetin üstünde görünür. Boş bırakırsan çalışmaz.'),
     h('div', { class: 'alan' }, komut, kaydet, calistir),
     t.ileti ? h('p', { role: 'status' }, t.ileti) : null,
+    h('label', { class: 'secenek' }, h('input', { type: 'checkbox', checked: !!v.bilgi.bicimle, onchange: dene(async e => {
+      v.bilgi = await iste('proje_bilgi_yaz', { yol, bicimle: e.target.checked });
+      tost(v.bilgi.bicimle ? 'Değişen dosyalar yanıttan sonra biçimlendirilecek' : 'Biçimlendirme kapatıldı');
+    }) }), ' ', 'Yanıttan sonra değişen dosyaları projenin biçimlendiricisiyle düzelt (Prettier, Ruff, Black, gofmt, rustfmt…)'),
     v.git ? h('details', { open: !!(v2 || t.aday) }, h('summary', {}, 'Test kalitesini ölç'),
       h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { t.kapsam = await iste('kapsam', { yol }); projeCiz(); }) }, 'Değişen satırların kapsamı'),
       v.bilgi.test_komutu ? h('button', { type: 'button', class: 'dugme', onclick: dene(async () => { t.aday = await iste('sinanabilir', { yol }); t.sinama = null; projeCiz(); }) }, 'Testler hatayı yakalıyor mu?') : null) : null,
@@ -2619,7 +2661,7 @@ function denetimCiz() {
     const dilim = sayfaDilimi(x.v.kayitlar, x.sayfa, 20);
     x.sayfa = dilim.sayfa;
     return h('div', {}, h('div', { class: 'liste' }, dilim.ogeler.map(k =>
-      satir(k.baslik, [tarih(k.zaman), asistan(k.ajan).baslik, { kabul: 'izin verildi', ret: 'reddedildi', otomatik: 'otomatik' }[k.karar] || k.karar, k.sohbet_baslik].filter(Boolean).join(' · ')))),
+      satir(k.baslik, [tarih(k.zaman), asistan(k.ajan).baslik, { kabul: 'izin verildi', ret: 'reddedildi', otomatik: 'otomatik', kural: 'kuralla', yasak: 'yasak' }[k.karar] || k.karar, k.sohbet_baslik].filter(Boolean).join(' · ')))),
       sayfalamaCubugu(dilim, s => { x.sayfa = s; ayarYenile(); }));
   }
   if (x.tur === 'hata') return sonucKutusu(JSON.stringify(x.v.rapor, null, 2), `${x.v.maskelenen} olası sır gizlendi. Paylaşmadan önce gözden geçir.`);
@@ -3327,13 +3369,23 @@ async function dosyaMenu() {
 }
 async function skillMenu() {
   if (await dosyaMenu()) return;
-  const m = el('mesaj').value.match(/^\/([\p{L}\p{N}_:-]*)$/u), sira = ++skillSira;
+  const m = el('mesaj').value.match(/^\/([\p{L}\p{N}_:./-]*)$/u), sira = ++skillSira;
   if (!m || !d.yol) { if (!el('skill-menu').hidden) menuKapat(); return; }
+  const yol = d.yol;
+  if (d.ozelKomutlar?.yol !== yol) {  // projenin .araclar/komutlar/ dosyaları; asistan değişse de aynı
+    try { d.ozelKomutlar = { yol, liste: (await iste('ozel_komutlar', { yol })).komutlar }; } catch { d.ozelKomutlar = { yol, liste: [] }; }
+    if (sira !== skillSira) return;
+  }
   if (!d.araclar) { try { await araclarYukle(); } catch { return; } if (sira !== skillSira) return; }
+  const komutlar = d.ozelKomutlar.liste.filter(k => arama(k.ad).includes(arama(m[1]))).slice(0, 15);
   const bulunan = d.araclar.skill.filter(s => (s.asistanlar[d.ajan] || 'yok') !== 'yok' && arama(s.ad).includes(arama(m[1]))).slice(0, 30);
   menuKapat();
-  if (!bulunan.length) return;
-  el('skill-menu').replaceChildren(...bulunan.map(s => menuOgesi('/' + s.ad, s.aciklama.slice(0, 90), false, () => { d.skill = s.ad; el('mesaj').value = ''; boyutla(); yazmaCiz(); el('mesaj').focus(); })));
+  if (!bulunan.length && !komutlar.length) return;
+  el('skill-menu').replaceChildren(
+    ...komutlar.map(k => menuOgesi('/' + k.ad, [cevir(k.kaynak === 'proje' ? 'Proje komutu' : 'Komut'), k.asistan ? asistan(k.asistan)?.baslik || k.asistan : '', k.aciklama].filter(Boolean).join(' · ').slice(0, 110), false, () => {
+      el('mesaj').value = `/${k.ad} `; taslakSakla(); boyutla(); el('mesaj').focus();
+    })),
+    ...bulunan.map(s => menuOgesi('/' + s.ad, s.aciklama.slice(0, 90), false, () => { d.skill = s.ad; el('mesaj').value = ''; boyutla(); yazmaCiz(); el('mesaj').focus(); })));
   el('skill-menu').hidden = false;
 }
 function projeSec(yol) {
