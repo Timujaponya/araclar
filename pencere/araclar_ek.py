@@ -13,6 +13,7 @@ import sys
 import threading
 from pathlib import Path
 
+import guncelle
 from baglanti import gizli_surec_secenekleri, kurulum_denetimi
 from pano import cekirdek
 
@@ -61,6 +62,7 @@ def bakim_ciktisi(metin, isaret):
 class AracEk:
     """Merkez'e eklenir."""
     ISLEMLER = ("bakim_liste", "bakim_calistir", "bakim_durdur", "doktor", "kurulum_bilgisi", "kurulum_gerial", "rehber",
+                "surum_kontrol", "surum_guncelle",
                 "proje_tara", "proje_gizle", "gizli_projeler", "depo_yap", "tum_kopyalar", "lazygit_ac",
                 "devir_kayitlari", "devir_mesaj", "devir_birak")
 
@@ -120,6 +122,30 @@ class AracEk:
         spec.loader.exec_module(modul)
         return modul
 
+    def surum_kontrol(self):
+        from araclar import SURUM
+        try:
+            bilgi = guncelle.kontrol(SURUM)
+        except guncelle.Hata as hata:
+            raise Hata(str(hata)) from None
+        return {"son": bilgi["son"], "yeni": bilgi["yeni"], "yerinde": guncelle.yerinde(KOK)}
+
+    def surum_guncelle(self, surum):
+        from araclar import SURUM
+        try:
+            # İstemci URL, hedef klasör veya doğrulama özeti belirleyemez.
+            bilgi = guncelle.kontrol(SURUM)
+            if bilgi["son"] != surum:
+                raise Hata("Sürüm değişti. Güncellemeleri yeniden denetle.")
+            if not guncelle.yerinde(KOK):
+                return {"dosya": guncelle.indir(bilgi, Path.home() / "Downloads")}
+            if not bilgi["yeni"]:
+                raise Hata("Araçlar güncel.")
+            guncelle.uygula(bilgi, KOK, merkez=self)
+            return {"surum": bilgi["son"]}
+        except guncelle.Hata as hata:
+            raise Hata(str(hata)) from None
+
     def kurulum_bilgisi(self):
         from araclar import SURUM  # noqa: PLC0415
         from . import isler  # noqa: PLC0415
@@ -128,9 +154,10 @@ class AracEk:
                  "yeni_surum": isler.yeni_surum(), "kurulu": False, "onceki": False, "satirlar": []}
         try:
             kur = self._kur()
-            klasor = kur.varsayilan_klasor().resolve()
-            bin_ = kur.bin_klasoru(klasor, False)
-            bilgi.update(klasor=str(klasor), kurulu=(klasor / "pano").is_dir(), onceki=(klasor / ".onceki-surum").is_dir(),
+            varsayilan = kur.varsayilan_klasor().resolve()
+            klasor = KOK if guncelle.yerinde(KOK) else varsayilan
+            bin_ = kur.bin_klasoru(klasor, klasor != varsayilan)
+            bilgi.update(klasor=str(klasor), kurulu=(klasor / "pano").is_dir(), onceki=(klasor / ".onceki-surum/araclar.py").is_file(),
                          satirlar=[{"ad": b.name, "durum": b.exists()} for b in kur.baslaticilar(bin_)]
                          + [{"ad": "PATH", "durum": kur.path_te_mi(bin_)}],
                          lazygit=kur.lazygit_durumu())
@@ -139,8 +166,16 @@ class AracEk:
         return bilgi
 
     def kurulum_gerial(self):
-        r = subprocess.run([sys.executable, str(KOK / "kur.py"), "gerial"], stdin=subprocess.DEVNULL, capture_output=True,
-                           timeout=300, env={**os.environ, "PYTHONIOENCODING": "utf-8"}, **gizli_surec_secenekleri(alt_surec=True))
+        if self.mesgul():
+            raise Hata("Güncellemeden önce çalışan görevlerin bitmesini bekle.")
+        klasor = KOK if guncelle.yerinde(KOK) else self._kur().varsayilan_klasor()
+        try:
+            with guncelle._kilit(klasor / ".guncelle.kilit"):
+                r = subprocess.run([sys.executable, str(KOK / "kur.py"), "gerial", "--klasor", str(klasor)],
+                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=300,
+                                   env={**os.environ, "PYTHONIOENCODING": "utf-8"}, **gizli_surec_secenekleri(alt_surec=True))
+        except guncelle.Hata as hata:
+            raise Hata(str(hata)) from None
         metin = (r.stdout + r.stderr).decode("utf-8", "replace").strip()
         if r.returncode:
             raise Hata(metin.splitlines()[-1] if metin else "Önceki sürüme dönülemedi.")

@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SURUM = "1.2.0"
+SURUM = "1.3.0"
 KOK = Path(__file__).resolve().parent
 SECENEKLER = {
     "1": ("Pano", "Projeler, dallar ve Git", "pano"),
@@ -139,6 +139,9 @@ def main():
     if sys.argv[1:2] in (["durum"], ["kullanim"]):
         from pencere import raporlar
         return raporlar.main(sys.argv[1], sys.argv[2:])
+    if sys.argv[1:2] == ["guncelle"]:
+        import guncelle
+        return guncelle.main(sys.argv[2:], SURUM)
     if sys.argv[1:2] == ["doktor"]:
         return doktor()
     if sys.argv[1:2] == ["baslat"]:
@@ -170,6 +173,7 @@ def main():
             print("  araclar sohbet    Sohbet penceresi (--no N veya --canli)")
             print("  araclar durum      Canlı işler, onaylar ve kota devirleri (--izle --onay --ajan --proje)")
             print("  araclar kullanim   İstek, token ve ücret özeti (--gun 7 --json)")
+            print("  araclar guncelle   Son kararlı sürümü yükle (--kontrol, --indir, --evet)")
             print("  araclar doktor    Yerel kurulum denetimi")
             print("  araclar baglanti   Asistan durumları ve canlı sohbet denemesi")
             return 0

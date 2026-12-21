@@ -29,7 +29,7 @@ PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "ekr
                   "gitislem.py", "gitekran.py", "bicim.py", "lazygit.yml", "skill.py", "skill_ekrani.py")
 BAKIM_DOSYALARI = ("__main__.py", "merkez.py", "arayuz.py", "eklentiler/pano.py", "eklentiler/devir.py", "eklentiler/sistem.py",
                    "eklentiler/kurulum.py", "eklentiler/gelistirici.py")
-KOK_DOSYALARI = ("gereksinimler.txt", "REHBER.md", "KURULUM.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py", "cli_yolu.py")
+KOK_DOSYALARI = ("gereksinimler.txt", "REHBER.md", "KURULUM.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py", "cli_yolu.py", "guncelle.py")
 ESKI_DOSYALAR = ("sohbet.py", "degisiklik.py")  # önceki sürümlerin kurduğu, artık dağıtılmayan dosyalar
 KOMUTLAR = ("araclar", "devir", "pano", "bakim")
 WINDOWS = os.name == "nt"
@@ -126,7 +126,7 @@ def onceki_surume_don(klasor: Path) -> bool:
         if (yedek / alt).is_dir():
             shutil.rmtree(klasor / alt, ignore_errors=True)
             shutil.copytree(yedek / alt, klasor / alt, ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
-    for ad in (*KOK_DOSYALARI, "kurulum.json"):
+    for ad in (*KOK_DOSYALARI, "kurulum.json", "README.md", "LICENSE", "Araclar.cmd", "Kur.cmd", "araclar.sh"):
         if (yedek / ad).is_file():
             shutil.copy2(yedek / ad, klasor / ad)
     return True
