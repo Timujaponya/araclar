@@ -8,10 +8,11 @@ alır. Hizmet Araçlar'dan önce açıldıysa buradaki "sor" kuralları uygulanm
 gerçekte uyguladığı kurallar `opencode debug agents` ile okunur. Dosya yazma veya komut sormadan yapılacaksa
 sohbet açılmaz ve kullanıcıya ne yapacağı söylenir."""
 import json
-import os
 import re
 import subprocess
 from fnmatch import fnmatchcase
+
+from cli_yolu import cli_ortami
 
 from .acp import AcpOturumu
 from . import temel
@@ -55,9 +56,10 @@ class OpenCodeOturumu(AcpOturumu):
         return {"OPENCODE_CONFIG_CONTENT": json.dumps(IZINLER_1 if self.ana_surum() == 1 else IZINLER)}
 
     def calistir(self, *arglar, ortam=None):
-        return subprocess.run([temel.calistirici(self.KOMUT), *arglar], cwd=self.kok, capture_output=True, text=True,
+        yol = temel.calistirici(self.KOMUT)
+        return subprocess.run([yol, *arglar], cwd=self.kok, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=60,
-                              env={**os.environ, **ortam} if ortam else None,
+                              env=cli_ortami(yol, ortam),
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     def ana_surum(self):

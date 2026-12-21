@@ -2,12 +2,12 @@
 
 Kartın yeri saklanmaz, sohbetinden okunur. Yalnızca "bitti" işareti ve bekleyenlerin sırası kayıtlıdır.
 Merkez'e karışım (mixin) olarak katılır."""
-import shutil
 import threading
 import time
 from pathlib import Path
 
 from asistanlar import ADAPTORLER
+from cli_yolu import cli_yolu
 
 from . import isler
 from .sohbet_ek import Hata
@@ -200,7 +200,7 @@ class GorevEk:
 
     def _ajan_uygun(self, ajan, mod):
         s = ADAPTORLER.get(ajan)
-        return bool(s and not s.YEREL and not s.DENEYSEL and mod in s.KIPLER and shutil.which(s.KOMUT)
+        return bool(s and not s.YEREL and not s.DENEYSEL and mod in s.KIPLER and cli_yolu(s.KOMUT)
                     and not self._kota_dusuk_mu(ajan, max(1, self._kota_kurali(ajan)[0])))
 
     def _uygun_ajan(self, kart, mesgul):

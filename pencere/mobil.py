@@ -79,12 +79,16 @@ def serve_baslat(program, port, bekleme=SERVE_BEKLEME):
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, encoding="utf-8", errors="replace",
                              **gizli_surec_secenekleri(alt_surec=True))
-    satirlar, bitti = [], threading.Event()
+    satirlar, bitti, hazir = [], threading.Event(), threading.Event()
 
     def oku():
         try:
-            for satir in surec.stdout:
-                satirlar.append(satir.strip())
+            # Okuyucu akışın sahibidir. Süreç bitene kadar boruyu boşalt,
+            # başlatma sonucu alındıktan sonra yeni günlük satırlarını saklama.
+            with surec.stdout as cikti:
+                for satir in cikti:
+                    if not hazir.is_set():
+                        satirlar.append(satir.strip())
         except (OSError, ValueError):
             pass
         finally:
@@ -98,6 +102,7 @@ def serve_baslat(program, port, bekleme=SERVE_BEKLEME):
                 or "proxy http" in metin:
             break
         time.sleep(0.1)
+    hazir.set()
     metin = "\n".join(satirlar)
     if surec.poll() is not None or "not enabled" in metin.lower() or ETKINLESTIR.search(metin):
         surec_bitir(surec)

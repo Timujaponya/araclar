@@ -27,7 +27,7 @@ _DURUM_ETIKET = {
 def _git(kok: Path, *arglar: str, zaman_asimi: int = 15) -> tuple[int, str, str]:
     try:
         r = subprocess.run(
-            ["git", "-C", str(kok), *arglar],
+            ["git", "-C", str(kok), "-c", "core.quotePath=false", *arglar],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=zaman_asimi, stdin=subprocess.DEVNULL, **gizli_surec_secenekleri(),
         )
@@ -122,17 +122,18 @@ def _dallar(kok: Path, aktif_dal: str, kopyalar: list[dict]) -> tuple[str, list[
 
 
 def _degisenler(kok: Path) -> list[dict]:
-    kod, cikti, _ = _git(kok, "status", "--porcelain=v1", "-uall")
+    kod, cikti, _ = _git(kok, "status", "--porcelain=v1", "-z", "-uall")
     if kod != 0:
         return []
     liste = []
-    for satir in cikti.splitlines():
+    kayitlar = iter(cikti.split("\0"))
+    for satir in kayitlar:
         if len(satir) < 4:
             continue
         x, y = satir[0], satir[1]
-        dosya = satir[3:].strip()
-        if " -> " in dosya:
-            dosya = dosya.split(" -> ", 1)[1]
+        dosya = satir[3:]
+        if x in "RC" or y in "RC":
+            next(kayitlar, None)  # -z biçiminde yeni yolun ardından eski yol gelir.
         if "U" in (x, y) or (x == "A" and y == "A") or (x == "D" and y == "D"):
             durum, hazir = "U", False
         elif x == "?" and y == "?":
@@ -165,19 +166,26 @@ def _stashler(kok: Path) -> list[dict]:
     return sonuc
 
 
-def _commitler(kok: Path, dal: str, limit: int) -> list[dict]:
-    arg = ["log", f"-n{max(1, min(int(limit or 120), 300))}",
-           "--format=COMMIT\t%H\t%h\t%an\t%ct\t%cr\t%D\t%s", "--shortstat"]
+def _commitler(kok: Path, dal: str, limit: int, dosya: str = "") -> list[dict]:
+    arg = ["log", f"-n{max(1, min(int(limit or 120), 300))}", "--topo-order",
+           "--format=COMMIT\t%H\t%h\t%an\t%ct\t%cr\t%D\t%P\t%s", "--shortstat"]
     if dal and not dal.startswith("-"):
         arg.append(dal)
+    else:
+        arg.extend(["HEAD", "--branches", "--remotes"])
+    if dosya:
+        arg.extend(["--", ":(literal)" + dosya])
     kod, cikti, _ = _git(kok, *arg)
     if kod != 0:
+        if dosya:
+            raise ValueError("Dosya geçmişi okunamadı.")
         return []
     sonuc: list[dict] = []
     mevcut: dict | None = None
     for satir in cikti.splitlines():
         if satir.startswith("COMMIT\t"):
-            p = satir.split("\t", 7)
+            p = satir.split("\t", 8)
+            ebeveyn = p[7].split() if len(p) > 7 and p[7] else []
             mevcut = {
                 "hash": p[1],
                 "kisa": p[2],
@@ -185,7 +193,9 @@ def _commitler(kok: Path, dal: str, limit: int) -> list[dict]:
                 "zaman": int(p[4]) if p[4].isdigit() else 0,
                 "tarih": p[5],
                 "dallar": [x.strip() for x in p[6].split(",") if x.strip()] if len(p) > 6 and p[6] else [],
-                "konu": p[7] if len(p) > 7 else "",
+                "ebeveynler": ebeveyn,
+                "birlestirme": len(ebeveyn) > 1,
+                "konu": p[8] if len(p) > 8 else "",
                 "dosya_sayisi": 0,
                 "eklenen": 0,
                 "silinen": 0,
@@ -207,6 +217,8 @@ def _gunluk_aktivite(kok: Path, dal: str, gun: int = 30) -> list[dict]:
     arg = ["log", f"--since={gun} days ago", "--format=%cd", "--date=short"]
     if dal and not dal.startswith("-"):
         arg.append(dal)
+    else:
+        arg.extend(["HEAD", "--branches", "--remotes"])
     kod, cikti, _ = _git(kok, *arg)
     if kod == 0:
         for s in cikti.splitlines():
@@ -220,6 +232,8 @@ def _sicak_dosyalar_ve_yazarlar(kok: Path, dal: str, gun: int = 90) -> tuple[lis
     arg = ["log", f"--since={gun} days ago", "--format=YAZAR\t%an", "--name-only"]
     if dal and not dal.startswith("-"):
         arg.append(dal)
+    else:
+        arg.extend(["HEAD", "--branches", "--remotes"])
     kod, cikti, _ = _git(kok, *arg)
     if kod != 0:
         return [], []
@@ -275,7 +289,7 @@ def analiz(kok: Path, *, dal: str = "", gun: int = 90, limit: int = 120) -> dict
     ana_dal, dallar = _dallar(kok, aktif_dal, kopyalar)
     if hedef_dal and not any(d["ad"] == hedef_dal for d in dallar):
         hedef_dal = ""
-    toplam_k, toplam_c, _ = _git(kok, "rev-list", "--count", hedef_dal or "HEAD")
+    toplam_k, toplam_c, _ = _git(kok, "rev-list", "--count", *([hedef_dal] if hedef_dal else ["HEAD", "--branches", "--remotes"]))
     toplam_commit = int(toplam_c.strip()) if toplam_k == 0 and toplam_c.strip().isdigit() else 0
 
     uzak = {"var": False, "onde": 0, "geride": 0}
@@ -358,4 +372,66 @@ def fetch_yap(kok: Path) -> dict:
     kod, _, hata = _git(kok, "fetch", "--prune", zaman_asimi=40)
     if kod != 0:
         raise RuntimeError(hata.strip() or "Fetch tamamlanamadı.")
+    return analiz(kok)
+
+
+def _dosya_yolu(kok: Path, dosya: str) -> str:
+    rel = (dosya or "").replace("\\", "/")
+    if not rel or rel.startswith("/") or ":" in rel or "\0" in rel or ".." in rel.split("/"):
+        raise ValueError("Geçersiz dosya yolu.")
+    hedef = (kok / rel).resolve()
+    if not hedef.is_relative_to(kok):
+        raise ValueError("Dosya proje klasörü dışında.")
+    return rel
+
+
+def dosya_gecmisi(kok: Path, dosya: str, dal: str = "") -> list[dict]:
+    """Seçilen yola ait son 60 commiti oku. Dosya silinmiş de olabilir."""
+    kok = Path(kok).resolve()
+    rel = _dosya_yolu(kok, dosya)
+    if dal:
+        ref = "refs/heads/" + dal
+        if _git(kok, "show-ref", "--verify", "--quiet", ref)[0]:
+            raise ValueError("Dal bulunamadı.")
+        dal = ref
+    return _commitler(kok, dal, 60, rel)
+
+
+def dosya_farki(kok: Path, dosya: str) -> dict:
+    """Çalışma ağacındaki tek bir dosyanın canlı farkını (staged + unstaged veya yeni dosya) döndürür."""
+    kok = Path(kok).resolve()
+    rel = _dosya_yolu(kok, dosya)
+    hedef = kok / rel
+    yol = ":(literal)" + rel
+    ek, ec, _ = _git(kok, "diff", "--no-color", "HEAD", "--", yol)
+    fark = ec if ek == 0 and ec.strip() else ""
+    if not fark:
+        ek2, ec2, _ = _git(kok, "diff", "--no-color", "--", yol)
+        fark = ec2 if ek2 == 0 and ec2.strip() else ""
+    if not fark and hedef.is_file() and _git(kok, "ls-files", "--error-unmatch", "--", yol)[0] == 1:
+        try:
+            ham = hedef.read_bytes()
+            if b"\x00" in ham[:4096]:
+                return {"dosya": rel, "fark": "(İkili dosya önizlenemiyor.)", "kalan": 0, "yeni": True}
+            satirlar = ham.decode("utf-8", errors="replace").splitlines()
+            fark = "\n".join("+" + s for s in satirlar[:240])
+            return {"dosya": rel, "fark": fark, "kalan": max(0, len(satirlar) - 240), "yeni": True}
+        except OSError as err:
+            raise ValueError(f"Dosya okunamadı: {err}") from err
+    satirlar = fark.splitlines()
+    return {"dosya": rel, "fark": "\n".join(satirlar[:260]), "kalan": max(0, len(satirlar) - 260), "yeni": False}
+
+
+def dal_sil(kok: Path, dal: str) -> dict:
+    """Yalnızca ana dala birleşmiş dalı güvenli biçimde (git branch -d, --force yok) siler."""
+    kok = Path(kok).resolve()
+    ad = (dal or "").strip()
+    if not ad or ad.startswith("-") or ad in ("main", "master"):
+        raise ValueError("Bu dal silinemez.")
+    aktif = _git(kok, "branch", "--show-current")[1].strip()
+    if ad == aktif:
+        raise ValueError("Aktif dal silinemez.")
+    kod, _, hata = _git(kok, "branch", "-d", ad)
+    if kod != 0:
+        raise RuntimeError(hata.strip() or f"{ad} silinemedi (dal henüz birleşmemiş olabilir).")
     return analiz(kok)

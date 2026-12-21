@@ -502,7 +502,7 @@ ARAC = Arac(
         Eylem("temizle", "Downloads (çöpe) + 7 günden eski Temp", temizle),
         Eylem("path", "ölü ve tekrar eden kullanıcı PATH girişleri (yedekli)", path),
         Eylem("baslangic", "açılışta başlayan programları aç/kapat", baslangic),
-        Eylem("wsl-kucult", "WSL/Docker sanal diskini küçült (yönetici)", wsl_kucult),
+        Eylem("wsl-kucult", "WSL/Docker sanal diskini küçült (yönetici)", wsl_kucult, pencerede=False),
         Eylem("cop", "~\\.trash'i kalıcı boşalt", cop),
     ],
     uygunluk=lambda: None if WINDOWS else "yalnızca Windows'ta (WSL'den: Windows terminalinde bakim)",

@@ -1,23 +1,20 @@
 """Ollama üzerinde yalnızca bu bilgisayara indirilmiş metin modelleri."""
 import http.client
 import json
-import os
 import re
 import socket
-from pathlib import Path
 
 from .temel import Oge, Oturum
 
 
-def komut():
-    yol = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
-    return str(yol) if os.name == "nt" and yol.is_absolute() and yol.is_file() else "ollama"
+ADRES = ("127.0.0.1", 11434)
 
 
 class Yerel(Oturum):
+    SERVIS = "ollama"
     BASLIK, KISA = "Yerel AI · Ollama", "Yerel AI"
     HARF, RENK = "Y", "#087e72"
-    KOMUT = komut()
+    KOMUT = "ollama"
     KIPLER = {"sor": "sor", "planla": "planla"}
     YEREL = DURUMSUZ = True
     baglanti = None
@@ -27,7 +24,7 @@ class Yerel(Oturum):
         pass
 
     def _oku(self, yol, veri=None):
-        bag = http.client.HTTPConnection("127.0.0.1", 11434, timeout=180 if yol == "chat" else 4)
+        bag = http.client.HTTPConnection(*ADRES, timeout=180 if yol == "chat" else 4)
         self.baglanti = bag
         try:
             bag.request("POST" if veri else "GET", "/api/" + yol, json.dumps(veri).encode() if veri else None,

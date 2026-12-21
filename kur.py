@@ -29,7 +29,7 @@ PANO_DOSYALARI = ("__main__.py", "cekirdek.py", "komutlar.py", "arayuz.py", "ekr
                   "gitislem.py", "gitekran.py", "bicim.py", "lazygit.yml", "skill.py", "skill_ekrani.py")
 BAKIM_DOSYALARI = ("__main__.py", "merkez.py", "arayuz.py", "eklentiler/pano.py", "eklentiler/devir.py", "eklentiler/sistem.py",
                    "eklentiler/kurulum.py", "eklentiler/gelistirici.py")
-KOK_DOSYALARI = ("gereksinimler.txt", "REHBER.md", "KURULUM.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py")
+KOK_DOSYALARI = ("gereksinimler.txt", "REHBER.md", "KURULUM.md", "kur.py", "araclar.py", "ortak_menu.py", "baglanti.py", "cli_yolu.py")
 ESKI_DOSYALAR = ("sohbet.py", "degisiklik.py")  # önceki sürümlerin kurduğu, artık dağıtılmayan dosyalar
 KOMUTLAR = ("araclar", "devir", "pano", "bakim")
 WINDOWS = os.name == "nt"

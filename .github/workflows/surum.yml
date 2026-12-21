@@ -24,7 +24,7 @@ jobs:
       - run: python -m py_compile araclar.py kur.py paketle.py kurulum/sihirbaz.py pencere/merkez.py pencere/git_analiz.py pencere/talimatlar.py
       - run: python araclar.py --surum
       - run: python paketle.py --hepsi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: araclar-dagitim-paketleri
           path: dist/*

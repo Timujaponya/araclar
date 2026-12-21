@@ -4,12 +4,12 @@ Olaylar: ("metin", parça), ("izin", Izin), ("plan", metin), ("kota", [Kota]), (
 Yanıtlanmadan ilerlenen izin reddedilir.
 """
 import base64
-import shutil
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from baglanti import Kanal, ozel_klasor  # noqa: F401
+from cli_yolu import calistirici
 
 MODLAR = {"planla": "Planla", "sor": "Sor", "duzenle": "Düzenlemeye izin ver", "otomatik": "Otomatik"}
 RET = "Kullanıcı reddetti. Aynı işi başka yolla deneme."
@@ -99,13 +99,6 @@ def gorsel_oku(yol):
     return f"image/{'jpeg' if uzanti == 'jpg' else uzanti}", base64.b64encode(Path(yol).read_bytes()).decode()
 
 
-def calistirici(komut):
-    yol = shutil.which(komut)
-    if not yol:
-        raise RuntimeError(f"{komut} bulunamadı. Kurulumu ve PATH ayarını kontrol et.")
-    return yol
-
-
 def yerine_koy(yol, eski, yeni, hepsi=False):
     """Dosyanın düzenleme sonrası tam metni; hesaplanamıyorsa None."""
     try:
@@ -138,7 +131,7 @@ class Oturum:
     SIRA = 100       # listelerdeki yeri; küçük olan önce
     HARF, RENK = "", "#5c616b"  # pencerede simge; harf boşsa adın ilk harfi
     DENENEN = ""     # izinlerin gerçekten sorulduğu denenen sürüm
-    KOMUT = ""       # PATH'te aranan program
+    KOMUT = ""       # CLI adı veya tam dosya yolu
     YAZMAYI_DENETLE = False  # True: asistan her yazmayı bildirir, Düzenlemeye izin ver ve Otomatik modda proje içindekiler burada kabul edilir
     KIPLER = {}      # desteklenen modlar ve asistandaki karşılıkları; yazılmayan mod kapalıdır
     SECENEKLER = {}  # asistana özel ayarlar: {"efor": Secenek(...)}

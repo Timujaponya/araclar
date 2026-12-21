@@ -3,11 +3,11 @@ hepsi bitince aynı asistan sonuçları tek özette toplar. Organizatör Planla 
 Merkez'e karışım (mixin) olarak katılır; kayıt iş planının içindedir (pencere/isplani.py)."""
 import json
 import re
-import shutil
 import time
 from pathlib import Path
 
 from asistanlar import ADAPTORLER
+from cli_yolu import cli_yolu
 
 from . import isler
 from .sohbet_ek import Hata
@@ -34,7 +34,7 @@ def parcalari_bul(metin):
 
 class OrganizatorEk:
     def _organizator_ajanlari(self):
-        return [a for a, s in ADAPTORLER.items() if not s.YEREL and not s.DENEYSEL and shutil.which(s.KOMUT)]
+        return [a for a, s in ADAPTORLER.items() if not s.YEREL and not s.DENEYSEL and cli_yolu(s.KOMUT)]
 
     def organizator_basla(self, yol, hedef, ajan, kota_onay=False, sizma_onay=False):
         hedef, kok = (hedef or "").strip(), Path(yol or "").resolve()

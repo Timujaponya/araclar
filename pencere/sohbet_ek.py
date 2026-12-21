@@ -16,6 +16,7 @@ from pathlib import Path
 
 from asistanlar import ADAPTORLER, KotaBitti, oturum_ac
 from pano import cekirdek
+from cli_yolu import cli_yolu
 
 from . import gelismis, gerial, isler, kayit, yardimci
 
@@ -184,7 +185,7 @@ class SohbetEk:
             raise Hata("Önce projeyi seçip soruyu yaz.")
         yerel_gorev = self.ayar_oku()["yerel_gorev"]
         hedefler = [a for a in (ajanlar or sorted(ADAPTORLER, key=lambda a: ADAPTORLER[a].SIRA))
-                    if a in ADAPTORLER and shutil.which(ADAPTORLER[a].KOMUT) and "planla" in ADAPTORLER[a].KIPLER
+                    if a in ADAPTORLER and cli_yolu(ADAPTORLER[a].KOMUT) and "planla" in ADAPTORLER[a].KIPLER
                     and (yerel_gorev or not ADAPTORLER[a].YEREL)]
         if len(hedefler) < 2:
             raise Hata("Karşılaştırmak için en az iki kurulu asistan gerekir.")
@@ -209,6 +210,7 @@ class SohbetEk:
         sinif = ADAPTORLER[ajan]
         oturum = None
         try:
+            self._servisi_hazirla(ajan)
             oturum = oturum_ac(ajan, kok, mod="planla", kayit=self.klasor, **self.ayar_oku()["asistan"].get(ajan, {}))
             with self.kilit:
                 is_["oturumlar"][ajan] = oturum

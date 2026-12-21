@@ -177,6 +177,8 @@ pano'nun git ekranında: üstte kırmızı "BİRLEŞTİRME SÜRÜYOR" yazar, ça
 
 Ana menüde **3** ile Bakım ve temizliği aç. Bir araç seçip Enter ile işlem listesine geç. **Salt okuma** rapor verir. **Değiştirir** dosyaları veya ayarları etkileyebilir. **Terminal** yalnızca gösterilen komutla çalışır. Esc ile araçlara, F10 ile ana menüye dön. İşlem sürerken tamamlanmasını bekle.
 
+Aynı araçlar sohbet penceresinde **Ayarlar → Bakım** bölümünde de var. Bir eylem önce yalnızca tarar ve ne yapacağını listeler; kutuları işaretleyip **Seçtiklerimi uygula** demeden hiçbir şey silinmez. WSL diskini küçültme gibi uzun süren ve yönetici isteyen eylemler yalnızca terminalde çalışır, pencere komutunu gösterir.
+
 ## Sohbet penceresi
 
 Başlat menüsünden **Araçlar**'ı aç ya da terminalde `araclar sohbet` çalıştır. Edge içinde ayrı bir uygulama penceresi açılır. İlk açılışta son projelerden birini seç ya da **Başka klasör aç** ile güvendiğin bir klasörü ekle. Sol üstteki proje seçicide ada veya klasör yoluna göre arayabilirsin.
@@ -207,6 +209,17 @@ Yerel AI, **Sor** ve **Planla** modlarında metinle çalışır. Kendisi komut �
 
 ### Sohbet ve ayarlar
 
+**Ctrl+K ile ara.** Arama kutusunda **Alt+1–6** ile sırasıyla Tümü, İşlem, Proje, Sohbet, Mesaj veya İstem filtresini seçebilirsin. Ok tuşları sonuçlarda gezinir, Enter seçileni açar. Mesajlarda arama iki karakterle başlar. Yüzde ve alt çizgi işaretleri olduğu gibi aranır. Mesaj sonucunu seçince sohbet ilgili tura kayar ve tur kısa süre vurgulanır. Bir proje seçiliyken “Dal grafiği”, “Commitler”, “Dosya geçmişi” ve “Git değişiklikleri” aramaları ilgili Git sekmesine götürür.
+
+- Yazma alanındaki **+** menüsünden dosya ekleyebilir, proje klasörünün yolunu mesaja yazabilir, **Bahsetmeler** ile dosya veya **Eylemler** ile skill seçebilirsin. Tarayıcı ayarı ve Git değişiklikleri de buradan açılır.
+- Asistan adının yanındaki oku açarak model ve destekleniyorsa düşünme düzeyini seç. Yenile düğmesi model listesini ve hesap kotalarını günceller.
+- Yazma alanındaki şerit çalışan ve onay bekleyen sohbetleri ayrı sayar. Değişen dosya kartında satır bilgisi varsa eklemeler ve silmeler görünür.
+- **Git Analizi → Dal grafiği** yüklenen geçmişi en yeniden eskiye, soldan sağa gösterir. Renkli çizgiler dalları, içi boş noktalar birleşmeleri, haleli nokta HEAD konumunu gösterir. Yazar, başlık, zaman, kısa kimlik ve satır sayılarını görmek için noktanın üzerine gel veya Tab ile grafiğe girip ok tuşlarını kullan. Noktaya tıkla ya da Enter’a bas. **Commitler** sekmesinde ilgili satır açılır. Renkli farkı inceleyebilir ve tam commit kimliğini kopyalayabilirsin. Grafiğin arama kutusunda yazar, dal, başlık veya kimlik yaz. **Birleşmeler** yalnızca birleşme noktalarını işaretler. Enter ve Shift+Enter eşleşmeler arasında gezinir. Ctrl+Enter seçili commitin ayrıntısını açar.
+- **Git Analizi → Sıcak dosyalar ve yazarlar** listesindeki **Dosya geçmişi** düğmesi, seçili daldaki o dosya yolunu etkileyen son 60 commiti gösterir. Tüm dalları da seçebilirsin. **Değişiklikler** sekmesinde izlenen bir dosyayı açınca aynı düğme görünür. Geçmişi yazar, başlık veya kimlikle süz. **Geri** ile önceki listeye dön. Dosya taşındıysa önceki yol ayrıca aranır.
+- **Proje** ekranında asistanların çalışma alanlarını ve bugünkü değişiklikleri ayrı ayrı açabilirsin. **Görevler** ekranında dağıtım bilgisini genişleterek çalışma kopyası kurallarını görebilirsin.
+- **Asistan geçmişi** listesinde kısa bir özet ve proje adı görünür. Tam klasör yolu ve kayıtlı mesajlar için **Önizle** düğmesini kullan.
+- **Araçlar** ekranında önce asistanların skill ve MCP durumlarını karşılaştırabilirsin. Adın altındaki **Açıklama** ile ayrıntıları açabilirsin.
+
 Yazma kutusundaki **@ Dosya** ile imlecin olduğu yere proje dosyası ekleyebilirsin. **/ Skill** seçili asistanın becerilerini açar. Bir beceri seçtiğinde yazdığın taslak korunur. Esc ile seçimden vazgeçebilirsin.
 
 Ayarlar’da soldaki kategoriler dar ekranda yatay kaydırılır. Arama bütün kategorilerde çalışır. Asistanlar bölümünde model, düşünme düzeyi ve kota tercihlerini asistanın altındaki oklu değerlerden değiştirebilirsin.
@@ -224,6 +237,8 @@ Kayıtlı proje varsa pencere **Genel bakış** ile açılır. Sol menüden veya
 ### Görevler ve otomatik dağıtım
 
 Sol menüden **Görevler**’i aç, **Yeni görev** ile işi yaz. İstersen asistanı da seç, seçmezsen kotası uygun ve boşta olan seçilir. İş planının parçaları da bu panoda görünür.
+
+Görevleri proje, asistan ve duruma göre birlikte süzebilirsin. **Atanmamış** henüz asistan seçilmemiş kartları, **Engel veya bağımlılık** önce başka bir işi bekleyen ya da başlatılamayan açık kartları gösterir. Başlık, açıklama, plan, proje adı veya `#42` gibi sohbet numarasıyla ara. **Temizle** bütün filtreleri kaldırır. Filtreler otomatik dağıtımı ve planın kapsamını değiştirmez.
 
 | Sütun | Anlamı |
 |---|---|
@@ -319,7 +334,11 @@ Sol alttaki **Proje** ekranı bugünkü commit sayısını, commit edilmemiş do
 - **Testler hatayı yakalıyor mu?** geçici bir kopyada seçtiğin dosyaya en çok 5 küçük hata koyar ve testleri her biri için çalıştırır. Kopyada `.git`, sanal ortam ve `node_modules` bulunmaz, testlerin bunlara ihtiyacı varsa sınama yapılamaz.
 - **Asistanlar için notlar** bölümündeki ortak not yazdıkça kaydedilir ve bu projede yazdığın her mesaja eklenir. Parola yazma.
 - **İş planı** büyük işi parçalara ayırır. Her parça kendi dalında, klasöründe ve sohbetinde ilerler, farklı projelerde olabilir. Bir parça öbürünü bekliyorsa öncekini **Bitti** yapmadan başlamaz. Parçalar kendiliğinden birleşmez.
-- **İşler** devir kartlarını, **Temizlik** yeniden üretilebilen klasörleri gösterir. Temizlikte seçtiklerin çöpe taşınır, yer `bakim sistem cop` ile açılır.
+- **İşler** devir kartlarını, **Temizlik** yeniden üretilebilen klasörleri gösterir. Süren bir işi **Devret ya da bırak** altından başka asistana devredebilir, **Bırak** ile boşa çıkarabilir (tuttuğu dosya alanları serbest kalır) ya da kapatabilirsin.
+- **Devir mesajları** asistanların birbirine bıraktığı notları gösterir; sen de bir asistana ya da hepsine not bırakabilirsin (`devir mesaj` ile aynı).
+- **Bütün projeler** bölümünde **Çalışma kopyaları** bütün projelerin worktree'lerini, **Depoları bul** bir klasörün altındaki Git depolarını (seçtiklerin projelere eklenir) gösterir. **Bu projeyi listeden gizle** dosyalara ve sohbetlere dokunmadan projeyi listeden çıkarır; **Gizli projeler** ile geri getirirsin. Git deposu olmayan klasörde **Git deposu yap** yalnızca `git init` çalıştırır.
+- Proje ekranında ve Git Analizi'nde **lazygit** düğmesi projeyi yeni bir terminalde lazygit ile açar.
+- Bu kılavuz pencerede de açılır: Ctrl+K → **Kullanım kılavuzu** ya da **Ayarlar → Sürüm ve kurulum**. Temizlikte seçtiklerin çöpe taşınır, yer `bakim sistem cop` ile açılır.
 - **Test komutu** bölümündeki **Yanıttan sonra değişen dosyaları biçimlendir** kutusu açıksa, dosya değiştiren her yanıttan sonra projenin kendi biçimlendiricisi çalışır (Prettier, Ruff, Black, gofmt, rustfmt, clang-format, dart format). Proje o aracı kullanmıyorsa, örneğin `.prettierrc` ya da `pyproject.toml`'da `[tool.ruff]` yoksa çalışmaz. **Geri al** biçimlendirmeyi de geri alır.
 - **İzin kuralları** onay kartındaki **Bu projede hep izin ver** ile kaydettiğin desenleri gösterir, **Kaldır** ile silersin. Aynı yerde **Yasaklar** var: buraya eklediğin desen (ör. `docker *`) bütün projelerde, her asistanda ve her modda sormadan reddedilir. Zorla push ve diski silen komutlar gibi birkaç yasak yerleşiktir.
 
@@ -336,7 +355,7 @@ Aynı klasöre aynı anda tek asistan yazar, Planla modu bunun dışındadır. K
 
 ### Asistanların kendi sohbetleri
 
-Sol menüden **Asistan geçmişi**'ni aç. Claude Code, Codex ve Antigravity'nin bu bilgisayarda sakladığı sohbetler en yeniden eskiye listelenir. Arama kutusu başlıkta, klasörde ve mesajların içinde arar; büyük-küçük harf ve i/ı farkı gözetmez. Asistan düğmeleriyle ya da **Yalnızca bu proje** ile daralt. **Önizle** son 40 turu gösterir.
+Sol menüden **Asistan geçmişi**'ni aç. Claude Code, Codex ve Antigravity'nin bu bilgisayarda sakladığı sohbetler en yeniden eskiye listelenir. Arama kutusu başlıkta, klasörde ve mesajların içinde arar; büyük-küçük harf ve i/ı farkı gözetmez. Asistan düğmeleriyle, proje seçiciyle ya da tarih seçiciyle daralt. Proje seçici her projede kaç sohbet bulunduğunu gösterir; ayrı çalışma kopyalarındaki sohbetler ana projeyle birlikte sayılır. Tarih seçicide **Bugün**, **Son 7 gün**, **Son 30 gün**, **Son 3 ay**, **3 aydan eski** ve **Tarih aralığı** var; aralığın iki günü de dahildir. Liste gün başlıklarıyla bölünür. **Süzgeçleri temizle** hepsini sıfırlar. Süzgeçler Araçlar açık kaldıkça korunur. **Önizle** son 40 turu gösterir.
 
 **Araçlar'a al** sohbeti mesajlarıyla birlikte Araçlar'a ekler ve klasörünü proje listesine koyar. Sohbet aynı asistan oturumuyla sürer, geçmiş yeniden gönderilmez. Alınan turlar kullanım sayımına girmez. Daha önce alınmış ya da Araçlar'da başlamış sohbette düğme **Araçlar'da aç** olur.
 
@@ -368,6 +387,8 @@ Komut, dosya ya da araç onayında **Bu projede hep izin ver** düğmesi çıkar
 
 **Ayarlar** ekranında asistanların sürümü, modeli, düşünme düzeyi ve yeni sohbetin modu var. "İzinler … sürümünde denendi" yazısı, kurulu sürümün onay davranışının henüz denenmediğini söyler.
 
+**Denetim → Kurulum sağlığı** `araclar doktor` ile aynı denetimi yapar: Python, Git, asistan komutları ve WSL. **Sürüm ve kurulum** kurulu sürümü, kurulum klasörünü, başlatıcıları ve lazygit'i gösterir; bir güncelleme sorun çıkardıysa **Önceki sürüme dön** (`kur.py gerial`) yedekteki sürümü geri getirir.
+
 **Dil.** Görünüm bölümünden arayüzü İngilizce yapabilirsin. Mesajlar, yanıtlar, dosyalar ve bazı ayrıntılı hata iletileri çevrilmez.
 
 **Parola koruması.** **Sohbetleri parolayla koru** mesajları, yanıtları, başlıkları ve taslakları şifreler. Araçlar her açılışta parola sorar. Parolayı unutursan sohbetler geri getirilemez. Ekler, ekran görüntüleri, projedeki devir kartları, proje notları, daha önce alınmış yedekler ve asistanların kendi kayıtları şifrelenmez.
@@ -376,7 +397,7 @@ Komut, dosya ya da araç onayında **Bu projede hep izin ver** düğmesi çıkar
 
 **Simge olarak çalışma (Windows).** Açarsan pencereyi kapatınca Araçlar saatin yanındaki simgede kalır. Sola tıklama pencereyi, sağa tıklama menüyü açar; **Kapat** seçildiğinde açık pencere, sunucu ve Araçlar’ın açılışta başlattığı arka plan servisleri birlikte kapanır.
 
-**Arka plan servisleri.** Araçlar açılırken isteğe bağlı arka plan servislerini (ör. kuruluysa Ollama) konsol penceresi açmadan başlatır. Başlatılamayan zorunlu olmayan servisler açılışı engellemez; üstte kapatılabilir bir uyarı bildirimi görünür.
+**Arka plan servisleri.** Araçlar açılırken isteğe bağlı arka plan servislerini (ör. kuruluysa Ollama) konsol penceresi açmadan başlatır. Ollama zaten açıksa mevcut servisi kullanır. Kapalıysa yerel bağlantıyı hazırlar ve ilk model isteğini 45 saniyeye kadar bekletir. Yavaş açılan servisi durdurmaz. **Ayarlar → Yerel AI → Bağlantıyı kontrol et** ile yeniden deneyebilirsin. Araçlar kapanırken yalnızca kendi başlattığı servisi durdurur. Başlatılamayan zorunlu olmayan servisler açılışı engellemez; üstte kapatılabilir bir uyarı bildirimi görünür.
 
 **Otomatik onay.** Ayarlar'da açarsan proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer. Aynı kural bütün sohbetlerde ve asistanlarda geçerlidir, telefondan da açıp kapatabilirsin. Şunlar yine onayını bekler ve kartta nedeni yazar:
 
@@ -413,6 +434,12 @@ Parola koruması kapalıyken sohbetler, her durumda ekler ve ekran görüntüler
 **Terminalden iş bırakma.** `araclar baslat "giriş hatasını düzelt" --ajan codex --proje .` projede bekleyen bir iş kartı açar. Asistanı çalıştırmaz, işi sohbet penceresinin ilk ekranından devralırsın.
 
 **Kurulum denetimi.** Terminalde `araclar doktor` Python, Git ve asistanların komut yollarını ve sürümlerini kontrol eder. Windows’ta ayrıca WSL durumunu sorgular. Asistanlara mesaj göndermez. Eksik bileşen varsa sonuç kodu 1 olur.
+
+**Asistan görünmüyorsa** Ayarlar → Denetim → Kurulum sağlığı bölümünde hangi dosyanın bulunduğuna ve sürüm sorgusuna bak. Yeni kurulumdan sonra Ayarlar’ı tekrar aç veya Asistan ve Model menüsündeki yenile düğmesini kullan. Araçlar terminaldeki takma adları çalıştırmaz. Masaüstü uygulamasının kullanılabilmesi için uyumlu bir CLI gerekir.
+
+Araçlar önce uygulamanın PATH listesini, Windows’ta ayrıca sistem ve kullanıcı PATH kayıtlarını ve yaygın kurulum klasörlerini tarar. Örneğin Codex için kullanıcı klasöründeki OpenAI kurulumu, npm ve Microsoft Store paketinin içindeki CLI kontrol edilir. WSL’de Linux komutları aranır. Windows ve WSL kurulumları ayrı değerlendirilir.
+
+Özel kurulum kullanıyorsan uygulamayı başlatmadan önce ilgili ortam değişkenine çalıştırılabilir dosyanın **tam yolunu** yaz. Örneğin PowerShell’de `$env:ARACLAR_CODEX_YOLU = 'D:\Araçlar\codex.cmd'` komutundan sonra aynı terminalde `araclar doktor` çalıştır. Diğer değişkenler `ARACLAR_CLAUDE_YOLU`, `ARACLAR_AGY_YOLU`, `ARACLAR_GEMINI_YOLU`, `ARACLAR_OPENCODE_YOLU` ve `ARACLAR_OLLAMA_YOLU`. Bu ayar önceliklidir. Yol geçersizse otomatik aramaya dönmek için değişkeni kaldır.
 
 **Kesintiden devam etme.** Mesaj kutusundaki metin sohbet veya yeni sohbetin proje klasörü için yerel olarak saklanır. Yazarken son değişiklik diske ulaşmadan kapanırsa o değişiklik kaybolabilir. Aynı gönderim yeniden denendiğinde sunucu istek kimliğini kontrol eder. Disk yazımı başarısız olursa **Kaydedilemeyen yanıtı kopyala** ile metni pencereyi kapatmadan al. Ayarlar’daki toplu silme onayı, çalışanlar hariç kaç proje ve sohbetin etkileneceğini gösterir.
 

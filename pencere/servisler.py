@@ -2,44 +2,51 @@
 from __future__ import annotations
 
 import http.client
+import json
 import os
 import shutil
 import subprocess
 import threading
 import time
+from concurrent.futures import Future
 
 from asistanlar import ollama
 from baglanti import gizli_surec_secenekleri
+from cli_yolu import cli_yolu
 
 from .sohbet_ek import sureci_bitir
 
-OLLAMA_ADRES = ("127.0.0.1", 11434)
+OLLAMA_ADRES = ollama.ADRES
 
 
-def ollama_acik(adres=OLLAMA_ADRES, sure: float = 1.5) -> bool:
+def ollama_acik(adres=None, sure: float = 1.5) -> bool:
     """Yerel Ollama HTTP uç noktası yanıt veriyor mu?"""
+    adres = adres or OLLAMA_ADRES
     bag = http.client.HTTPConnection(adres[0], adres[1], timeout=sure)
     try:
         bag.request("GET", "/api/tags")
         with bag.getresponse() as yanit:
-            return yanit.status == 200
-    except (OSError, http.client.HTTPException):
+            if yanit.status != 200:
+                return False
+            veri = json.load(yanit)
+            return isinstance(veri, dict) and isinstance(veri.get("models"), list)
+    except (OSError, ValueError, http.client.HTTPException):
         return False
     finally:
         bag.close()
 
 
 def _ollama_komutu() -> str | None:
-    komut = ollama.komut()
-    return komut if os.path.isabs(komut) and os.path.isfile(komut) else shutil.which(komut)
+    return cli_yolu(ollama.ADAPTOR.KOMUT)
 
 
 class ServisYoneticisi:
     """Zorunlu olmayan arka plan servislerini açılışta başlatır; başlatılamazsa uyarı üretir."""
 
-    def __init__(self, ollama_bekleme: float = 6.0):
+    def __init__(self, ollama_bekleme: float = 45.0):
         self.ollama_bekleme = ollama_bekleme
         self._kilit = threading.Lock()
+        self._baslatma: Future | None = None
         self._kapaniyor = threading.Event()
         self._surecler: dict[str, subprocess.Popen] = {}
         self._durumlar: dict[str, dict] = {}
@@ -80,46 +87,81 @@ class ServisYoneticisi:
                          "Node.js (npx) bulunamadı; ortak tarayıcı başlatılamadı.")
 
     def ollama_baslat(self) -> dict:
-        """Ollama çalışmıyorsa arka planda `ollama serve` başlatır."""
+        """Açılış, manuel deneme ve ilk model isteği aynı başlatma sonucunu bekler."""
+        with self._kilit:
+            bekleyen = self._baslatma
+            if bekleyen is None:
+                self._baslatma = Future()
+        if bekleyen is not None:
+            return bekleyen.result()
+        try:
+            sonuc = self._ollama_hazirla()
+        except Exception as hata:
+            self._baslatma.set_exception(hata)
+            raise
+        else:
+            self._baslatma.set_result(sonuc)
+            return sonuc
+        finally:
+            with self._kilit:
+                self._baslatma = None
+
+    def _ollama_hazirla(self) -> dict:
+        def durum(hal, mesaj=""):
+            return self._yaz("ollama", "Ollama", hal, mesaj)
+
         if self._kapaniyor.is_set():
-            return self._yaz("ollama", "Ollama", "kapali", "")
-        if ollama_acik():
-            return self._yaz("ollama", "Ollama", "hazir", "Çalışıyor.")
+            return durum("kapali")
+        if ollama_acik(sure=0.8):
+            with self._kilit:
+                son = self._durumlar.get("ollama")
+                if son and son["durum"] in ("hazir", "baslatildi"):
+                    return dict(son)
+            return durum("hazir", "Çalışıyor.")
         yol = _ollama_komutu()
         if not yol:
-            return self._yaz("ollama", "Ollama", "uyari",
-                             "Ollama kurulu değil; yerel AI kullanılamaz.")
-        self._yaz("ollama", "Ollama", "baslatiliyor", "Arka planda başlatılıyor…")
-        ek = (gizli_surec_secenekleri(alt_surec=True) if os.name == "nt"
-              else {"start_new_session": True})
-        try:
-            surec = subprocess.Popen([yol, "serve"], stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **ek)
-        except OSError as hata:
-            return self._yaz("ollama", "Ollama", "uyari",
-                             f"Ollama başlatılamadı: {hata}")
-        son = time.monotonic() + self.ollama_bekleme
-        while time.monotonic() < son and not self._kapaniyor.is_set():
-            if ollama_acik(sure=0.8):
-                with self._kilit:
-                    if self._kapaniyor.is_set():
-                        sureci_bitir(surec)
-                        return self._yaz("ollama", "Ollama", "kapali", "")
-                    eski = self._surecler.pop("ollama", None)
+            return durum("uyari", "Ollama kurulu değil; yerel AI kullanılamaz.")
+        durum("baslatiliyor", "Arka planda başlatılıyor…")
+        with self._kilit:
+            surec = self._surecler.get("ollama")
+        if not surec or surec.poll() is not None:
+            if self._kapaniyor.is_set():
+                return durum("kapali")
+            ek = (gizli_surec_secenekleri(alt_surec=True) if os.name == "nt"
+                  else {"start_new_session": True})
+            # Yalnızca başlattığımız süreç, adaptörün kullandığı yerel adreste dinlesin.
+            ortam = {**os.environ, "OLLAMA_HOST": f"{OLLAMA_ADRES[0]}:{OLLAMA_ADRES[1]}"}
+            try:
+                surec = subprocess.Popen([yol, "serve"], stdin=subprocess.DEVNULL, env=ortam,
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **ek)
+            except OSError as hata:
+                return durum("uyari", f"Ollama başlatılamadı: {hata}")
+            with self._kilit:
+                kapaniyor = self._kapaniyor.is_set()
+                if not kapaniyor:
                     self._surecler["ollama"] = surec
-                if eski and eski is not surec:
-                    sureci_bitir(eski)
-                return self._yaz("ollama", "Ollama", "baslatildi", "Arka planda başlatıldı.")
-            if surec.poll() is not None:
-                break
-            time.sleep(0.25)
-        sureci_bitir(surec)
-        if self._kapaniyor.is_set():
-            return self._yaz("ollama", "Ollama", "kapali", "")
-        if ollama_acik(sure=0.8):  # başka bir süreç bu arada ayağa kaldırdıysa
-            return self._yaz("ollama", "Ollama", "hazir", "Çalışıyor.")
-        return self._yaz("ollama", "Ollama", "uyari",
-                         "Ollama arka plan servisi başlatılamadı; yerel AI kullanılamaz.")
+            if kapaniyor:
+                sureci_bitir(surec)
+                return durum("kapali")
+
+        son = time.monotonic() + self.ollama_bekleme
+        while not self._kapaniyor.is_set():
+            if ollama_acik(sure=0.8):
+                if self._kapaniyor.is_set():
+                    return durum("kapali")
+                return durum("baslatildi", "Arka planda başlatıldı.")
+            kod = surec.poll()
+            if kod is not None:
+                with self._kilit:
+                    self._surecler.pop("ollama", None)
+                if ollama_acik(sure=0.8):
+                    return durum("hazir", "Çalışıyor.")
+                return durum("uyari", f"Ollama başlatılırken kapandı (çıkış kodu {kod}).")
+            if time.monotonic() >= son:
+                # Yavaş başlayan süreci öldürme. Sonraki deneme aynı süreci kontrol eder.
+                return durum("uyari", "Ollama hâlâ hazırlanıyor. Biraz sonra bağlantıyı tekrar kontrol et.")
+            self._kapaniyor.wait(0.25)
+        return durum("kapali")
 
     def servis_baslat(self, ad: str) -> dict:
         if ad == "ollama":

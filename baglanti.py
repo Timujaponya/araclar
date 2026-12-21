@@ -12,6 +12,9 @@ import uuid
 from collections import deque
 from pathlib import Path
 
+from cli_yolu import bulunamadi, cli_ortami, cli_yolu, taramayi_yenile
+from cli_yolu import calistirici as cli_calistirici
+
 AJANLAR = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
 
 
@@ -70,11 +73,43 @@ def gizli_surec_secenekleri(alt_surec=False):
     return {"startupinfo": si, "creationflags": bayrak}
 
 
+def kurulum_denetimi():
+    """Python, Git, asistan CLI'ları ve WSL'in kurulu olup çalıştığını denetler; hiçbir asistana mesaj
+    göndermez. `araclar doktor` ve sohbet penceresi (Ayarlar → Denetim → Kurulum sağlığı) kullanır.
+    Her satır: {"ad", "komut", "yol", "bilgi", "durum": "tamam" | "hata" | "bilgi"}."""
+    from asistanlar import ADAPTORLER
+
+    taramayi_yenile()
+    sonuc = [{"ad": "Python", "komut": "python", "yol": sys.executable, "bilgi": sys.version.split()[0], "durum": "tamam"}]
+    komutlar = [("Git", "git")] + [(s.BASLIK, s.KOMUT) for s in ADAPTORLER.values()
+                                     if not s.DENEYSEL or cli_yolu(s.KOMUT)]
+    if os.name == "nt":
+        komutlar.append(("WSL", "wsl.exe"))
+    elif os.environ.get("WSL_DISTRO_NAME"):
+        sonuc.append({"ad": "WSL", "komut": "", "yol": "", "bilgi": os.environ["WSL_DISTRO_NAME"], "durum": "bilgi"})
+    for ad, komut in komutlar:
+        asistan = komut not in ("git", "wsl.exe")
+        yol = cli_yolu(komut) if asistan else shutil.which(komut)
+        satir = {"ad": ad, "komut": komut, "yol": yol or ""}
+        if not satir["yol"]:
+            sonuc.append({**satir, "bilgi": bulunamadi(komut) if asistan else f"{komut} PATH içinde bulunamadı.", "durum": "hata"})
+            continue
+        try:
+            r = subprocess.run([satir["yol"], "--status" if ad == "WSL" else "--version"],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=8,
+                               env=cli_ortami(yol) if asistan else None,
+                               **gizli_surec_secenekleri(alt_surec=True))
+            metin = (r.stdout or r.stderr).decode("utf-16-le" if ad == "WSL" and b"\0" in r.stdout else "utf-8", "replace")
+            if r.returncode or not metin.strip():
+                raise ValueError()
+            sonuc.append({**satir, "bilgi": metin.strip().splitlines()[0], "durum": "tamam"})
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            sonuc.append({**satir, "bilgi": "Denetim başarısız. Kurulumu kontrol et.", "durum": "hata"})
+    return sonuc
+
+
 def calistirici(ajan):
-    yol = shutil.which(AJANLAR[ajan])
-    if not yol:
-        raise RuntimeError(f"{ajan} bulunamadı. Kurulumu ve PATH ayarını kontrol et.")
-    return yol
+    return cli_calistirici(AJANLAR[ajan])
 
 
 class Kanal:
@@ -83,7 +118,7 @@ class Kanal:
         self.iptal = iptal
         self.surec = subprocess.Popen(komut, cwd=kok, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
-                                      env={**os.environ, **ortam} if ortam else None,
+                                      env=cli_ortami(komut[0], ortam),
                                       **gizli_surec_secenekleri(alt_surec=True))
         self.kuyruk = queue.Queue()
         self.sira = 0
@@ -254,7 +289,7 @@ def akis(ajan, kok, mesaj, model=None, iptal=None):
 def durum(ajan, kok, bildir=print):
     yol = calistirici(ajan)
     def al(*args):
-        r = subprocess.run([yol, *args], cwd=kok, capture_output=True, text=True,
+        r = subprocess.run([yol, *args], cwd=kok, env=cli_ortami(yol), capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=25,
                            **gizli_surec_secenekleri(alt_surec=True))
         if r.returncode:

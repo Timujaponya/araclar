@@ -1,20 +1,22 @@
 """Asistanların kendi sohbet geçmişi (Claude Code, Codex, Antigravity ...): tarama, önizleme ve Araçlar'a alma.
 Biçimleri adaptörler bilir; burası yalnızca ortak sözleşmeyi (Oturum.gecmis_*) kullanır. Merkez'e karışım olarak katılır."""
 import json
+import math
 import os
-import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from asistanlar import ADAPTORLER
 from asistanlar.temel import eslesir
+from cli_yolu import cli_yolu
 
 from .sohbet_ek import Hata
 
 SINIR = 300          # listede en çok bu kadar sohbet
 ONIZLEME_TURU = 40   # önizlemede son bu kadar tur
 ONIZLEME_METNI = 4000
+PROJE_SINIRI = 40    # proje seçicide en çok bu kadar klasör
 
 
 def _normal_yol(yol):
@@ -24,16 +26,61 @@ def _normal_yol(yol):
         return ""
 
 
+def _icinde(a, b):
+    """Normalleşmiş a yolu b'nin kendisi ya da altı mı?"""
+    return bool(a and b) and (a == b or a.startswith(b.rstrip(os.sep) + os.sep))
+
+
 def ayni_yer(klasor, proje):
     """Sohbetin klasörü proje ya da projenin içindeki bir klasör (ör. ayrı çalışma kopyası) mi?"""
-    a, b = _normal_yol(klasor), _normal_yol(proje)
-    return bool(a and b) and (a == b or a.startswith(b.rstrip(os.sep) + os.sep))
+    return _icinde(_normal_yol(klasor), _normal_yol(proje))
+
+
+def _zaman(deger, ileti):
+    """İstekten gelen saniye cinsinden zaman; boşsa None."""
+    if deger is None or deger == "":
+        return None
+    try:
+        sayi = float(deger)
+    except (TypeError, ValueError):
+        raise Hata(ileti) from None
+    if not math.isfinite(sayi):
+        raise Hata(ileti)
+    return sayi
+
+
+def zamanda(zaman, baslangic=None, bitis=None):
+    """Sohbetin zamanı [baslangic, bitis) aralığında mı? Süzgeç yoksa zamanı bilinmeyenler de sayılır."""
+    if baslangic is None and bitis is None:
+        return True
+    if not zaman:
+        return False
+    return (baslangic is None or zaman >= baslangic) and (bitis is None or zaman < bitis)
+
+
+def proje_gruplari(klasorler, projeler):
+    """Sohbet klasörlerini bilinen projelere (en uzun eşleşen) ya da kendi klasörlerine toplar.
+    Dönen liste: [{"yol", "ad", "sayi"}], en çok sohbeti olan önce."""
+    bilinen = sorted(((_normal_yol(p["yol"]), p) for p in projeler if p.get("yol")), key=lambda x: len(x[0]), reverse=True)
+    gruplar = {}
+    for klasor in klasorler:
+        n = _normal_yol(klasor) if klasor else ""
+        if not n:
+            continue
+        anahtar, yol, ad = n, klasor, None
+        for b, p in bilinen:
+            if _icinde(n, b):
+                anahtar, yol, ad = b, p["yol"], p.get("ad")
+                break
+        g = gruplar.setdefault(anahtar, {"yol": yol, "ad": ad or Path(yol).name or yol, "sayi": 0})
+        g["sayi"] += 1
+    return sorted(gruplar.values(), key=lambda g: (-g["sayi"], g["ad"].lower()))
 
 
 def okunan_asistanlar(ajan=None):
     """Geçmişi okunabilen ve bu bilgisayarda kurulu asistanlar."""
     return [a for a, s in sorted(ADAPTORLER.items(), key=lambda k: (k[1].SIRA, k[0]))
-            if s.gecmis_okunur() and (not ajan or a == ajan) and shutil.which(s.KOMUT)]
+            if s.gecmis_okunur() and (not ajan or a == ajan) and cli_yolu(s.KOMUT)]
 
 
 class DisGecmisEk:
@@ -52,12 +99,15 @@ class DisGecmisEk:
                 sonuc.setdefault((dis.get("ajan"), dis.get("kimlik")), r["id"])
         return sonuc
 
-    def dis_sohbetler(self, ara="", ajan=None, yol=None):
-        """Asistanların kendi kayıtlarındaki sohbetler; en yeni önce."""
+    def dis_sohbetler(self, ara="", ajan=None, yol=None, baslangic=None, bitis=None):
+        """Asistanların kendi kayıtlarındaki sohbetler; en yeni önce.
+        baslangic/bitis saniye cinsinden [baslangic, bitis) aralığıdır. "projeler" proje süzgecinden
+        önceki eşleşmeleri projelere göre sayar; seçici her projenin kaç sohbeti olduğunu gösterir."""
         adaylar = okunan_asistanlar(ajan)
+        baslangic, bitis = _zaman(baslangic, "Başlangıç tarihi geçersiz."), _zaman(bitis, "Bitiş tarihi geçersiz.")
 
         def tara(a):
-            return [o for o in ADAPTORLER[a].gecmis_listesi() if (not yol or ayni_yer(o.klasor, yol)) and eslesir(o, ara)]
+            return [o for o in ADAPTORLER[a].gecmis_listesi() if zamanda(o.zaman, baslangic, bitis) and eslesir(o, ara)]
 
         bulunan, hatalar = [], {}
         with ThreadPoolExecutor(max_workers=max(1, len(adaylar))) as havuz:
@@ -69,9 +119,12 @@ class DisGecmisEk:
                     hatalar[a] = str(hata) or type(hata).__name__
         with self.kilit:
             alinan = self._alinan_dis()
+        projeler = proje_gruplari([o.klasor for _, o in bulunan], self.projeler())[:PROJE_SINIRI]
+        if yol:
+            bulunan = [(a, o) for a, o in bulunan if ayni_yer(o.klasor, yol)]
         bulunan.sort(key=lambda b: b[1].zaman or 0, reverse=True)
         return {"asistanlar": [{"ad": a, "baslik": ADAPTORLER[a].BASLIK} for a in okunan_asistanlar()],
-                "toplam": len(bulunan), "hatalar": hatalar,
+                "toplam": len(bulunan), "hatalar": hatalar, "projeler": projeler,
                 "sohbetler": [{"ajan": a, "kimlik": o.kimlik, "baslik": o.baslik, "klasor": o.klasor, "zaman": o.zaman,
                                "onizleme": o.onizleme, "sohbet": alinan.get((a, o.kimlik))} for a, o in bulunan[:SINIR]]}
 

@@ -35,6 +35,7 @@ BURASI = Path(__file__).resolve().parent
 KOK = BURASI.parent  # depoda ve kurulumda aynı düzen: <kök>/{bakim,pano,devir}
 WINDOWS = os.name == "nt"
 YERLESIK = ("liste", "kapat", "ac", "yeni", "ayar", "yardim")
+PENCERE_ISARETI = "@@bakim-soru@@ "  # sohbet penceresinin aradığı satır başı
 
 
 class Hata(Exception):
@@ -53,6 +54,21 @@ class Baglam:
     def __post_init__(self):
         if self.etkilesimli is None:
             self.etkilesimli = sys.stdin is not None and sys.stdin.isatty()
+        # Sohbet penceresi eylemi alt süreçte çalıştırır: sorular işaretli satırla bildirilir, verilen
+        # yanıtlar BAKIM_YANIT'tan soru metniyle eşlenir. Yanıtı olmayan soru "hayır / hiçbiri" sayılır.
+        self.pencere = os.environ.get("BAKIM_PENCERE") == "1"
+        try:
+            self._yanitlar = list(json.loads(os.environ.get("BAKIM_YANIT") or "[]")) if self.pencere else []
+        except (ValueError, TypeError):
+            self._yanitlar = []
+
+    def _pencere_sor(self, veri: dict):
+        """Pencere kipinde soruyu bildirir ve aynı metinli sorunun yanıtını (yoksa None) döndürür. Yanıtlar
+        sırayla değil soru metniyle eşlenir: yeniden çalıştırmada bir soru çıkmazsa ötekiler kaymaz."""
+        i = next((i for i, y in enumerate(self._yanitlar) if isinstance(y, dict) and y.get("soru") == veri["soru"]), None)
+        yanit = self._yanitlar.pop(i).get("yanit") if i is not None else None
+        print(PENCERE_ISARETI + json.dumps({**veri, "yanitlandi": i is not None}, ensure_ascii=False), flush=True)
+        return yanit
 
     def baslik(self, metin: str) -> None:
         print(f"\n== {metin} ==")
@@ -68,6 +84,8 @@ class Baglam:
     def onay(self, soru: str) -> bool:
         if self.evet:
             return True
+        if self.pencere:
+            return self._pencere_sor({"tur": "onay", "soru": soru}) is True
         if not self.etkilesimli:
             print(f"{soru} → atlandı (etkileşimsiz çalıştırmada --evet ver)")
             return False
@@ -77,6 +95,10 @@ class Baglam:
         """Numaralı listeden seçim. --evet: hepsi. Boş cevap: hiçbiri."""
         if not ogeler:
             return []
+        if self.pencere and not self.evet:
+            yanit = self._pencere_sor({"tur": "sec", "soru": soru, "ogeler": list(ogeler)})
+            secilen = set(yanit) if isinstance(yanit, list) else set()
+            return [i for i, o in enumerate(ogeler) if o in secilen]  # yeniden taramada sıra kayabilir: metinle eşle
         for i, o in enumerate(ogeler, 1):
             print(f"  {i:>2}) {o}")
         if self.evet:
@@ -119,6 +141,7 @@ class Eylem:
     calistir: Callable[[Baglam], int | None]
     yazar: bool = True  # bir şeyi değiştirebilir mi (durum raporları False)
     yalniz_komut: bool = False  # arayüzden değil, yalnızca komut satırından (ör. kendi kurulumunu silen)
+    pencerede: bool = True  # sohbet penceresinden çalıştırılabilir mi (uzun süren, yönetici isteyenler değil)
 
 
 @dataclass

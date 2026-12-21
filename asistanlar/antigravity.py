@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from baglanti import gizli_surec_secenekleri
+from cli_yolu import cli_ortami
 
 from .acp import AcpOturumu
 from .temel import RISKLI_KOMUTLAR, DisSohbet, Izin, Kota, altinda, calistirici, ozel_klasor, yerine_koy
@@ -256,7 +257,8 @@ class AntigravityOturumu(AcpOturumu):
 
     def kota_oku(self):
         """Akışta bildirilmez; ayrıca sorulur. Grup adı model ailesidir."""
-        r = subprocess.run([calistirici(self.KOMUT), "usage", "--json"], capture_output=True, text=True,
+        yol = calistirici(self.KOMUT)
+        r = subprocess.run([yol, "usage", "--json"], env=cli_ortami(yol), capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=25, stdin=subprocess.DEVNULL,
                            **gizli_surec_secenekleri(alt_surec=True))
         if r.returncode:

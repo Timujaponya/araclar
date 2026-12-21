@@ -43,6 +43,14 @@
 <symbol id="i-kopyala" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
 <symbol id="i-kenar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
 <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 4-3 5.5-9.5 5.5"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M8 4h8l-1 6 3 3H6l3-3z"/></symbol>
+<symbol id="i-kisayol" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h4M18 13h.01"/></symbol>
+<symbol id="i-ek" viewBox="0 0 24 24"><path d="m21.44 11.05-8.49 8.49a6 6 0 0 1-8.49-8.49l8.49-8.49a4 4 0 1 1 5.66 5.66l-8.49 8.49a2 2 0 0 1-2.83-2.83l7.78-7.78"/></symbol>
+<symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+<symbol id="i-eylem" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m9 15 6-6"/></symbol>
+<symbol id="i-tarayici" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="i-hiz" viewBox="0 0 24 24"><path d="M4.5 16.5a9 9 0 1 1 15 0"/><path d="m12 14 4-4"/><circle cx="12" cy="14" r="1.5"/></symbol>
+<symbol id="i-yenile" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 4v4.5h-4.5"/></symbol>
 </svg>
 <nav id="yan" aria-label="Sohbetler">
 <div class="yan-baslik">
@@ -111,6 +119,7 @@
 <form id="yazma" autocomplete="off" hidden>
 <section id="hata-ozeti" class="kart" aria-label="Son test veya derleme hatası" hidden></section>
 <section id="soru" class="kart acik" aria-label="Onay gerekiyor" hidden></section>
+<button type="button" id="calisan-serit" class="calisan-serit" hidden></button>
 <div class="kutu">
 <div class="yazma-ust">
 <button type="button" id="dosya-kisayol" class="yazma-kisayol"><span aria-hidden="true">@</span>Dosya</button>
@@ -118,14 +127,15 @@
 <span id="yazma-hal" role="status" hidden></span>
 </div>
 <div id="skill-menu" class="menu" hidden></div>
-<div id="ajan-menu" class="menu" hidden></div><div id="mod-menu" class="menu" hidden></div>
+<div id="baglam-menu" class="menu baglam-menu" hidden></div>
+<div id="ajan-menu" class="menu ajan-menu-kart" hidden></div><div id="mod-menu" class="menu" hidden></div>
 <p id="bilgi" role="status" hidden></p>
 <div id="ekler" class="ekler" role="group" aria-label="Ekler" hidden></div>
 <button type="button" id="alinti" class="dugme" hidden>Seçimi alıntıla</button>
 <label for="mesaj" class="gizli">Mesaj</label>
 <textarea id="mesaj" rows="1"></textarea>
 <div class="alt">
-<button type="button" id="ekle" class="simge" aria-label="Dosya ekle" title="Dosya ya da görsel ekle. Sürükleyip bırakabilir veya yapıştırabilirsin."><svg aria-hidden="true"><use href="#i-arti"/></svg></button>
+<button type="button" id="ekle" class="simge" aria-haspopup="true" aria-expanded="false" aria-label="Bağlam ekle" title="Bağlam ekle: dosya, klasör, bahsetme, skill veya tarayıcı"><svg aria-hidden="true"><use href="#i-arti"/></svg></button>
 <button type="button" id="ajan" class="secici" aria-haspopup="true" aria-expanded="false"></button>
 <button type="button" id="mod" class="secici" aria-haspopup="true" aria-expanded="false"></button>
 <input type="file" id="ek-sec" multiple hidden>
@@ -143,10 +153,13 @@
 <input id="arama" autofocus autocomplete="off" role="combobox" aria-label="İşlem, proje veya sohbet ara" placeholder="İşlem, proje veya sohbet ara" aria-controls="sonuclar" aria-expanded="true" aria-autocomplete="list">
 <button type="button" id="ara-kapat" class="dugme" aria-label="Aramayı kapat">Esc</button>
 </div>
+<div id="arama-turleri" role="group" aria-label="Sonuç türü"></div>
 <div id="sonuclar" role="listbox" aria-label="Arama sonuçları"></div>
 <p id="bulunamadi" role="status" hidden>Sonuç bulunamadı. Daha kısa bir ifade dene.</p>
 </dialog>
 <dialog id="ayar-pencere" class="ayar-modal" closedby="any" aria-label="Ayarlar"><div id="ayar-icerik" class="ayar-modal-icerik"></div></dialog>
+<dialog id="onay-modal" class="onay-modal" closedby="any" aria-label="Onay"></dialog>
+<dialog id="kisayollar-modal" class="kisayollar-modal" closedby="any" aria-label="Klavye kısayolları"></dialog>
 <div id="bildirimler" class="bildirimler" popover="manual" aria-live="polite" aria-label="Bildirimler"></div>
 </body>
 </html>

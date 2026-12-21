@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SURUM = "1.1.0"
+SURUM = "1.2.0"
 KOK = Path(__file__).resolve().parent
 SECENEKLER = {
     "1": ("Pano", "Projeler, dallar ve Git", "pano"),
@@ -79,35 +79,13 @@ def konsolsuz():
 
 def doktor():
     """Kurulumu yerel olarak denetler, hiçbir asistana mesaj göndermez."""
-    import shutil
-    from asistanlar import ADAPTORLER
+    from baglanti import kurulum_denetimi
 
-    print(f"Python {sys.version.split()[0]} · {sys.executable}")
-    hatalar = []
-    komutlar = [("Git", "git")] + [(s.BASLIK, s.KOMUT) for s in ADAPTORLER.values()
-                                     if not s.DENEYSEL or shutil.which(s.KOMUT)]
-    if os.name == "nt":
-        komutlar.append(("WSL", "wsl.exe"))
-    elif os.environ.get("WSL_DISTRO_NAME"):
-        print("WSL · " + os.environ["WSL_DISTRO_NAME"])
-    for ad, komut in komutlar:
-        yol = shutil.which(komut)
-        if not yol:
-            print(f"{ad} · {komut} PATH içinde bulunamadı.")
-            hatalar.append(ad)
-            continue
-        try:
-            from baglanti import gizli_surec_secenekleri
-            r = subprocess.run([yol, "--status" if ad == "WSL" else "--version"],
-                               stdin=subprocess.DEVNULL, capture_output=True, timeout=8,
-                               **gizli_surec_secenekleri(alt_surec=True))
-            metin = (r.stdout or r.stderr).decode("utf-16-le" if ad == "WSL" and b"\0" in r.stdout else "utf-8", "replace")
-            if r.returncode or not metin.strip():
-                raise ValueError()
-            print(f"{ad} · {metin.strip().splitlines()[0]} · {yol}")
-        except (OSError, subprocess.TimeoutExpired, ValueError):
-            hatalar.append(ad)
-            print(f"{ad} · Denetim başarısız. Kurulumu kontrol et. {yol}")
+    hatalar = 0
+    for x in kurulum_denetimi():
+        print(f"{x['ad']} · {x['bilgi']}" + (f" · {x['yol']}" if x["yol"] and x["durum"] == "tamam" else
+                                             f" {x['yol']}" if x["yol"] else ""))
+        hatalar += x["durum"] == "hata"
     return int(bool(hatalar))
 
 

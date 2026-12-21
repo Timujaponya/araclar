@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "araclar"
-version = "1.1.0"
+version = "1.2.0"
 description = "Claude Code, Codex, Antigravity ve Ollama için yerel sohbet penceresi, Git panosu, Skill yöneticisi, iş devri ve bakım merkezi."
 readme = "README.md"
 license = { text = "MIT" }
@@ -37,7 +37,7 @@ bakim = "araclar:bakim_main"
 devir = "devir.devir:main"
 
 [tool.setuptools]
-py-modules = ["araclar", "baglanti", "ortak_menu", "kur"]
+py-modules = ["araclar", "baglanti", "cli_yolu", "ortak_menu", "kur"]
 packages = ["asistanlar", "bakim", "bakim.eklentiler", "devir", "kurulum", "pano", "pencere"]
 include-package-data = true
 
