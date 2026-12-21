@@ -387,7 +387,7 @@ Komut, dosya ya da araç onayında **Bu projede hep izin ver** düğmesi çıkar
 
 **Ayarlar** ekranında asistanların sürümü, modeli, düşünme düzeyi ve yeni sohbetin modu var. "İzinler … sürümünde denendi" yazısı, kurulu sürümün onay davranışının henüz denenmediğini söyler.
 
-**Denetim → Kurulum sağlığı** `araclar doktor` ile aynı denetimi yapar: Python, Git, asistan komutları ve WSL. **Sürüm ve kurulum** kurulu sürümü, kurulum klasörünü, başlatıcıları ve lazygit'i gösterir; bir güncelleme sorun çıkardıysa **Önceki sürüme dön** (`kur.py gerial`) yedekteki sürümü geri getirir.
+**Denetim → Kurulum sağlığı** `araclar doktor` ile aynı denetimi yapar: Python, Git, asistan komutları ve WSL. **Sürüm ve kurulum → Güncellemeleri denetle** ile GitHub’daki son kararlı sürüme bak. **İndir ve güncelle** ile kurduktan sonra Araçlar’ı yeniden aç. Aynı bölüm kurulu sürümü, kurulum klasörünü, başlatıcıları ve lazygit'i gösterir; bir güncelleme sorun çıkardıysa **Önceki sürüme dön** (`kur.py gerial`) yedekteki sürümü geri getirir.
 
 **Dil.** Görünüm bölümünden arayüzü İngilizce yapabilirsin. Mesajlar, yanıtlar, dosyalar ve bazı ayrıntılı hata iletileri çevrilmez.
 
@@ -534,7 +534,7 @@ Uzaktaki değişiklikleri görmek için `f` (fetch): uzak depoları okur, yerel 
 | Temizlikte "Windows git'i açmış" | O worktree'yi Windows terminalindeki panodan temizle (WSL'nin git'i Windows yollarını çözemez) |
 | fetch "başarısız" | Uzak depo parola istiyor olabilir; bir kez lazygit'te `p` ile çek ya da kimlik bilgisini kaydet |
 | Liste bozuldu | `pano ayar` dosyanın yerini söyler; JSON'u düzelt ya da sil ve projeleri yeniden ekle |
-| Araçları güncellemek | araclar klasöründe `git pull` (varsa), sonra `python kur.py yukle` (WSL'de `python3`) |
+| Araçları güncellemek | araclar klasöründe `python araclar.py guncelle` veya terminalde `araclar guncelle` (yalnızca denetlemek için `--kontrol`) |
 
 ## Hesap kotaları ve genel bakış
 

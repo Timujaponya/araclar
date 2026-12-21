@@ -2680,6 +2680,41 @@ function bakimBolumu() {
 }
 
 // Sürüm ve kurulum (kur.py durum / gerial)
+function guncellemeKutusu() {
+  const g = d.guncelleme ||= {};
+  const denetle = async () => {
+    g.islem = 'GitHub kontrol ediliyor…'; g.hata = ''; g.bilgi = null; g.dosya = '';
+    ayarYenile();
+    try { g.bilgi = await iste('surum_kontrol'); }
+    catch (e) { g.hata = e.message; }
+    finally { g.islem = ''; ayarYenile(); }
+  };
+  const b = g.bilgi;
+  const uygula = async () => {
+    if (b.yerinde && !await onayla('Araçlar v' + b.son + ' yüklensin mi? Mevcut sürüm yedeklenecek. Sonrasında uygulamayı yeniden aç.', { onay: 'Güncelle' })) return;
+    g.islem = b.yerinde ? 'İndiriliyor, doğrulanıyor ve yükleniyor…' : 'ZIP indiriliyor ve doğrulanıyor…';
+    g.hata = ''; ayarYenile();
+    try {
+      const sonuc = await iste('surum_guncelle', { surum: b.son });
+      if (sonuc.dosya) g.dosya = sonuc.dosya;
+      else { g.yuklendi = sonuc.surum; d.kurulum = null; }
+    } catch (e) { g.hata = e.message; }
+    finally { g.islem = ''; ayarYenile(); }
+  };
+  const metin = g.yuklendi ? 'Araçlar v' + g.yuklendi + ' yüklendi. Yeni sürümü kullanmak için Araçlar’ı yeniden aç.' :
+    g.islem || g.hata || (g.dosya ? 'ZIP doğrulandı ve kaydedildi.' : !b ? 'Son kararlı sürüm GitHub’dan kontrol edilir.' :
+      b.yeni ? 'Yeni sürüm var · v' + b.son : 'Araçlar güncel.');
+  return h('div', { class: 'ayar-liste' }, h('div', { class: 'ayar-satir dikey' },
+    h('strong', {}, 'Güncellemeler'),
+    h('span', { role: 'status', class: g.hata ? 'sorun' : 'soluk' }, metin),
+    g.dosya && h('code', { style: 'overflow-wrap:anywhere' }, ham(g.dosya)),
+    b && !b.yerinde && !g.dosya && h('small', { class: 'soluk' }, 'Bu kopyayı değiştirmeden ZIP’i İndirilenler klasörüne alabilirsin.'),
+    !g.yuklendi && h('div', { class: 'alan' },
+      h('button', { type: 'button', class: 'dugme', disabled: !!g.islem, onclick: denetle }, 'Güncellemeleri denetle'),
+      b && (b.yeni || !b.yerinde) && !g.dosya && h('button', { type: 'button', class: 'dugme ana', disabled: !!g.islem, onclick: uygula },
+        b.yerinde ? 'İndir ve güncelle' : 'ZIP indir'))));
+}
+
 function kurulumBolumu() {
   const k = d.kurulum;
   if (!k && !d.kurulumYukleniyor) {
@@ -2691,6 +2726,7 @@ function kurulumBolumu() {
   const ic = [];
   if (!k) ic.push(iskelet(['kisa'], ['orta']));
   else {
+    ic.push(guncellemeKutusu());
     if (k.yeni_surum) ic.push(h('p', { class: 'sorun kucuk' }, ham(k.yeni_surum)));
     if (k.surum) ic.push(h('div', { class: 'ayar-liste' },
       satir('Sürüm', ham('v' + k.surum)),
@@ -2703,11 +2739,11 @@ function kurulumBolumu() {
   }
   ic.push(h('div', { class: 'alan' },
     h('button', { type: 'button', class: 'dugme', onclick: rehberAc }, 'Kullanım kılavuzu'),
-    h('button', { type: 'button', class: 'dugme', disabled: !k?.onceki, title: k?.onceki ? null : cevir('Önceki sürüm yedeği yok'), onclick: dene(async () => {
+    h('button', { type: 'button', class: 'dugme', disabled: !k?.onceki || !!d.guncelleme?.islem, title: k?.onceki ? null : cevir('Önceki sürüm yedeği yok'), onclick: dene(async () => {
       if (!(await onayla('Bir önceki çalışan sürüme dönülsün mü? Sohbetler ve ayarlar kalır. Ardından Araçlar\'ı kapatıp yeniden aç.'))) return;
-      const y = await iste('kurulum_gerial'); d.kurulum = null; tost(y.metin || cevir('Önceki sürüme dönüldü. Araçlar\'ı yeniden aç.')); ayarYenile();
+      const y = await iste('kurulum_gerial'); d.kurulum = null; d.guncelleme = null; tost(y.metin || cevir('Önceki sürüme dönüldü. Araçlar\'ı yeniden aç.')); ayarYenile();
     }) }, 'Önceki sürüme dön')),
-    h('p', { class: 'soluk kucuk' }, 'Güncellemek için kurulum sihirbazını ya da ', h('code', {}, 'python kur.py yukle'), ', kaldırmak için ', h('code', {}, 'python kur.py kaldir'), ' kullan.'));
+    h('p', { class: 'soluk kucuk' }, 'Terminalden güncellemek için ', h('code', {}, 'araclar guncelle'), ', kaldırmak için ', h('code', {}, 'python kur.py kaldir'), ' kullan.'));
   return h('section', { class: 'bolum', 'data-grup': 'Sistem' }, h('h2', {}, 'Sürüm ve kurulum'), ic);
 }
 

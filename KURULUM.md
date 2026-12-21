@@ -21,7 +21,7 @@ Bu rehber **Araçlar**'ı Windows (PowerShell, cmd, Git Bash), WSL, Linux veya m
 
 Komut satırıyla uğraşmadan görsel arayüzle kurulum yapmak için:
 
-1. [GitHub Releases](https://github.com/Timujaponya/araclar/releases) sayfasından **`Araclar-Kurulum-1.2.0.exe`** dosyasını indir.
+1. [GitHub Releases](https://github.com/Timujaponya/araclar/releases) sayfasından **`Araclar-Kurulum-1.3.0.exe`** dosyasını indir.
 2. Dosyaya çift tıkla — sihirbaz Python, Git ve lazygit durumunu otomatik kontrol eder.
 3. Kurulum klasörünü ve isteğe bağlı kısayolları seç (PATH, Başlat menüsü, Masaüstü kısayolu, Windows Terminal profili, Textual ortamı).
 4. **Kur / Güncelle** düğmesine tıkla. Kurulum bittiğinde **Araçlar'ı Aç →** düğmesiyle sohbet penceresini hemen başlatabilirsin.
@@ -34,7 +34,7 @@ Sihirbaz aynı zamanda mevcut bir kurulumu tek tıkla güncellemek ve kaldırmak
 
 Bilgisayara hiçbir şey kurmadan, PATH'e dokunmadan hemen denemek için:
 
-1. [GitHub Releases](https://github.com/Timujaponya/araclar/releases) sayfasından **`araclar-1.2.0-tasinabilir.zip`** arşivini indir ve istediğin bir klasöre çıkar.
+1. [GitHub Releases](https://github.com/Timujaponya/araclar/releases) sayfasından **`araclar-1.3.0-tasinabilir.zip`** arşivini indir ve istediğin bir klasöre çıkar.
 2. **Windows'ta:**
    - Kurulumsuz çalıştırmak için **`Araclar.cmd`** dosyasına çift tıkla (sohbet penceresi doğrudan açılır).
    - İstersen sonradan kalıcı kurulum için **`Kur.cmd`** dosyasını çalıştırabilirsin.
@@ -46,7 +46,7 @@ Bilgisayara hiçbir şey kurmadan, PATH'e dokunmadan hemen denemek için:
 > [!NOTE]
 > İndirdiğin `.exe` veya `.zip` dosyasının bütünlüğünü aynı sürümdeki `SHA256SUMS.txt` dosyasıyla doğrulayabilirsin:
 > ```powershell
-> Get-FileHash .\Araclar-Kurulum-1.2.0.exe -Algorithm SHA256
+> Get-FileHash .\Araclar-Kurulum-1.3.0.exe -Algorithm SHA256
 > ```
 
 ---
@@ -158,6 +158,22 @@ Windows ve WSL ayrı Python ortamlarıyla kurulur ancak aynı proje listesini pa
 ---
 
 ## Güncelleme, Geri Alma ve Kaldırma
+
+**Ayarlar → Sürüm ve kurulum → Güncellemeleri denetle** ile GitHub’daki son kararlı sürümü kontrol et. Yeni sürüm varsa **İndir ve güncelle** düğmesine basıp onayla. İşlerin bitmesini bekle. Güncelleme tamamlandığında Araçlar’ı tamamen kapatıp yeniden aç.
+
+Terminalden yüklemek için pencereyi kapatıp aşağıdaki komutlardan birini çalıştır.
+
+~~~sh
+araclar guncelle --kontrol  # yalnızca sürümleri karşılaştır
+araclar guncelle            # onay verdikten sonra yükle
+araclar guncelle --evet     # soru sormadan yükle
+araclar guncelle --indir    # yalnızca ZIP’i geçerli klasöre indir
+~~~
+
+Taşınabilir pakette aynı komutları paket klasöründen `python araclar.py guncelle` ile kullanabilirsin. Linux ve WSL’de `python3` kullan. Bu komutu içermeyen eski sürümlerde önce [son sürümü](https://github.com/Timujaponya/araclar/releases/latest) elle yükle.
+
+Denetim isteğin üzerine yapılır. Paket GitHub’ın bildirdiği SHA-256 özetiyle doğrulanır. Kurulum ve taşınabilir kopyalarda program dosyaları değiştirilir, geçerli sürüm `.onceki-surum` klasöründe saklanır. Sohbetler, ayarlar ve sanal ortam korunur. Git veya pip kopyasında doğrudan yükleme yerine ZIP indirme sunulur.
+
 
 - **Güncelleme:** Kurulum sihirbazında **Kur / Güncelle**'ye tıkla, tek satırlık komutu tekrar çalıştır veya kaynak klasörde `python kur.py yukle` çalıştır. Önceki çalışan sürüm otomatik olarak `.onceki-surum` altında yedeklenir.
 - **Önceki sürüme dönme:**
