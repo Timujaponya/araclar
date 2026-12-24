@@ -31,7 +31,7 @@ Birden fazla yapay zekâ kodlama asistanıyla aynı projede çalışırken yaşa
 ## Hızlı Kurulum
 
 > [!TIP]
-> **Windows'ta en kolay yol:** [v1.3.0 Releases](https://github.com/Timujaponya/araclar/releases/tag/v1.3.0) sayfasından **`Araclar-Kurulum-1.3.0.exe`** görsel kurulum sihirbazını veya kurulumsuz aç-çalıştır **`araclar-1.3.0-tasinabilir.zip`** paketini indir.
+> **Windows'ta en kolay yol:** [v1.3.1 Releases](https://github.com/Timujaponya/araclar/releases/tag/v1.3.1) sayfasından **`Araclar-Kurulum-1.3.1.exe`** görsel kurulum sihirbazını veya kurulumsuz aç-çalıştır **`araclar-1.3.1-tasinabilir.zip`** paketini indir.
 
 **Güncelleme** için `araclar guncelle` komutunu veya **Ayarlar → Sürüm ve kurulum → Güncellemeleri denetle** seçeneğini kullan. [Güncelleme ve geri alma](KURULUM.md#güncelleme-geri-alma-ve-kaldırma)
 
@@ -113,7 +113,7 @@ Güncelleme, geri alma (`kur.py gerial`), kaldırma ve tüm kurulum seçenekleri
 
 | Komut | Ne Yapar? |
 |---|---|
-| `araclar` | Proje özetini ve ana menüyü açar (`--metin`, `--surum`) |
+| `araclar` | Proje özetini ve ana menüyü açar (`--metin`, `--surum`, `--help`) |
 | `araclar sohbet` | Masaüstü sohbet penceresini açar (`--canli`, `--guvenli`, `--no N`) |
 | `araclar doktor` | Kurulum, Python, Git ve asistan CLI sağlığını kontrol eder |
 | `araclar baglanti` | Yerel asistan istemcilerinin bağlantısını sınar |
@@ -137,6 +137,7 @@ Güncelleme, geri alma (`kur.py gerial`), kaldırma ve tüm kurulum seçenekleri
 
 - **Yalnızca yerel sunucu:** Web arayüzü yalnızca `127.0.0.1` üzerinde rastgele port ve tek kullanımlık oturum anahtarıyla çalışır.
 - **Sır koruması:** Yapıştırılan API anahtarları, token'lar ve özel anahtarlar otomatik maskelenir; `.env` ve `.araclarignore` dosyaları `@dosya` bağlamına alınmaz.
+- **Hata günlüğü:** Beklenmeyen hatalar `~/.config/araclar/hatalar.log` dosyasına, sırlar ve ev klasörü gizlenerek yazılır. **Ayarlar → Denetim → Hata raporu hazırla** son kayıtları rapora ekler. Hiçbir yere gönderilmez.
 - **Şifreli saklama:** İstersen Ayarlar → Kayıtlar altından tüm sohbetlerini yerel parola ile şifreleyebilirsin.
 - **Güvenli Git:** Pano ve Git Analizi hiçbir zaman `--force` kullanmaz; silme işlemleri onaylıdır ve birleşmemiş dalları reddeder.
 
@@ -149,8 +150,8 @@ Güvenlik açığı bildirmek için → [SECURITY.md](SECURITY.md)
 ### Dağıtım Paketlerini Üretme
 
 ```powershell
-python paketle.py --zip       # dist/araclar-1.3.0-tasinabilir.zip
-python paketle.py --setup     # dist/Araclar-Kurulum-1.3.0.exe (Windows + PyInstaller)
+python paketle.py --zip       # dist/araclar-1.3.1-tasinabilir.zip
+python paketle.py --setup     # dist/Araclar-Kurulum-1.3.1.exe (Windows + PyInstaller)
 python paketle.py --hepsi     # Her ikisi + dist/SHA256SUMS.txt
 ```
 

@@ -12,6 +12,9 @@ build/
 coverage.xml
 htmlcov/
 node_modules/
+.env
+.env.*
+!.env.example
 .DS_Store
 Thumbs.db
 .claude/worktrees/

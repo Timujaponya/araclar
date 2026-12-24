@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -280,8 +281,7 @@ def ana_klasor(yol: str) -> str:
     if not kok.is_dir():
         raise Hata(f"klasör yok: {yol}")
     try:
-        ortak = git(kok, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
-        ust = git(kok, "rev-parse", "--show-toplevel").strip()
+        ortak, ust = git(kok, "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel").splitlines()
     except Hata as e:
         if "not a git repository" in str(e):
             raise DepoDegil(yol) from e
@@ -740,21 +740,26 @@ def proje_ozeti(proje: Proje) -> ProjeOzeti:
             birlesmis = set(git(yerel, "branch", "--format=%(refname:short)", "--merged", f"refs/heads/{oz.ana}",
                                 hata_yok=True).split())
         oz.worktreeler = worktreeler(yerel)
-        for w in oz.worktreeler:
+
+        def doldur(w):
             if w.ciplak:
-                continue
+                return
             if w.dal and oz.ana and w.dal != oz.ana:
                 if og := onde_geride(yerel, w.dal, oz.ana):
                     w.ana_onde, w.ana_geride = og
                 w.ana_birlesti = w.dal in birlesmis
             if not w.erisilebilir:
                 w.hata = "klasör yok (budanabilir)"
-                continue
+                return
             try:
                 w.durum = oz.durum if ayni_yol(w.yol, yerel) else durum_oku(w.yol)
                 w.son_zaman = son_degisiklik(w)
             except Hata as e:
                 w.hata = str(e)
+
+        # Her kopya için 3 git süreci var; kopyalar birbirini beklemesin.
+        with ThreadPoolExecutor(min(8, len(oz.worktreeler) or 1)) as havuz:
+            list(havuz.map(doldur, oz.worktreeler))
         oz.devir = devir_oku(yerel)
         oz.devir_eksik = devir_eksikleri(yerel)
     except Hata as e:

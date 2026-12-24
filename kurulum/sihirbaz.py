@@ -13,7 +13,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
-SURUM = "1.3.0"
+SURUM = "1.3.1"
 BAYRAK = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 

@@ -14,6 +14,23 @@ Bu rehberi her zaman açabilirsin: terminalde `pano rehber`, panoda `?` (ya da `
 
 Komutlar PowerShell'de, Git Bash'te ve WSL'de aynıdır. Kurulumdan sonra ilk kez yeni bir terminal aç.
 
+**İçindekiler ve satır dizini**
+
+- **1. İlk kez: projeleri panoya ekle** 36–54
+- **2. Güne başlarken: panoyu aç** 55–110: Renkler ve "Ne yapmalı?" (63), Proje tablosu (76), Sekmeler (89), Gezinme ve bulma (101)
+- **3. Bir worktree'de çalışmak** 111–130
+- **4. lazygit'te sık işler** 131–170: lazygit yerine pano'nun git ekranı (153)
+- **5. Claude'un dalını ana dala almak (örnek akış)** 171–181
+- **6. Çakışma çözmek** 182–192
+- **Bakım ekranı** 193–198
+- **Sohbet penceresi** 199–477: Yerel AI ve model seçimi (211), Sohbet ve ayarlar (227), Genel bakış (246), Görevler ve otomatik dağıtım (254), Organizatör (273), Canlı işler ve terminal raporları (283), Kullanım ve ayar araması (302), Telefondan kontrol (312), Mesaj yazarken (330), Değişiklikleri inceleme (340), Proje ekranı (344), İşi başka asistana geçirme (362), Asistanların kendi sohbetleri (373), Onay kartında hep izin ver (383), Geri alma (387), Skill, MCP ve tarayıcı (391), Ayarlar ve kayıtlar (403)
+- **Canlı yanıt prototipi** 478–493
+- **Skills** 494–502
+- **7. Asistanlarla çalışırken: devir** 503–526
+- **8. Toparlamak: birleşmiş worktree ve dalları silmek** 527–542
+- **9. Sorun olursa** 543–557
+- **Hesap kotaları ve genel bakış** 558–560
+
 ---
 
 ## 1. İlk kez: projeleri panoya ekle
@@ -317,7 +334,7 @@ Dosya yazma aracı proje dışına ya da `.git` ve asistan ayarı klasörlerine 
 - **Benzer iş:** Yazarken kutunun altında benzer eski sohbetler ve uzun konuşmalarda isteğin yaklaşık boyutu görünür. Boyut tahmindir.
 - **Hepsine sor:** Yeni sohbette sorunu yaz, asistan menüsünden **Hepsine sor** bölümünü kullan. Kurulu bütün asistanlar Planla modunda yanıtlar. İstersen bir hakem, kimin yazdığını bilmeden yanıtları karşılaştırır. Her yanıt ayrı kota harcar.
 - **Rol:** Mod menüsünden planlayıcı, uygulayıcı, inceleyici ya da testçi seçebilirsin.
-- **Özel komut:** Projede `.araclar/komutlar/inceleme.md` gibi bir dosya `/inceleme` komutu olur (alt klasör `/ekip/inceleme`). Kendine ait olanlar `~/.config/araclar/komutlar/` içinde durur. Mesaja `/` yazınca skill'lerle birlikte listelenir. `/inceleme main` yazıp gönderince dosyadaki `$ARGUMENTS` yerine `main`, `$1`, `$2` yerine sırayla argümanlar konur. Dosyanın başındaki `---` bloğuna `aciklama:` ve `asistan: codex` yazabilirsin; asistan kuruluysa komut onunla çalışır. Komut dosyası kendi başına komut çalıştıramaz.
+- **Özel komut:** Projede `.araclar/komutlar/inceleme.md` gibi bir dosya `/inceleme` komutu olur (alt klasör `/ekip/inceleme`). Kendine ait olanlar `~/.config/araclar/komutlar/` içinde durur. Mesaja `/` yazınca skill'lerle birlikte listelenir. `/inceleme main` yazıp gönderince dosyadaki `$ARGUMENTS` yerine `main`, `$1`, `$2` yerine sırayla argümanlar konur. Dosyanın başındaki `---` bloğuna `aciklama:` ve `asistan: codex` yazabilirsin; asistan kuruluysa komut onunla çalışır. Komut dosyası kendi başına komut çalıştıramaz. Projedeki komut dosyası sembolik bağsa ya da proje dışını gösteriyorsa listeye alınmaz.
 - **Referans:** Proje ekranında **Referanslar** alanına `lib: C:/kodlar/kutuphane` gibi satırlar yaz. Mesajda `@lib` o klasörün içindekilerini, `@lib/api.py` o dosyayı ekler. Sır taşıyan dosyalar eklenmez.
 
 ### Değişiklikleri inceleme
@@ -395,9 +412,9 @@ Komut, dosya ya da araç onayında **Bu projede hep izin ver** düğmesi çıkar
 
 **Başka bilgisayara taşıma.** **Yedek al** sohbetleri, ayarları, proje listesini ve devir kartlarını İndirilenler klasörüne tek zip olarak yazar. Öbür bilgisayarda **Yedeği yükle** ile seç, Araçlar'ı kapatıp açınca yüklenir. Yükleme oradaki sohbetlerin yerine geçer, önce yedekleri alınır.
 
-**Simge olarak çalışma (Windows).** Açarsan pencereyi kapatınca Araçlar saatin yanındaki simgede kalır. Sola tıklama pencereyi, sağa tıklama menüyü açar; **Kapat** seçildiğinde açık pencere, sunucu ve Araçlar’ın açılışta başlattığı arka plan servisleri birlikte kapanır.
+**Simge olarak çalışma (Windows).** Açarsan pencereyi kapatınca Araçlar saatin yanındaki simgede kalır. Sola tıklama pencereyi, sağa tıklama menüyü açar; **Kapat** seçildiğinde açık pencere, sunucu ve Araçlar’ın açılışta başlattığı arka plan servisleri birlikte kapanır. Pencereyi ilk kapattığında “Araçlar arkada çalışıyor” bildirimi çıkar. Ayar kapalıyken de süren bir iş varsa simge görünür, iş bitince (en geç bir saatte) Araçlar kendiliğinden kapanır.
 
-**Arka plan servisleri.** Araçlar açılırken isteğe bağlı arka plan servislerini (ör. kuruluysa Ollama) konsol penceresi açmadan başlatır. Ollama zaten açıksa mevcut servisi kullanır. Kapalıysa yerel bağlantıyı hazırlar ve ilk model isteğini 45 saniyeye kadar bekletir. Yavaş açılan servisi durdurmaz. **Ayarlar → Yerel AI → Bağlantıyı kontrol et** ile yeniden deneyebilirsin. Araçlar kapanırken yalnızca kendi başlattığı servisi durdurur. Başlatılamayan zorunlu olmayan servisler açılışı engellemez; üstte kapatılabilir bir uyarı bildirimi görünür.
+**Arka plan servisleri.** Araçlar açılırken isteğe bağlı arka plan servislerini (ör. kuruluysa Ollama) konsol penceresi açmadan başlatır. Ollama zaten açıksa mevcut servisi kullanır. Kapalıysa yerel bağlantıyı hazırlar ve ilk model isteğini 45 saniyeye kadar bekletir. Yavaş açılan servisi durdurmaz. **Ayarlar → Yerel AI → Bağlantıyı kontrol et** ile yeniden deneyebilirsin. Araçlar kapanırken yalnızca kendi başlattığı servisi durdurur. Windows'ta Araçlar çökse ya da zorla kapatılsa da bu servis kapanır. Başlatılamayan zorunlu olmayan servisler açılışı engellemez; üstte kapatılabilir bir uyarı bildirimi görünür.
 
 **Otomatik onay.** Ayarlar'da açarsan proje içindeki dosya değişiklikleri ve sıradan komutlar sormadan geçer. Aynı kural bütün sohbetlerde ve asistanlarda geçerlidir, telefondan da açıp kapatabilirsin. Şunlar yine onayını bekler ve kartta nedeni yazar:
 
@@ -496,7 +513,9 @@ Yeni asistan son kayıtla diskteki güncel dosyaları karşılaştırır. Sohbet
 Asistanlar oturum başında ve iş bittiğinde kendi kartlarını günceller; sen çoğunlukla yalnızca okursun. Panoda `4` Devir sekmesi kartları ve mesajları okundu saymadan gösterir.
 
 ```powershell
-devir durum                  # bütün kartlar ve çakışma uyarıları
+devir durum                  # açık kartların özeti ve çakışma uyarıları
+devir durum --tam            # bütün kartlar, kısaltılmadan
+devir durum --mesaj 12       # 12 numaralı mesajın tamamı
 devir durum --ajan codex --isaretleme   # Codex'e bırakılmış mesajlar (okundu saymadan)
 devir mesaj --ajan ben --kime claude "master'a birleştirdim, yeni worktree aç"
 ```

@@ -5,8 +5,10 @@ devir: aynı depoda çalışan yapay zekâ asistanları (Claude Code, Codex, Ant
 Kayıt deponun git ortak klasöründe durur (<.git>/devir/): aynı deponun bütün çalışma
 klasörleri (worktree) aynı kaydı görür, başka depolar görmez, commit'e girmez.
 
-  devir.py durum   [--ajan AD] [--kisa] [--isaretleme]
-                   kartları ve AD'ye gelen okunmamış mesajları göster (--isaretleme: okundu sayma)
+  devir.py durum   [--ajan AD] [--tam | --kisa] [--mesaj NO ...] [--isaretleme]
+                   özet: açık kartlar, çakışmalar ve AD'ye gelen okunmamış mesajlar
+                   (--tam: bütün kartlar ve AD'nin bütün mesajları kısaltılmadan; --mesaj: yalnızca o
+                   numaralı mesajların tamamı; --isaretleme: okundu sayma)
   devir.py kaydet  --ajan AD [--gorev ..] [--durum aktif|beklemede|bitti] [--alan GLOB ...]
                    [--test ..] [--sonraki ..] [--karar ..] [--not ..]
   devir.py devral  --ajan AD [--kimden AD]  kesintiden sonra son görevle devam et
@@ -37,7 +39,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-SURUM = "1.4.0"
+SURUM = "1.5.0"
 BURASI = Path(__file__).resolve().parent
 DAGITIM = ("devir.py", "SKILL.md", "yonerge.md", "README.md")
 PATH_ISARETI = "# devir: ~/.local/bin PATH'te"
@@ -46,6 +48,14 @@ DURUMLAR = ("aktif", "beklemede", "bitti", "boşta")
 METIN_ALANLARI = ("gorev", "test", "sonraki", "karar", "not")
 BLOK_BAS, BLOK_SON = "<!-- devir:basla -->", "<!-- devir:bitti -->"
 EN_FAZLA_DEGISEN = 40
+# `durum` özetinin sınırları. Kısaltılan her metin "…" ile, saklanan her şey sayısıyla belirtilir; tamamı --tam ile.
+OZET_METIN = 110        # başka asistanın kartındaki bir alan
+OZET_KENDI = 300        # kendi kartın ya da sana devredilen kart
+OZET_MESAJ = 150        # tek mesaj
+OZET_MESAJ_SAYISI = 5   # en yeni kaç okunmamış mesaj gösterilir
+OZET_KART_SAYISI = 4    # başka asistanların kaç açık kartı ayrıntılı gösterilir
+OZET_TEK_SATIR = 6      # sonraki kaç açık kart tek satırla gösterilir; kalanı yalnızca sayılır
+OZET_NOT = 500          # ortak proje notları
 # CLAUDE.md'de tek başına "@AGENTS.md" satırı: Claude Code AGENTS.md'yi içe aktarır, blok orada bir kez durur.
 AGENTS_AKTARIMI = re.compile(r"^@(?:\./)?AGENTS\.md[ \t]*$", re.M)
 
@@ -100,7 +110,36 @@ def git(kok: Path, *args: str) -> str:
     return r.stdout.rstrip("\r\n") if args[0] == "status" else r.stdout.strip()
 
 
+def _ortak_klasor(kok: Path) -> Path | None:
+    """Ortak git klasörünü git'i çalıştırmadan bulur. Alışılmış düzen değilse None; o zaman git'e sorulur."""
+    if os.environ.get("GIT_DIR") or os.environ.get("GIT_COMMON_DIR") or not Path(kok).is_dir():
+        return None
+    try:
+        kok = Path(kok).resolve()
+        for klasor in (kok, *kok.parents):
+            if (klasor / "HEAD").is_file() and (klasor / "objects").is_dir():
+                return None  # çıplak depo ya da .git'in içi
+            nokta_git = klasor / ".git"
+            if nokta_git.is_dir():
+                duzgun = (nokta_git / "HEAD").is_file() and (nokta_git / "objects").is_dir() and not (nokta_git / "commondir").exists()
+                return nokta_git if duzgun else None
+            if nokta_git.is_file():
+                metin = nokta_git.read_text("utf-8").strip()
+                if not metin.startswith("gitdir:") or os.name != "nt" and wsl_yolu(metin[len("gitdir:"):].strip()):
+                    return None
+                hedef = (klasor / metin[len("gitdir:"):].strip()).resolve()
+                if not (hedef / "HEAD").is_file():
+                    return None
+                ortak = hedef / "commondir"
+                return (hedef / ortak.read_text("utf-8").strip()).resolve() if ortak.is_file() else hedef
+    except (OSError, UnicodeDecodeError):
+        pass
+    return None
+
+
 def kayit_klasoru(kok: Path) -> Path:
+    if hazir := _ortak_klasor(kok):
+        return hazir / "devir"
     try:
         ortak = git(kok, "rev-parse", "--path-format=absolute", "--git-common-dir")
     except Hata as e:
@@ -109,18 +148,18 @@ def kayit_klasoru(kok: Path) -> Path:
 
 
 def git_bilgisi(kok: Path) -> dict:
-    degisen = []
-    for satir in git(kok, "status", "--porcelain", "--untracked-files=all").splitlines():
-        yol = satir[3:].split(" -> ")[-1].strip('"')
-        degisen.append(yol)
+    # Dal, durumun ilk satırından gelir: "## dal...uzak [önde 1]". Her git süreci Windows'ta ~45 ms.
+    ilk, *satirlar = git(kok, "status", "--porcelain", "--branch", "--untracked-files=all").splitlines()
+    degisen = [satir[3:].split(" -> ")[-1].strip('"') for satir in satirlar]
     try:
-        head = git(kok, "rev-parse", "--short", "HEAD")
-    except Hata:
-        head = ""  # henüz commit yok
+        klasor, head = git(kok, "rev-parse", "--show-toplevel", "--short", "HEAD").splitlines()
+        dal = "" if ilk == "## HEAD (no branch)" else ilk[3:].split("...")[0].split(" ")[0]
+    except (Hata, ValueError):  # henüz commit yok
+        klasor, head, dal = git(kok, "rev-parse", "--show-toplevel"), "", git(kok, "branch", "--show-current")
     return {
-        "dal": git(kok, "branch", "--show-current") or "(ayrık HEAD)",
+        "dal": dal or "(ayrık HEAD)",
         "head": head,
-        "klasor": git(kok, "rev-parse", "--show-toplevel"),
+        "klasor": klasor,
         "degisen": degisen[:EN_FAZLA_DEGISEN],
         "degisen_sayisi": len(degisen),
     }
@@ -227,11 +266,39 @@ def cakismalar(ajan: str, kart: dict, tum: dict[str, dict]) -> list[str]:
         ortak = sorted({f"{x} ↔ {y}" for x in kart.get("alan", []) for y in onun if desenler_kesisir(x, y)}
                        | {f"{x} ↔ {y}" for x in benim for y in dk.get("alan", []) if desenler_kesisir(x, y)})
         if ortak:
-            sonuc.append(f"ÇAKIŞMA: {diger} aynı alanda çalışıyor ({dk.get('gorev', '?')}): " + "; ".join(ortak[:5]))
+            fazla = f" (+{len(ortak) - 5} eşleşme)" if len(ortak) > 5 else ""
+            sonuc.append(f"ÇAKIŞMA: {diger} aynı alanda çalışıyor ({kirp(dk.get('gorev') or '?', OZET_METIN)}): "
+                         + "; ".join(ortak[:5]) + fazla)
     return sonuc
 
 
 # --- komutlar ----------------------------------------------------------------
+
+def kirp(metin: str, sinir: int) -> str:
+    """Tek satıra indirir; sınırı aşarsa sözcük sonunda keser ve "…" koyar."""
+    metin = " ".join(str(metin).split())
+    if len(metin) <= sinir:
+        return metin
+    kisa = metin[:sinir - 1]
+    return (kisa.rsplit(" ", 1)[0] if " " in kisa[sinir // 2:] else kisa) + "…"
+
+
+def kart_ozeti(ajan: str, k: dict, sinir: int, burasi: str) -> list[str]:
+    """Açık kartın kısa hali: devralmak ve çakışmamak için gereken alanlar."""
+    klasor = k.get("klasor") or "?"
+    satirlar = [f"## {ajan} · {k.get('durum', '?')} · {yas(k.get('zaman'))}"
+                + (f" · devredilen: {k['devredilen']}" if k.get("devredilen") and k.get("durum") == "beklemede" else ""),
+                f"  dal: {k.get('dal', '?')} @ {k.get('head', '?')} · klasör: "
+                + ("bu klasör" if yerel_klasor(klasor) == yerel_klasor(burasi) else klasor)
+                + (f" · commit edilmemiş: {k['degisen_sayisi']}" if k.get("degisen_sayisi") else "")]
+    alanlar = [("gorev", "görev"), ("alan", "alan"), ("karar", "açık karar"), ("sonraki", "sonraki")]
+    if sinir >= OZET_KENDI:
+        alanlar[2:2] = [("test", "son test"), ("not", "not")]
+    for alan, etiket in alanlar:
+        if deger := k.get(alan):
+            satirlar.append(f"  {etiket}: {kirp(', '.join(deger) if isinstance(deger, list) else deger, sinir)}")
+    return satirlar
+
 
 def kart_metni(ajan: str, k: dict, kisa: bool) -> list[str]:
     bas = f"## {ajan} · {k.get('durum', '?')} · {yas(k.get('zaman'))}"
@@ -256,19 +323,39 @@ def kart_metni(ajan: str, k: dict, kisa: bool) -> list[str]:
     return satirlar
 
 
-def komut_durum(kok: Path, ajan: str | None, kisa: bool, isaretle: bool = True) -> int:
+def mesaj_satiri(no: int, m: dict, sinir: int | None = None) -> str:
+    metin = m.get("metin") or ""
+    return f"- #{no} {m.get('kimden')} ({yas(m.get('zaman'))}): {kirp(metin, sinir) if sinir else metin}"
+
+
+def komut_durum(kok: Path, ajan: str | None, kisa: bool, isaretle: bool = True, tam: bool = False,
+                mesaj_no: list[int] | None = None) -> int:
     kayit = kayit_klasoru(kok)
+    hepsi = mesajlar(kayit)
+    if mesaj_no:
+        gecersiz = [str(no) for no in mesaj_no if not 1 <= no <= len(hepsi)]
+        if gecersiz:
+            raise Hata(f"böyle bir mesaj yok: {', '.join(gecersiz)} (kayıtta {len(hepsi)} mesaj var)")
+        print("\n".join(mesaj_satiri(no, hepsi[no - 1]) for no in mesaj_no))
+        return 0
+
     tum = kartlar(kayit)
     print(f"# Devir kaydı · {kayit}")
     if not tum:
         print("(henüz kart yok)")
-    for ad, k in tum.items():
-        print("\n".join(kart_metni(ad, k, kisa)))
+    kisaltildi = False
+    if tam:
+        for ad, k in tum.items():
+            print("\n".join(kart_metni(ad, k, kisa)))
+    elif tum:
+        kisaltildi = _kart_ozetleri(kok, ajan, tum, kisa)
     try:
         ortak = (kayit / "notlar.md").read_text("utf-8").strip()  # sohbet penceresindeki ortak proje notu
     except (OSError, UnicodeDecodeError):
         ortak = ""
     if ortak:
+        if not tam and len(ortak) > OZET_NOT:
+            ortak, kisaltildi = ortak[:OZET_NOT].rstrip() + "…", True
         print(f"## Ortak proje notları (kullanıcı yazdı)\n{ortak}")
     for ad, k in tum.items():
         for uyari in cakismalar(ad, k, tum):
@@ -281,15 +368,70 @@ def komut_durum(kok: Path, ajan: str | None, kisa: bool, isaretle: bool = True) 
             okundu = int(okundu_dosya.read_text("utf-8").strip())
         except (OSError, ValueError):
             okundu = 0
-        hepsi = mesajlar(kayit)
-        yeni = [m for m in hepsi[okundu:] if m.get("kime") in (ajan, "hepsi") and m.get("kimden") != ajan]
+        gelen = [(no, m) for no, m in enumerate(hepsi, 1) if m.get("kime") in (ajan, "hepsi") and m.get("kimden") != ajan]
+        yeni = [(no, m) for no, m in gelen if no > okundu]
+        gosterilen = yeni if tam else yeni[-OZET_MESAJ_SAYISI:]
+        gizli = yeni[:len(yeni) - len(gosterilen)]
         if yeni:
             print(f"\n# {ajan} için {len(yeni)} yeni mesaj")
-            for m in yeni:
-                print(f"- {m.get('kimden')} ({yas(m.get('zaman'))}): {m.get('metin')}")
-        if isaretle:
+            if gizli:
+                print(f"- daha eski {len(gizli)} mesaj gösterilmedi ve okunmamış kaldı (#{gizli[0][0]}–#{gizli[-1][0]}); "
+                      "hepsi: --tam")
+            for no, m in gosterilen:
+                satir = mesaj_satiri(no, m, None if tam else OZET_MESAJ)
+                kisaltildi |= satir.endswith("…")
+                print(satir)
+        if tam and len(gelen) > len(yeni):
+            print(f"\n# {ajan} için daha önce okunan {len(gelen) - len(yeni)} mesaj")
+            for no, m in gelen[:len(gelen) - len(yeni)]:
+                print(mesaj_satiri(no, m))
+        # Gösterilmeyen mesaj okundu sayılmaz: kaydın sayacı tek sayıdır, bu yüzden hiçbiri ilerletilmez.
+        if isaretle and not gizli:
             yaz_atomik(okundu_dosya, str(len(hepsi)))
+    if kisaltildi:
+        print("\n(… ile biten metinler kısaltıldı. Tamamı: durum --tam; tek mesaj: durum --mesaj NO)")
     return 0
+
+
+def _kart_ozetleri(kok: Path, ajan: str | None, tum: dict[str, dict], kisa: bool) -> bool:
+    """Açık kartların özetini basar, kapalıları tek satırda sayar. Kısaltılan metin varsa True."""
+    acik = {ad: k for ad, k in tum.items() if k.get("durum") not in ("bitti", "boşta", "devredildi")}
+
+    def ilgili(ad: str) -> bool:
+        return ajan is not None and (ad == ajan or acik[ad].get("devredilen") == ajan and acik[ad].get("durum") == "beklemede")
+
+    # Önce kendi kartın ve sana devredilenler, sonra en yeni kayıt.
+    yeniden_eskiye = sorted(acik, key=lambda ad: acik[ad].get("zaman") or "", reverse=True)
+    sira = sorted(yeniden_eskiye, key=lambda ad: not ilgili(ad))
+    burasi = _calisma_koku(kok)
+    satirlar, ayrintili, tek_satir = [], 0, 0
+    for ad in sira:
+        if ilgili(ad) or ayrintili < OZET_KART_SAYISI:
+            ayrintili += not ilgili(ad)
+            satirlar += kart_ozeti(ad, acik[ad], OZET_KENDI if ilgili(ad) and not kisa else OZET_METIN, burasi)
+        else:
+            tek_satir += 1
+            if tek_satir > OZET_TEK_SATIR:
+                continue
+            satirlar.append(f"## {ad} · {acik[ad].get('durum', '?')} · {yas(acik[ad].get('zaman'))} · "
+                            f"{kirp(acik[ad].get('gorev') or '-', 80)}")
+    if tek_satir > OZET_TEK_SATIR:
+        satirlar.append(f"Açık kart daha: {tek_satir - OZET_TEK_SATIR} (görmek için --tam)")
+    if not acik:
+        satirlar.append("(açık kart yok)")
+    if ajan in tum and ajan not in acik:
+        devralan = f", devralan: {tum[ajan]['devralan']}" if tum[ajan].get("devralan") else ""
+        satirlar.append(f"Senin kartın: {tum[ajan].get('durum')}{devralan} · {kirp(tum[ajan].get('gorev') or '-', OZET_METIN)}")
+    if kapali := len(tum) - len(acik):
+        satirlar.append(f"Kapalı kart: {kapali} (bitti, boşta ya da devredildi; görmek için --tam)")
+    print("\n".join(satirlar))
+    return any(satir.endswith("…") for satir in satirlar)
+
+
+def _calisma_koku(kok: Path) -> str:
+    """Komutun çalıştığı çalışma klasörünün kökü (git çalıştırmadan)."""
+    kok = Path(kok).resolve()
+    return next((k for k in (kok, *kok.parents) if (k / ".git").exists()), kok).as_posix()
 
 
 def komut_kaydet(kok: Path, ajan: str, args: argparse.Namespace) -> int:
@@ -820,12 +962,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--surum", action="version", version=f"devir {SURUM}")
     alt = p.add_subparsers(dest="komut", required=True)
 
-    d = alt.add_parser("durum")
+    d = alt.add_parser("durum", help="kartları, mesajları ve çakışmaları göster")
     d.add_argument("--ajan")
-    d.add_argument("--kisa", action="store_true")
+    boy = d.add_mutually_exclusive_group()
+    boy.add_argument("--tam", action="store_true", help="bütün kartlar ve mesajlar, kısaltılmadan")
+    boy.add_argument("--kisa", action="store_true", help="özette kendi kartını da kısa yaz")
+    d.add_argument("--mesaj", type=int, nargs="+", metavar="NO", help="yalnızca bu numaralı mesajların tamamı")
     d.add_argument("--isaretleme", action="store_true", help="mesajları okundu sayma (başkasının kutusuna bakarken)")
 
-    k = alt.add_parser("kaydet")
+    k = alt.add_parser("kaydet", help="kendi iş kartını aç ya da güncelle")
     k.add_argument("--ajan", required=True)
     k.add_argument("--durum", choices=DURUMLAR)
     k.add_argument("--alan", nargs="*", help="üstlenilen dosya desenleri, ör. 'addons/core/**'")
@@ -842,15 +987,15 @@ def main(argv: list[str] | None = None) -> int:
     for alan in METIN_ALANLARI:
         dv.add_argument(f"--{alan}")
 
-    b = alt.add_parser("birak")
+    b = alt.add_parser("birak", help="kartını boşa al, üstlendiğin dosyaları bırak")
     b.add_argument("--ajan", required=True)
 
-    m = alt.add_parser("mesaj")
+    m = alt.add_parser("mesaj", help="başka asistana ya da hepsine mesaj bırak")
     m.add_argument("--ajan", required=True)
     m.add_argument("--kime", required=True)
     m.add_argument("metin", nargs="+")
 
-    kr = alt.add_parser("kur")
+    kr = alt.add_parser("kur", help="devir düzenini depoya kur ya da yenile")
     kr.add_argument("hedef", type=Path, nargs="?", help="depo (varsayılan: --kok / şu anki klasörün deposu)")
     kr.add_argument("--yerel", action="store_true",
                     help="yalnızca bu bilgisayar: dosyaları .git/info/exclude ile git dışı bırak, paylaşılan "
@@ -864,7 +1009,8 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         if args.komut == "durum":
-            return komut_durum(args.kok, ad_dogrula(args.ajan) if args.ajan else None, args.kisa, not args.isaretleme)
+            return komut_durum(args.kok, ad_dogrula(args.ajan) if args.ajan else None, args.kisa, not args.isaretleme,
+                               args.tam, args.mesaj)
         if args.komut == "kaydet":
             return komut_kaydet(args.kok, ad_dogrula(args.ajan), args)
         if args.komut == "devral":

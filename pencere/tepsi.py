@@ -10,6 +10,7 @@ from pathlib import Path
 
 WM_DESTROY, WM_CLOSE, WM_USER = 0x0002, 0x0010, 0x0400
 WM_LBUTTONUP, WM_RBUTTONUP = 0x0202, 0x0205
+NIN_BALLOONUSERCLICK = WM_USER + 5
 
 # index.html içindeki 40x40 Araçlar amblemi: mercan turuncu yuvarlak kare, koyu A şeritleri ve krem iç üçgen.
 _TURUNCU = (255, 121, 70)
@@ -265,6 +266,17 @@ class SistemTepsisi:
         if self.etkin:
             self._bildir(1)  # NIM_MODIFY
 
+    def bildirim(self, baslik: str, metin: str) -> bool:
+        """Simgeden bir kez Windows bildirimi gösterir."""
+        if not self.etkin:
+            return False
+        self._veri.szInfoTitle, self._veri.szInfo, self._veri.dwInfoFlags = baslik[:63], metin[:255], 1  # NIIF_INFO
+        self._veri.uFlags |= 0x10  # NIF_INFO
+        try:
+            return bool(self._bildir(1))
+        finally:
+            self._veri.uFlags &= ~0x10  # sonraki durum güncellemesi bildirimi yinelemesin
+
     def kapat(self) -> None:
         pencere, ip = self._pencere, self._ip
         if self.etkin and pencere:
@@ -351,7 +363,7 @@ class SistemTepsisi:
 
         def isle(pencere, ileti, wp, lp):
             if ileti == WM_USER + 1:
-                is_ = self.ac_islevi if lp == WM_LBUTTONUP else menu(pencere) if lp == WM_RBUTTONUP else None
+                is_ = self.ac_islevi if lp in (WM_LBUTTONUP, NIN_BALLOONUSERCLICK) else menu(pencere) if lp == WM_RBUTTONUP else None
                 if is_:
                     threading.Thread(target=is_, daemon=True).start()
                 return 0

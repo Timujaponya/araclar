@@ -22,8 +22,11 @@ _TR_ASCII = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 
 
 def _git(kok: Path, *args: str) -> str:
-    r = subprocess.run(["git", "-C", str(kok), "-c", "core.quotepath=false", *args], capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        r = subprocess.run(["git", "-C", str(kok), "-c", "core.quotepath=false", *args], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):  # kilitli ya da çok yavaş depo: bilgi eksik kalır, iş sürer
+        return ""
     return r.stdout if r.returncode == 0 else ""
 
 
@@ -355,21 +358,18 @@ def _yerel_gun(kart: dict) -> str:
 def proje_isleri(kok: Path, turlar: dict[str, int] | None = None) -> list[dict]:
     """Projenin kartları: devir kalitesi, bağlı commit'ler, tur sayısı ve biten işin dersi (C13 · C14 · C15 · C19)."""
     sonuc = []
-    for k in sorted(_kartlari_oku(kok), key=lambda k: k.get("zaman") or "", reverse=True):
-        if k.get("durum") == "devredildi":
-            continue
-        konular = []
-        for sha in list(k.get("commitler") or [])[-8:]:
-            satir = _git(kok, "log", "-1", "--format=%h %s", str(sha), "--").strip() if re.fullmatch("[0-9a-f]{7,64}", str(sha)) else ""
-            if satir:
-                konular.append(satir)
+    kartlar = [k for k in sorted(_kartlari_oku(kok), key=lambda k: k.get("zaman") or "", reverse=True) if k.get("durum") != "devredildi"][:15]
+    commitler = {k["ajan"]: [str(sha) for sha in list(k.get("commitler") or [])[-8:] if re.fullmatch("[0-9a-f]{7,64}", str(sha))] for k in kartlar}
+    istenen = list(dict.fromkeys(sha for liste in commitler.values() for sha in liste))
+    # Bütün kartların commit'leri tek süreçte okunur; silinmiş commit atlanır.
+    okunan = [s.split(" ", 1) for s in _git(kok, "log", "--no-walk=unsorted", "--ignore-missing", "--format=%H %h %s", *istenen, "--").splitlines()] if istenen else []
+    for k in kartlar:
+        konular = [satir for sha in commitler[k["ajan"]] if (satir := next((m for tam, m in okunan if tam.startswith(sha)), None))]
         kalite = devir_kalitesi(k)
         sonuc.append({"kart": k["ajan"], "gorev": k.get("gorev", ""), "durum": k.get("durum", ""), "zaman": k.get("zaman", ""),
                       "sonraki": k.get("sonraki", ""), "kalite": kalite["puan"], "eksikler": kalite["eksikler"],
                       "commitler": konular, "turlar": (turlar or {}).get(k["ajan"].rpartition("-")[2], 0),
                       "ders": karttan_ogrenim(k) if k.get("durum") == "bitti" else ""})
-        if len(sonuc) >= 15:
-            break
     return sonuc
 
 

@@ -57,7 +57,7 @@ Proje bir git deposu olmalı. Hedefe şunları yazar:
 ## Komutlar
 
 ```
-python tools/devir/devir.py durum  [--ajan AD] [--kisa] [--isaretleme]
+python tools/devir/devir.py durum  [--ajan AD] [--tam | --kisa] [--mesaj NO ...] [--isaretleme]
 python tools/devir/devir.py kaydet --ajan AD --gorev "..." [--durum aktif|beklemede|bitti]
                                    [--alan "src/**" ...] [--test "..."] [--sonraki "..."] [--karar "..."] [--not "..."]
 python tools/devir/devir.py birak  --ajan AD

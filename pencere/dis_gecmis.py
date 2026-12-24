@@ -87,7 +87,9 @@ class DisGecmisEk:
     def _alinan_dis(self):
         """{(asistan, asistandaki kimlik): sohbet no}: Araçlar'da başlamış ya da Araçlar'a alınmış sohbetler."""
         sonuc = {}
-        for r in self.db.execute("SELECT id, durumu FROM sohbet ORDER BY id"):
+        with self.kilit:
+            satirlar = self.db.execute("SELECT id, durumu FROM sohbet ORDER BY id").fetchall()
+        for r in satirlar:
             try:
                 durumu = json.loads(r["durumu"] or "{}")
             except ValueError:
@@ -173,7 +175,7 @@ class DisGecmisEk:
             raise
         except (OSError, RuntimeError, ValueError) as hata:
             raise Hata(f"Sohbet alınamadı: {hata}") from hata
-        klasor = oge.klasor
+        klasor = oge.klasor or ""
         if klasor and Path(klasor).is_dir():
             klasor = str(Path(klasor).resolve())
         zaman = oge.zaman or time.time()
@@ -181,8 +183,8 @@ class DisGecmisEk:
             if no := self._alinan_dis().get((ajan, kimlik)):  # bu arada başka istekle alındı
                 return {"no": no, "yol": self._satir(no)["yol"]}
             with self.db:
-                no = self.db.execute("INSERT INTO sohbet(yol, baslik, ajan, mod, zaman) VALUES (?,?,?,?,?)",
-                                     (klasor, oge.baslik[:120], ajan, "sor", zaman)).lastrowid
+                no = self.db.execute("INSERT INTO sohbet(id, yol, baslik, ajan, mod, zaman) VALUES (?,?,?,?,?,?)",
+                                     (self._yeni_no(), klasor, oge.baslik[:120], ajan, "sor", zaman)).lastrowid
                 for mesaj, yanit in turlar:  # kopya=1: kullanım sayımlarına girmez
                     self.db.execute("INSERT INTO tur(sohbet, ajan, mesaj, yanit, durum, zaman, kopya) VALUES (?,?,?,?,?,?,1)",
                                     (no, s.BASLIK, mesaj, yanit, "tamam", zaman))

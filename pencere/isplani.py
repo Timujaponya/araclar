@@ -266,9 +266,9 @@ class PlanEk:
         """Eklenti kullanıcı açmadan çalışmaz."""
         if not any(e["id"] == kimlik for e in self._eklentiler()):
             raise Hata("Eklenti bulunamadı.")
-        acilan = set(self._acik_eklentiler())
-        (acilan.add if acik is True else acilan.discard)(kimlik)
         with self.kilit, self.db:
+            acilan = set(self._acik_eklentiler())
+            (acilan.add if acik is True else acilan.discard)(kimlik)
             self.db.execute("INSERT OR REPLACE INTO ayar VALUES ('eklentiler',?)", (json.dumps(sorted(acilan)),))
         return self.panel_eklentileri()
 

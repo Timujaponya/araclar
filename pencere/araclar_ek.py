@@ -11,13 +11,14 @@ import os
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import guncelle
 from baglanti import gizli_surec_secenekleri, kurulum_denetimi
 from pano import cekirdek
 
-from .sohbet_ek import Hata
+from .sohbet_ek import Hata, sureci_bitir
 
 KOK = Path(__file__).resolve().parent.parent
 BAKIM_SURESI = 900  # tek bir bakım eylemi bundan uzun sürerse durdurulur
@@ -90,24 +91,29 @@ class AracEk:
         with self.kilit:
             if getattr(self, "bakim_sureci", None) and self.bakim_sureci.poll() is None:
                 raise Hata("Bir bakım işi zaten sürüyor. Bitmesini bekle ya da durdur.")
-            self.bakim_sureci = surec = subprocess.Popen(
+            ek = gizli_surec_secenekleri(alt_surec=True) if os.name == "nt" else {"start_new_session": True}  # grubuyla kapanabilsin
+            surec = subprocess.Popen(
                 [sys.executable, str(KOK / "bakim"), arac, eylem], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, env=ortam, cwd=str(Path.home()), **gizli_surec_secenekleri(alt_surec=True))
-        zamanlayici = threading.Timer(BAKIM_SURESI, surec.kill)
+                stderr=subprocess.STDOUT, env=ortam, cwd=str(Path.home()), **ek)
+            surec.durduruldu = False  # Windows zorla kapatılan sürece eksi kod vermez, durdurma ayrıca işaretlenir
+            self.bakim_sureci = surec
+        zamanlayici = threading.Timer(BAKIM_SURESI, self.bakim_durdur)
         zamanlayici.start()
         try:
-            cikti = surec.stdout.read().decode("utf-8", "replace")
+            with surec.stdout:
+                cikti = surec.stdout.read().decode("utf-8", "replace")
             kod = surec.wait()
         finally:
             zamanlayici.cancel()
         metin, sorular = bakim_ciktisi(cikti, m.PENCERE_ISARETI)
         return {"arac": arac, "eylem": eylem, "kod": kod, "cikti": metin, "sorular": sorular,
-                "durduruldu": kod is not None and kod < 0}
+                "durduruldu": surec.durduruldu or kod is not None and kod < 0}
 
     def bakim_durdur(self):
         surec = getattr(self, "bakim_sureci", None)
         if surec and surec.poll() is None:
-            surec.kill()
+            surec.durduruldu = True
+            sureci_bitir(surec)  # eylemin açtığı komutlar da kapansın
         return {}
 
     # --- Kurulum sağlığı, sürüm ve kurulum, kılavuz ---
@@ -208,8 +214,8 @@ class AracEk:
     def proje_gizle(self, yol, gizle=True):
         """Projeyi silmeden listeden gizler (pano arsivle) ya da geri getirir. Dosyalara ve sohbetlere dokunmaz."""
         tam = str(Path(yol).resolve())
-        gizliler = [g for g in self._gizliler() if g != tam] + ([tam] if gizle else [])
-        self._ayar("gizli_projeler", gizliler)
+        with self.kilit:
+            self._ayar("gizli_projeler", [g for g in self._gizliler() if g != tam] + ([tam] if gizle else []))
         try:
             cekirdek.proje_arsivle(tam, arsiv=bool(gizle))
         except cekirdek.Hata:
@@ -233,13 +239,14 @@ class AracEk:
 
     def tum_kopyalar(self):
         """Bütün projelerin çalışma kopyaları (worktree); kaydedilmemiş iş kalanlar işaretli."""
-        ozetler = []
-        for p in self.projeler():
-            if (Path(p["yol"]) / ".git").exists():
-                try:
-                    ozetler.append(cekirdek.proje_ozeti(cekirdek.Proje(p["ad"], p["yol"])))
-                except (cekirdek.Hata, OSError):
-                    continue
+        def oku(p):
+            try:
+                return cekirdek.proje_ozeti(cekirdek.Proje(p["ad"], p["yol"]))
+            except (cekirdek.Hata, OSError):
+                return None
+        projeler = [p for p in self.projeler() if (Path(p["yol"]) / ".git").exists()]
+        with ThreadPoolExecutor(8) as havuz:
+            ozetler = [o for o in havuz.map(oku, projeler) if o]
         try:
             gruplar = cekirdek.worktree_grupla(ozetler)
         except (cekirdek.Hata, OSError) as hata:

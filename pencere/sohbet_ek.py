@@ -114,15 +114,40 @@ class SohbetEk:
 
     def _ekleri_tasi(self, no, kimlikler):
         """Gönderilen ekleri sohbetin klasörüne alır; sohbet silinince birlikte silinir."""
-        sonuc = []
-        for kimlik in kimlikler:
-            yol = self._ek_yolu(kimlik, no)
-            hedef = self.klasor / "ekler" / str(no) / kimlik
-            if yol.parent != hedef:
-                hedef.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(yol.parent), str(hedef))
-            sonuc.append({"id": kimlik, "ad": yol.name, "gorsel": yol.suffix.lower() in GORSELLER})
+        sonuc, tasinan = [], []
+        try:
+            for kimlik in kimlikler:
+                yol = self._ek_yolu(kimlik, no)
+                hedef = self.klasor / "ekler" / str(no) / kimlik
+                if yol.parent != hedef:
+                    hedef.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(yol.parent), str(hedef))
+                    tasinan.append((hedef, yol.parent))
+                sonuc.append({"id": kimlik, "ad": yol.name, "gorsel": yol.suffix.lower() in GORSELLER})
+        except (OSError, Hata) as hata:
+            for hedef, eski in tasinan:  # yeniden gönderilebilsin
+                try:
+                    shutil.move(str(hedef), str(eski))
+                except OSError:
+                    pass
+            if isinstance(hata, Hata):
+                raise
+            raise Hata(f"Ek dosya hazırlanamadı: {hata}") from hata
         return sonuc
+
+    def _ekleri_yeniden_ekle(self, no, ogeler):
+        """Düzenlenen mesajın eklerini yeni gönderim için kopyalar; özgün sohbettekiler yerinde kalır."""
+        yeniler = []
+        for ek in (e for o in ogeler if o.get("tur") == "ek" for e in o["ekler"]):
+            try:
+                yol, kimlik = self._ek_yolu(ek["id"], no), uuid.uuid4().hex
+                hedef = self.klasor / "ekler" / "bekleyen" / kimlik
+                hedef.mkdir(parents=True)
+                shutil.copyfile(yol, hedef / yol.name)
+                yeniler.append(kimlik)
+            except (Hata, OSError):
+                pass  # dosya artık yok
+        return yeniler
 
     def _ek_notlari(self, no, ekler):
         """(asistana yazılacak notlar, görsel yolları)"""
@@ -192,8 +217,8 @@ class SohbetEk:
         if hakem and hakem not in hedefler:
             raise Hata("Hakem kurulu bir asistan olmalı.")
         with self.kilit, self.db:
-            no = self.db.execute("INSERT INTO sohbet(yol,baslik,ajan,mod,zaman,durumu) VALUES (?,?,?,'planla',?,?)",
-                                 (str(kok), "Karşılaştırma: " + isler.kisalt(mesaj, 50), hedefler[0], time.time(),
+            no = self.db.execute("INSERT INTO sohbet(id,yol,baslik,ajan,mod,zaman,durumu) VALUES (?,?,?,?,'planla',?,?)",
+                                 (self._yeni_no(), str(kok), "Karşılaştırma: " + isler.kisalt(mesaj, 50), hedefler[0], time.time(),
                                   json.dumps({"etiket": self._etiket()}))).lastrowid
             turlar = {a: self._coklu_tur(no, a, mesaj) for a in hedefler}
             self.coklular[no] = {"oturumlar": {}, "iptal": False}
@@ -274,6 +299,17 @@ class SohbetEk:
         komut = self.proje_bilgi_oku(kok).get("test_komutu")
         if komut:
             threading.Thread(target=self._test_calistir, args=(no, kok, komut), daemon=True).start()
+
+    def _test_yollari(self):
+        """Testi süren klasörler. Test sohbetten başladıysa anahtar numara, Proje ekranından başladıysa yoldur."""
+        with self.kilit:
+            yollar = set()
+            for anahtar in self.testler:
+                if isinstance(anahtar, str):
+                    yollar.add(anahtar)
+                elif r := self.db.execute("SELECT yol FROM sohbet WHERE id=?", (anahtar,)).fetchone():
+                    yollar.add(str(Path(r["yol"]).resolve()))
+            return sorted(yollar)
 
     def _test_calistir(self, no, kok, komut):
         anahtar = no if no is not None else str(kok)

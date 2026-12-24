@@ -20,7 +20,7 @@ Komutları çalıştığın worktree'nin kökünde çalıştır. WSL'de `python3
 
 `python tools/devir/devir.py durum --ajan <ad>`
 
-Herkesin kartını, çakışma uyarılarını ve sana gelen okunmamış mesajları gösterir (gösterdiklerini okundu sayar). Başka bir asistanın kutusuna bakman gerekirse `--ajan <onun-adı> --isaretleme` kullan; yoksa mesajları onun yerine okundu sayarsın. Kullanıcıya kısa özetle: kim neyi, hangi dalda/klasörde yapıyor; sana gelen mesajlar; çakışma.
+Açık kartların özetini, çakışma uyarılarını ve sana gelen en yeni okunmamış mesajları gösterir (gösterdiklerini okundu sayar). Uzun metinler `…` ile kesilir, kapalı kartlar yalnızca sayılır. İşini etkileyen bir mesaj kesildiyse `durum --mesaj <no>` ile tamamını oku. Gösterilmeyen eski mesaj varsa hiçbir mesaj okundu sayılmaz; `--tam` hepsini, bütün kartları ve daha önce okuduklarını kısaltmadan verir. Başka bir asistanın kutusuna bakman gerekirse `--ajan <onun-adı> --isaretleme` kullan; yoksa mesajları onun yerine okundu sayarsın. Kullanıcıya kısa özetle: kim neyi, hangi dalda/klasörde yapıyor; sana gelen mesajlar; çakışma.
 
 ## kaydet
 
@@ -50,7 +50,7 @@ Kartın `beklemede` olur, alan kartta kalır ve alıcıya `DEVİR:` mesajı gide
 
 ## devral
 
-1. Kullanıcının “devral” demesi kesilen işi sürdürme yetkisidir. Önceden mesaj, `devret`, kota açıklaması veya ikinci onay gerekmez. Önce `durum --ajan <ad>` çıktısını oku. Yeni görev kartı açmadan devral.
+1. Kullanıcının “devral” demesi kesilen işi sürdürme yetkisidir. Önceden mesaj, `devret`, kota açıklaması veya ikinci onay gerekmez. Önce `durum --ajan <ad>` çıktısını oku; `devral` kartın tamamını kısaltmadan yazar. Yeni görev kartı açmadan devral.
 2. Tek açık iş varsa onu seç. Kullanıcı kaynağı belirttiyse `--kimden claude` gibi bir seçim ekle. Birden fazla olası kaynak varsa yalnızca hangisini istediğini sor. Kendi açık işini sürdürüyorsan mevcut kartını kullan. Başka bir açık kartını korumak için gerekirse ayrı ajan adı seç.
 3. Kaynak kartın çalışma klasörüne geç. `git status --short --branch`, `git diff`, `git diff --cached` ve ilgili yeni dosyaları incele. Son kayıttan sonra yapılmış değişiklikleri koru. Kaynak ajan hâlâ dosya yazıyorsa eşzamanlı düzenleme yapma.
 4. O klasörde `python tools/devir/devir.py devral --ajan <ad>` çalıştır. Kaynak kartın `aktif` kalması tek başına engel değildir. Üçüncü ajanla çakışma veya dal uyuşmazlığı varsa çözmeden yazma. Devralınmış eski bir oturum yeniden açılırsa çalışmayı durdur.

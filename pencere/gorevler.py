@@ -235,7 +235,10 @@ class GorevEk:
     def _dagitim_dongusu(self):
         while True:
             self.dagitim_uyarisi.clear()
-            self._dagit()
+            try:
+                self._dagit()
+            except Exception as hata:  # noqa: BLE001 - tek hata dağıtımı kalıcı durdurmasın, birazdan yeniden denenir
+                self.hata_kaydet("görev dağıtımı", hata)
             with self.kilit:
                 if self.kapaniyor or not self._dagitim_gerek():
                     self.dagitici = None
