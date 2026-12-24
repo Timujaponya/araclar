@@ -7,20 +7,23 @@ Yasak: hangi asistan, hangi mod ve hangi proje kuralı olursa olsun sormadan red
 ve kullanıcının eklediği yasaklar vardır. Proje kuralı bir yasağı kaldıramaz.
 
 Desen: `*` her şeyle (`/` dahil), `?` tek karakterle eşleşir. " *" ile biten komut deseni komutun yalın
-halini de kapsar (`git status *` → `git status`). Birleşik komutlar (`a && b`, `a; b`, `a | b`) parçalara
+halini de kapsar (`git status *` → `git status`). Birleşik komutlar (`a && b`, `a & b`, `a; b`, `a | b`) parçalara
 ayrılır: bir parça yasaksa komut yasaktır; izin için her parçanın bir kurala uyması gerekir.
+Yasaklar komutun sade haliyle de karşılaştırılır (`sade`): `git -C . push -fu` → `git push --force`.
+İzin kuralı sade hale bakmaz, yalnızca yazılan komutu kapsar.
+Dosya yolu `..` ve `.` parçaları çözülerek karşılaştırılır: `src/*` kuralı `src/../.env` yolunu kapsamaz.
 Yalnızca standart kütüphane."""
+import posixpath
 import re
 import time
 from pathlib import Path
 
 from .sohbet_ek import Hata
+from .yardimci import git_sade
 
 TURLER = ("komut", "dosya", "arac")
 YERLESIK_YASAKLAR = (
     {"tur": "komut", "desen": "git push *--force*", "neden": "Uzak dalın geçmişini siler."},
-    {"tur": "komut", "desen": "git push *-f", "neden": "Uzak dalın geçmişini siler."},
-    {"tur": "komut", "desen": "git push *-f *", "neden": "Uzak dalın geçmişini siler."},
     {"tur": "komut", "desen": "rm -rf /", "neden": "Diskin tamamını siler."},
     {"tur": "komut", "desen": "rm -rf /*", "neden": "Diskin tamamını siler."},
     {"tur": "komut", "desen": "rm -rf ~*", "neden": "Ev klasörünü siler."},
@@ -28,7 +31,8 @@ YERLESIK_YASAKLAR = (
     {"tur": "komut", "desen": "mkfs*", "neden": "Diski biçimlendirir."},
     {"tur": "komut", "desen": "dd * of=/dev/*", "neden": "Diske doğrudan yazar."},
 )
-AYIRICI = re.compile(r"\s*(?:&&|\|\||;|\||\r?\n)\s*")
+# Tek `&` de ayırır; `2>&1` ve `&>` yönlendirmedir, ayırmaz.
+AYIRICI = re.compile(r"\s*(?:&&|\|\||;|\||(?<![<>])&(?!>)|\r?\n)\s*")
 KABUK_ICI = re.compile(r"\$\(|`|<\(|>")  # alt kabuk ve yönlendirme: izin kuralıyla geçmez, sorulur
 IKI_KELIME = {"git", "npm", "npx", "pnpm", "yarn", "bun", "python", "python3", "py", "pip", "uv", "cargo", "go",
               "dotnet", "make", "docker", "kubectl", "gradle", "mvn", "deno", "node", "pytest", "composer"}
@@ -56,14 +60,52 @@ def parcalar(komut):
     return [p for p in AYIRICI.split((komut or "").strip()) if p]
 
 
+def sade(parca):
+    """Aynı işi yapan yazımları tek biçime indirir: sudo, program yolu, git seçenekleri, birleşik kısa seçenekler."""
+    kelimeler = [k.strip("\"'") for k in git_sade(parca).split()]
+    while kelimeler:
+        ilk = kelimeler[0]
+        if ilk in ("sudo", "doas"):
+            kelimeler.pop(0)
+            while kelimeler and kelimeler[0].startswith("-"):
+                if kelimeler.pop(0) in ("-u", "-g", "-h", "-p") and kelimeler:
+                    kelimeler.pop(0)
+        elif ilk in ("env", "command", "nohup", "time") or re.match(r"^\w+=", ilk):
+            kelimeler.pop(0)
+        else:
+            break
+    if not kelimeler:
+        return ""
+    program = re.sub(r"\.exe$", "", re.split(r"[\\/]", kelimeler[0])[-1].lower())
+    ek = kelimeler[1:]
+    kisa = "".join(k[1:] for k in ek if re.match(r"^-[A-Za-z]+$", k))
+    if program == "git" and ek and ek[0].lower() == "push":
+        if "f" in kisa or any(k.startswith(("+", "--for")) for k in ek[1:]):
+            return " ".join(["git push --force", *ek[1:]])
+    elif program == "rm":
+        if ("r" in kisa.lower() or "--recursive" in ek) and ("f" in kisa or "--force" in ek):
+            return " ".join(["rm -rf", *(k for k in ek if not k.startswith("-"))])
+    return " ".join([program, *ek])
+
+
 def hedef(izin_turu, oge):
     """Kuralın karşılaştırıldığı metin: komut satırı, projeye göre dosya yolu ya da araç adı."""
     return str(oge.get("baslik") or "") if izin_turu != "komut" else str(oge.get("baslik") or oge.get("ayrinti") or "")
 
 
+def dosya_yolu(metin):
+    """Yolun `..` ve `.` parçaları çözülmüş hali; ters bölü de ayırıcı sayılır."""
+    return posixpath.normpath(metin.replace("\\", "/")) if metin else ""
+
+
 def yasak_bul(yasaklar, izin_turu, metin):
-    """Eşleşen ilk yasak; yoksa None. Komutun her parçası ve tamamı denenir."""
-    adaylar = [metin, *parcalar(metin)] if izin_turu == "komut" else [metin]
+    """Eşleşen ilk yasak; yoksa None. Komutun tamamı, her parçası ve parçaların sade hali denenir."""
+    adaylar = [metin]
+    if izin_turu == "komut":
+        bolunen = parcalar(metin)
+        adaylar += [*bolunen, *map(sade, bolunen)]
+    elif izin_turu == "dosya":
+        adaylar.append(dosya_yolu(metin))
     for yasak in yasaklar:
         if yasak.get("tur") == izin_turu and any(desen_uyar(yasak["desen"], a, izin_turu == "komut") for a in adaylar):
             return yasak
@@ -75,6 +117,12 @@ def izin_bul(kurallar, izin_turu, metin):
     secili = [k for k in kurallar if k.get("tur") == izin_turu]
     if not secili or not metin:
         return None
+    if izin_turu == "dosya":
+        cozulen = dosya_yolu(metin)
+        if cozulen == ".." or cozulen.startswith("../"):
+            return None  # proje dışı: kural kapsamaz, sorulur
+        # Yalın yol olduğu gibi kalır; Linux'ta ters bölü dosya adının parçası olabilir.
+        metin = cozulen if ".." in re.split(r"[\\/]", metin) else posixpath.normpath(metin)
     if izin_turu != "komut":
         return next((k for k in secili if desen_uyar(k["desen"], metin)), None)
     if KABUK_ICI.search(metin):

@@ -40,6 +40,38 @@ def _ollama_komutu() -> str | None:
     return cli_yolu(ollama.ADAPTOR.KOMUT)
 
 
+def olume_bagla(surec):
+    """Windows'ta süreci bu uygulamanın ömrüne bağlar: uygulama çökse ya da zorla kapatılsa da süreç ağacı kapanır.
+    Dönen iş nesnesi tutamağı uygulama yaşadığı sürece açık kalmalı; bağlanamazsa ya da Windows değilse None."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Sinirlar(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("sure", ctypes.c_int64 * 2), ("LimitFlags", w.DWORD), ("kume", ctypes.c_size_t * 2),
+                    ("ActiveProcessLimit", w.DWORD), ("Affinity", ctypes.c_size_t), ("PriorityClass", w.DWORD),
+                    ("SchedulingClass", w.DWORD), ("IoInfo", ctypes.c_uint64 * 6), ("bellek", ctypes.c_size_t * 4)]
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype, k.CreateJobObjectW.argtypes = w.HANDLE, [w.LPVOID, w.LPCWSTR]
+    k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD]
+    k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+    k.CloseHandle.argtypes = [w.HANDLE]
+    is_ = k.CreateJobObjectW(None, None)
+    if not is_:
+        return None
+    sinir = Sinirlar(LimitFlags=0x2000)  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    try:
+        if (k.SetInformationJobObject(is_, 9, ctypes.byref(sinir), ctypes.sizeof(sinir))
+                and k.AssignProcessToJobObject(is_, int(surec._handle))):
+            return is_
+    except (AttributeError, TypeError, ValueError):
+        pass
+    k.CloseHandle(is_)
+    return None
+
+
 class ServisYoneticisi:
     """Zorunlu olmayan arka plan servislerini açılışta başlatır; başlatılamazsa uyarı üretir."""
 
@@ -136,6 +168,7 @@ class ServisYoneticisi:
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **ek)
             except OSError as hata:
                 return durum("uyari", f"Ollama başlatılamadı: {hata}")
+            olume_bagla(surec)  # tutamak bilerek kapatılmaz: uygulama nasıl biterse bitsin Ollama da kapanır
             with self._kilit:
                 kapaniyor = self._kapaniyor.is_set()
                 if not kapaniyor:

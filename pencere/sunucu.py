@@ -41,6 +41,7 @@ BASLIKLAR = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; 
 EKLENTI_CSP = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; "
                "frame-ancestors 'self'")
 KAPANMA = 10       # pencere kapandıktan sonra sunucunun beklediği süre
+BILDIRIM_BEKLEME = 3  # sayfa yenilenince "arkada çalışıyor" bildirimi çıkmasın
 EN_COK_BEKLEME = 3600  # penceresiz kalan tur en çok bu kadar sürer
 EN_BUYUK_ISTEK = 15_000_000  # 10 MB ek, base64 ile
 
@@ -53,6 +54,7 @@ class Sunucu(ThreadingHTTPServer):
         self.merkez, self.anahtar = merkez, secrets.token_urlsafe(32)
         self.pencere, self.son = 0, time.monotonic()
         self.sayac = threading.Lock()
+        self.pencere_vardi, self.kapandi, self.bildirilen = False, None, set()
         self.mobil_kilit = threading.Lock()
         self.mobil = None
         self.cikis, self.tepsi, self.ac = threading.Event(), None, lambda: None
@@ -96,13 +98,31 @@ class Sunucu(ThreadingHTTPServer):
         while not self.cikis.wait(0.5):
             if self.mobil:
                 self.mobil_islem("mobil_durum")
-            if self.tepsi_denetle():
+            arkada_kal = self.tepsi_denetle()
+            self.arkada_bildir()
+            if arkada_kal:
                 self.son = time.monotonic()
                 continue
             gecen = time.monotonic() - self.son
             if not self.pencere and gecen > KAPANMA and (not self.merkez.mesgul() or gecen > EN_COK_BEKLEME):
                 return
 
+    def arkada_bildir(self):
+        """Pencere kapandığı hâlde çalışma sürüyorsa bunu simgeden bildirir. Aynı metin bir kez gösterilir."""
+        if self.pencere:
+            self.pencere_vardi, self.kapandi = True, None
+            return
+        if not self.pencere_vardi:
+            return
+        if self.kapandi is None:
+            self.kapandi = time.monotonic()
+        if not (self.tepsi and self.tepsi.etkin) or time.monotonic() - self.kapandi < BILDIRIM_BEKLEME:
+            return
+        self.pencere_vardi = False
+        metin = ("Tamamen kapatmak için saatin yanındaki simgeye sağ tıklayıp Kapat’ı seç." if self.merkez.tepside
+                 else "Süren iş bitince kendiliğinden kapanır. Pencereyi açmak için simgeye tıkla.")
+        if metin not in self.bildirilen and self.tepsi.bildirim("Araçlar arkada çalışıyor", metin):
+            self.bildirilen.add(metin)
 
     def kapat_iste(self):
         """Uygulamayı, açık pencere sekmelerini ve tüm arka plan işlemlerini kapatır."""
@@ -111,8 +131,10 @@ class Sunucu(ThreadingHTTPServer):
             self.merkez.yayinla(tur="kapat")
 
     def tepsi_denetle(self):
-        """Ayar açıksa simgeyi gösterir ve durumunu günceller. Simge varken pencere kapansa da sunucu çalışır."""
-        if not self.merkez.tepside:
+        """Simgeyi gösterir ve durumunu günceller. Yalnızca ayar açıkken True döner: pencere kapansa da sunucu çalışır.
+        Ayar kapalıyken simge, penceresiz süren iş boyunca görünür; sunucu iş bitince yine kapanır."""
+        suren = (not self.pencere and self.merkez.mesgul() and time.monotonic() - self.son > KAPANMA)
+        if not self.merkez.tepside and not suren:
             if self.tepsi:
                 self.tepsi.kapat()
                 self.tepsi = None
@@ -122,7 +144,7 @@ class Sunucu(ThreadingHTTPServer):
             self.tepsi.baslat()
         bekleyen = sum(bool(c.bekleyen) for c in list(self.merkez.canlilar.values()))
         self.tepsi.durum_guncelle(f"{bekleyen} onay bekliyor" if bekleyen else "çalışıyor" if self.merkez.mesgul() else "hazır")
-        return self.tepsi.etkin
+        return self.merkez.tepside and self.tepsi.etkin
 
 
 class Istek(BaseHTTPRequestHandler):
@@ -207,6 +229,7 @@ class Istek(BaseHTTPRequestHandler):
         except Hata as hata:
             kod, sonuc = 409, {"hata": str(hata)}
         except Exception as hata:
+            self.server.merkez.hata_kaydet(f"işlem {ad}", hata)
             kod, sonuc = 500, {"hata": f"Beklenmeyen hata: {hata}"}
         self.json(kod, sonuc)
 
@@ -317,6 +340,9 @@ class MobilIstek(Istek):
             sonuc = telefon_islemi(self.server.merkez, self.path[1:], veri)
         except Hata as hata:
             return self.json(409, {"hata": str(hata)})
+        except Exception as hata:  # noqa: BLE001 - telefon yanıtsız kalmasın
+            self.server.merkez.hata_kaydet(f"telefon {self.path}", hata)
+            return self.json(500, {"hata": "Beklenmeyen hata. Bilgisayardaki pencereden dene."})
         self.json(200, sonuc)
 
 

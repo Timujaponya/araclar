@@ -133,7 +133,9 @@ def envanter(veri, proje=None, ev=None):
         kokler += [(Path(proje) / k, a, "Proje") for k, a in KOKLER.items()]
     for kok, ajanlar, kaynak in kokler:
         for dizin, alt, dosyalar in os.walk(kok):
-            alt[:] = [d for d in alt if d not in (".git", "node_modules", ".venv", "__pycache__")]
+            # .trash silinenleri, .staging yarım eşitlemeleri tutar; Codex'in .system klasörü gerçekten kuruludur.
+            alt[:] = [d for d in alt if d not in (".git", "node_modules", ".venv", "__pycache__", ".trash", ".staging")
+                      and not d.startswith(".replaced-")]
             if "SKILL.md" not in dosyalar:
                 continue
             yol = Path(dizin)

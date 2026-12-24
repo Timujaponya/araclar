@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SURUM = "1.3.0"
+SURUM = "1.3.1"
 KOK = Path(__file__).resolve().parent
 SECENEKLER = {
     "1": ("Pano", "Projeler, dallar ve Git", "pano"),
@@ -135,7 +135,9 @@ def main():
         return 0
     if sys.stdout is None:  # Başlat menüsü kısayolu pythonw ile açar
         return konsolsuz()
-    sys.stdout.reconfigure(encoding="utf-8")
+    for akis in (sys.stdout, sys.stderr):
+        if hasattr(akis, "reconfigure"):
+            akis.reconfigure(encoding="utf-8")
     if sys.argv[1:2] in (["durum"], ["kullanim"]):
         from pencere import raporlar
         return raporlar.main(sys.argv[1], sys.argv[2:])
@@ -155,6 +157,10 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--sekme":
         bolum(sys.argv[2]).run()
         return 0
+    yardim = bool({"-h", "--help"} & set(sys.argv[1:]))
+    if bilinmeyen := [a for a in sys.argv[1:] if a not in ("-h", "--help", "--metin")]:
+        print(f"araclar: bilinmeyen komut ya da seçenek: {bilinmeyen[0]}\nKomutlar için: araclar --help", file=sys.stderr)
+        return 2
     if sys.stdin.isatty() and sys.stdout.isatty() and len(sys.argv) == 1:
         try:
             import textual
@@ -168,9 +174,11 @@ def main():
         for tus, (baslik, bilgi, _) in SECENEKLER.items():
             print(f"  {tus}   {baslik:21} {bilgi}")
         print("\n  q   Çıkış")
-        if "--help" in sys.argv:
+        if yardim:
             print("  araclar --metin   Basit menü")
+            print("  araclar --surum   Sürüm numarası")
             print("  araclar sohbet    Sohbet penceresi (--no N veya --canli)")
+            print("  araclar baslat     Sohbet penceresinde devralınacak iş kartı aç (--ajan --proje)")
             print("  araclar durum      Canlı işler, onaylar ve kota devirleri (--izle --onay --ajan --proje)")
             print("  araclar kullanim   İstek, token ve ücret özeti (--gun 7 --json)")
             print("  araclar guncelle   Son kararlı sürümü yükle (--kontrol, --indir, --evet)")

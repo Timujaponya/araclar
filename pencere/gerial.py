@@ -34,8 +34,8 @@ def _tepe(kok):
 def goruntu(kok):
     """Çalışma klasörünün durumu; git deposu değilse ya da okunamıyorsa None."""
     try:
-        tepe = _tepe(kok)
-        head = _git(tepe, "rev-parse", "--verify", "HEAD").decode().strip()
+        tepe, head = _git(kok, "rev-parse", "--show-toplevel", "HEAD").decode("utf-8").splitlines()
+        tepe = Path(tepe)
         ham = _git(tepe, "status", "--porcelain=v1", "-z", "-uall", "--no-renames").decode("utf-8", "surrogateescape")
         dosyalar, oku = {}, []
         for kayit in filter(None, ham.split("\0")):
@@ -52,7 +52,7 @@ def goruntu(kok):
                            girdi="".join(y + "\n" for y in oku).encode("utf-8", "surrogateescape")).decode().split()
             dosyalar.update(zip(oku, bloblar))
         return {"head": head, "dosyalar": dosyalar}
-    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired):
         return None
 
 

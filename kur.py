@@ -430,10 +430,11 @@ def main(argv: list[str] | None = None) -> int:
     for akis in (sys.stdout, sys.stderr):
         if hasattr(akis, "reconfigure"):
             akis.reconfigure(encoding="utf-8")
-    p = argparse.ArgumentParser(prog="kur.py", description="devir + pano kurulumu")
+    p = argparse.ArgumentParser(prog="kur.py", description="Araçlar kurulumu: sohbet penceresi, pano, bakım ve devir")
     alt = p.add_subparsers(dest="komut", required=True)
-    for ad in ("yukle", "kaldir", "durum", "gerial"):
-        a = alt.add_parser(ad)
+    for ad, yardim in (("yukle", "bu makineye kur ya da güncelle"), ("kaldir", "bu makineden kaldır"),
+                       ("durum", "kurulumun yerini ve komutları göster"), ("gerial", "önceki kurulu sürüme dön")):
+        a = alt.add_parser(ad, help=yardim)
         a.add_argument("--klasor", type=Path, help="kurulum klasörü (komutlar <klasor>/bin)")
         if ad not in ("durum", "gerial"):
             a.add_argument("--path-ekleme", action="store_true", help="PATH'e dokunma")

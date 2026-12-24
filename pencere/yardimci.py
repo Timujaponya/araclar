@@ -3,15 +3,19 @@ from collections import defaultdict
 import mimetypes
 from pathlib import Path
 import re
+import time
+import traceback
 
 
 _YIKICI = re.compile(r"(?i)(\b(rm\b|rmdir|rd\b|del\b|erase\b|unlink\b|shred\b|remove-item|format\b|git\s+reset\s+--hard|git\s+clean|"
                      r"git\s+push\s+.*(--force|\s-f\b)|git\s+branch\s+-D\b|git\s+checkout\s+--\s|git\s+restore\b|git\s+stash\s+(drop|clear)\b|"
                      r"drop\s+table|truncate\s+table)|\s-delete\b)")
-_DISARI = re.compile(r"(?i)\b(git\s+push|gh\s+(pr|release|repo|issue)\b|npm\s+publish|twine\s+upload|docker\s+push|scp\b|rsync\b|ssh\b|"
-                     r"curl\b.*\s(-d|-F|-T|--data\S*|--form\S*|--json|--upload-file|-X\s*(POST|PUT|PATCH|DELETE))(\s|=|$))")
+_DISARI = re.compile(r"(?i)\b(git\s+push|gh\s+(pr|release|repo|issue|api|workflow|run|secret|variable|gist|ssh-key|gpg-key)\b|npm\s+publish|twine\s+upload|docker\s+push|scp\b|rsync\b|ssh\b|"
+                     r"curl\b.*\s(-d|-F|-T|--data\S*|--form\S*|--json|--upload-file|-X\s*(POST|PUT|PATCH|DELETE))(\s|=|$)|"
+                     r"wget\b.*\s--(post-data|post-file|body-data|body-file|method)\b|"
+                     r"(invoke-restmethod|invoke-webrequest|irm|iwr)\b.*\s-(m[a-z]*[\s:]+['\"]?(post|put|patch|delete)|b[a-z]*|inf[a-z]*|form)\b)")
 _RISKLI_ARAC = re.compile(r"(?i)(delete|remove|drop|destroy|send|publish|push|merge|deploy|purchase|pay|sil\b|gönder)")
-_AG = re.compile(r"(?i)\b(curl|wget|invoke-webrequest|invoke-restmethod|pip\s+install|npm\s+install|yarn\s+add|git\s+push|git\s+fetch|git\s+pull|gh\s+|ssh\b|scp\b)")
+_AG = re.compile(r"(?i)\b(curl|wget|invoke-webrequest|invoke-restmethod|irm|iwr|pip\s+install|npm\s+install|yarn\s+add|git\s+push|git\s+fetch|git\s+pull|gh\s+|ssh\b|scp\b)")
 _YAZMA = re.compile(r"(?i)(\s>>?\s|\b(mv|cp|mkdir|touch|chmod|chown|tee|sed\s+-i|set-content|add-content|out-file|new-item|copy-item|move-item|git\s+commit|git\s+checkout|git\s+switch|git\s+merge|git\s+rebase)\b)")
 _OKUMA = re.compile(r"(?i)^\s*(ls|dir|pwd|cat|type|head|tail|grep|rg|find|select-string|get-content|get-childitem|git\s+(status|diff|log|branch|show|rev-parse)|python\s+-m\s+unittest|pytest|node\s+--test|npm\s+test|cargo\s+test|go\s+test)\b")
 
@@ -39,9 +43,19 @@ _SIR_DESENLERI = (
 )
 
 
+_DEGER = r"""(?:"[^"]*"|'[^']*'|\S+)"""
+_GIT_SECENEK = re.compile(r"""(?i)\bgit(?:\.exe)?["']?(?:\s+(?:(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env|--super-prefix)\s+"""
+                          + _DEGER + r"""|--[\w-]+=""" + _DEGER + r"""|-[^\s"']+))*\s+["']?(?=[a-z])""")
+
+
+def git_sade(komut: str) -> str:
+    """Alt komuttan önceki git seçeneklerini atar: `git -C yol push` → `git push`. Yalnız denetim içindir."""
+    return _GIT_SECENEK.sub("git ", komut or "")
+
+
 def komut_etkisi(komut: str) -> dict:
     """Komutun neyi okuyup değiştireceğini kısa açıklama ve rozetle özetler (C45 · C46)."""
-    metin = (komut or "").strip()
+    metin = git_sade((komut or "").strip())
     if not metin:
         return {"rozet": "Komut", "aciklama": "Komut ayrıntısı yok.", "risk": "orta"}
     if _YIKICI.search(metin):
@@ -61,7 +75,7 @@ def oto_onay_engeli(izin, oge: dict, kok) -> str | None:
     Silme, proje dışı, dışarıya gönderen ve başka işin dosyasına dokunan adımlar her zaman kullanıcıya kalır.
     """
     if izin.tur == "komut":
-        metin = izin.baslik or izin.ayrinti or ""
+        metin = git_sade(izin.baslik or izin.ayrinti or "")
         if (oge.get("etki") or komut_etkisi(metin))["risk"] == "yuksek":
             return "Silme ya da geri alınması zor bir komut."
         if _DISARI.search(metin):
@@ -155,6 +169,28 @@ def sir_maskele(metin: str) -> tuple[str, int]:
         sonuc, n = desen.subn(yerine, sonuc)
         toplam += n
     return sonuc, toplam
+
+
+def hata_gunlugu(dosya: Path, kaynak: str, hata: BaseException, sinir: int = 512_000) -> None:
+    """Beklenmeyen hatayı maskeleyip dosyaya ekler. Dosya büyüyünce eskisi .1 olur. Kendisi hata vermez."""
+    try:
+        iz = "".join(traceback.format_exception(type(hata), hata, hata.__traceback__))[-8000:]
+        for ev in {str(Path.home()), Path.home().as_posix()}:
+            iz = iz.replace(ev, "~")
+        if dosya.is_file() and dosya.stat().st_size > sinir:
+            dosya.replace(dosya.with_name(dosya.name + ".1"))
+        with open(dosya, "a", encoding="utf-8", newline="\n") as f:
+            f.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} · {kaynak}\n{sir_maskele(iz)[0].rstrip()}\n")
+    except (OSError, RuntimeError):
+        pass
+
+
+def hata_gunlugu_oku(dosya: Path, son: int = 10) -> list[str]:
+    try:
+        metin = dosya.read_text("utf-8", errors="replace")
+    except OSError:
+        return []
+    return [p.strip() for p in re.split(r"(?m)^--- (?=\d{4}-)", metin) if p.strip()][-son:]
 
 
 def devredilmeyen_izinler(onceki: str, yeni: str, adaptorler: dict) -> list[str]:

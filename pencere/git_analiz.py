@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
@@ -100,12 +101,22 @@ def _dallar(kok: Path, aktif_dal: str, kopyalar: list[dict]) -> tuple[str, list[
         bk, bc, _ = _git(kok, "branch", "--merged", ana, "--format=%(refname:short)")
         if bk == 0:
             birlesmis = {s.strip() for s in bc.splitlines() if s.strip() and s.strip() != ana}
+    # Bütün dalların farkı tek süreçte (git 2.41+); eski git'te aşağıda dal dal sorulur.
+    fark: dict[str, tuple[int, int]] = {}
+    fk, fc, _ = _git(kok, "for-each-ref", f"--format=%(refname:short)\t%(ahead-behind:refs/heads/{ana})", "refs/heads") if ana else (1, "", "")
+    if fk == 0:
+        for satir in fc.splitlines():
+            ad, _, sayilar = satir.partition("\t")
+            if len(sayilar.split()) == 2:
+                fark[ad] = (int(sayilar.split()[0]), int(sayilar.split()[1]))
     kopya_dal = {k.get("dal"): k.get("yol") for k in kopyalar if k.get("dal")}
     sonuc = []
     for d in ham:
         ad = d["ad"]
         onde = geride = 0
-        if ana and ad != ana:
+        if ad in fark:
+            onde, geride = fark[ad]
+        elif ana and ad != ana:
             ak, ac, _ = _git(kok, "rev-list", "--left-right", "--count", f"{ana}...{ad}")
             if ak == 0 and len(ac.split()) == 2:
                 geride, onde = int(ac.split()[0]), int(ac.split()[1])
@@ -264,8 +275,8 @@ def analiz(kok: Path, *, dal: str = "", gun: int = 90, limit: int = 120) -> dict
         return {"git": False, "yol": str(kok)}
     hk, _, _ = _git(kok, "rev-parse", "--verify", "HEAD")
     aktif_dal = _git(kok, "branch", "--show-current")[1].strip() or "(ayrık HEAD)"
-    degisenler = _degisenler(kok)
     if hk != 0:
+        degisenler = _degisenler(kok)
         return {
             "git": True,
             "bos": True,
@@ -289,18 +300,19 @@ def analiz(kok: Path, *, dal: str = "", gun: int = 90, limit: int = 120) -> dict
     ana_dal, dallar = _dallar(kok, aktif_dal, kopyalar)
     if hedef_dal and not any(d["ad"] == hedef_dal for d in dallar):
         hedef_dal = ""
-    toplam_k, toplam_c, _ = _git(kok, "rev-list", "--count", *([hedef_dal] if hedef_dal else ["HEAD", "--branches", "--remotes"]))
+    # Git okuyan bölümler birbirini beklemesin; hepsi salt okunur.
+    with ThreadPoolExecutor(7) as havuz:
+        okuma = [havuz.submit(*is_) for is_ in (
+            (_degisenler, kok), (_stashler, kok), (_commitler, kok, hedef_dal, limit), (_gunluk_aktivite, kok, hedef_dal, 30),
+            (_sicak_dosyalar_ve_yazarlar, kok, hedef_dal, max(7, min(int(gun or 90), 365))),
+            (_git, kok, "rev-list", "--count", *([hedef_dal] if hedef_dal else ["HEAD", "--branches", "--remotes"])),
+            (_git, kok, "rev-list", "--left-right", "--count", "@{u}...HEAD"))]
+        degisenler, stashler, commitler, gunluk, (sicak, yazarlar), (toplam_k, toplam_c, _), (uk, uc, _) = (o.result() for o in okuma)
     toplam_commit = int(toplam_c.strip()) if toplam_k == 0 and toplam_c.strip().isdigit() else 0
 
     uzak = {"var": False, "onde": 0, "geride": 0}
-    uk, uc, _ = _git(kok, "rev-list", "--left-right", "--count", "@{u}...HEAD")
     if uk == 0 and len(uc.split()) == 2:
         uzak = {"var": True, "geride": int(uc.split()[0]), "onde": int(uc.split()[1])}
-
-    stashler = _stashler(kok)
-    commitler = _commitler(kok, hedef_dal, limit)
-    gunluk = _gunluk_aktivite(kok, hedef_dal, 30)
-    sicak, yazarlar = _sicak_dosyalar_ve_yazarlar(kok, hedef_dal, max(7, min(int(gun or 90), 365)))
 
     return {
         "git": True,

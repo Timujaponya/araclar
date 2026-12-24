@@ -443,8 +443,11 @@ class PanoUygulamasi(AracApp):
             metin = c.fark(kok, yol, kod)
         except c.Hata as hata:
             metin = f"(fark alınamadı: {hata})"
-        self.call_from_thread(self.query_one("#fark", Static).update,
-                              Syntax(metin, "diff", theme="ansi_dark", word_wrap=False))
+        self.call_from_thread(self.metni_yaz, "#fark", Syntax(metin, "diff", theme="ansi_dark", word_wrap=False))
+
+    def metni_yaz(self, secici: str, icerik) -> None:
+        for kutu in self.query(secici).results(Static):  # pano kapanırken kutu kalkmış olabilir
+            kutu.update(icerik)
 
     # --- dallar --------------------------------------------------------------
 
@@ -522,7 +525,7 @@ class PanoUygulamasi(AracApp):
     @work(thread=True, exclusive=True, group="commit")
     def commit_yukle(self, kok: str, oid: str) -> None:
         metin = gm.commit_ayrinti(kok, oid)
-        self.call_from_thread(self.query_one("#commit", Static).update, Text(metin))
+        self.call_from_thread(self.metni_yaz, "#commit", Text(metin))
 
     @on(DataTable.RowSelected, "#gecmis")
     def gecmis_enter(self, olay: DataTable.RowSelected) -> None:

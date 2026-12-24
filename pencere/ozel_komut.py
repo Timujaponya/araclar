@@ -14,6 +14,7 @@ Dosyanın başında isteğe bağlı bilgi bloğu:
 `$ARGUMENTS` bütün argümanlara, `$1`, `$2`... sırayla argümanlara dönüşür; tırnak içi tek argümandır.
 Yer tutucu yoksa argümanlar boş bir satırdan sonra eklenir. `@dosya` adları gönderimde her mesajdaki gibi
 açılır. OpenCode'daki kabuk çıktısı ekleme yoktur: komut dosyası onaysız komut çalıştıramaz.
+Proje komutu sembolik bağ olamaz ve proje klasörünün dışından okunmaz.
 Yalnızca standart kütüphane."""
 import re
 import shlex
@@ -42,12 +43,15 @@ def _bilgi(metin):
     return {}, metin
 
 
-def _klasorden(klasor, kaynak):
+def _klasorden(klasor, kaynak, sinir=None):
+    """`sinir` verilirse sembolik bağlar ve o klasörün dışına çıkan dosyalar atlanır; depo güvenilir sayılmaz."""
     bulunan = {}
     if not klasor.is_dir():
         return bulunan
     for yol in sorted(klasor.rglob("*.md"))[:EN_FAZLA]:
         ad = yol.relative_to(klasor).with_suffix("").as_posix()
+        if sinir and (yol.is_symlink() or not yol.resolve().is_relative_to(sinir)):
+            continue
         if not AD.match(ad) or not yol.is_file() or yol.stat().st_size > EN_BUYUK:
             continue
         try:
@@ -63,14 +67,16 @@ def _klasorden(klasor, kaynak):
 
 def komutlar(kok, kullanici):
     """Ada göre sıralı komutlar; proje komutu aynı adlı kullanıcı komutunu gizler."""
-    hepsi = {**_klasorden(Path(kullanici) / "komutlar", "kullanici"), **_klasorden(Path(kok) / KLASOR, "proje")}
+    hepsi = {**_klasorden(Path(kullanici) / "komutlar", "kullanici"), **_klasorden(Path(kok) / KLASOR, "proje", Path(kok).resolve())}
     return [hepsi[a] for a in sorted(hepsi)]
 
 
 def doldur(sablon, argumanlar):
     argumanlar = (argumanlar or "").strip()
     try:
-        parcalar = shlex.split(argumanlar)
+        ayrac = shlex.shlex(argumanlar, posix=True)
+        ayrac.whitespace_split, ayrac.commenters, ayrac.escape = True, "", ""  # ters bölü Windows yolunun parçası
+        parcalar = list(ayrac)
     except ValueError:
         parcalar = argumanlar.split()
     if not YER.search(sablon):

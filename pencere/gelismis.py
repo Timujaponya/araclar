@@ -13,8 +13,11 @@ from . import yardimci
 
 
 def _git(kok: Path, *args: str) -> str:
-    r = subprocess.run(["git", "-C", str(kok), "-c", "core.quotepath=false", *args], capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        r = subprocess.run(["git", "-C", str(kok), "-c", "core.quotepath=false", *args], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):  # kilitli ya da çok yavaş depo: bilgi eksik kalır, iş sürer
+        return ""
     return r.stdout if r.returncode == 0 else ""
 
 
@@ -27,9 +30,9 @@ def araclarignore_oku(kok: Path) -> list[str]:
             if s.strip() and not s.strip().startswith("#")]
 
 
-def araclarignore_eslesir(kok: Path, goreli_yol: str) -> bool:
+def araclarignore_eslesir(kok: Path, goreli_yol: str, desenler: list[str] | None = None) -> bool:
     yol = str(goreli_yol).replace("\\", "/").removeprefix("./")
-    for desen in araclarignore_oku(kok):
+    for desen in araclarignore_oku(kok) if desenler is None else desenler:
         d = desen.rstrip("/")
         if fnmatch.fnmatch(yol, d) or fnmatch.fnmatch(yol, f"{d}/*") or fnmatch.fnmatch(Path(yol).name, d):
             return True
@@ -177,8 +180,9 @@ def sir_tara(kok: Path) -> list[dict]:
     """Depodaki izlenen dosyalarda (.araclarignore hariç) olası sırları tarar (C41)."""
     kok = Path(kok)
     bulgular = []
+    desenler = araclarignore_oku(kok)
     for rel in _git(kok, "ls-files").splitlines():
-        if not rel or araclarignore_eslesir(kok, rel):
+        if not rel or araclarignore_eslesir(kok, rel, desenler):
             continue
         p = kok / rel
         if not p.is_file() or yardimci.ikili_bilgi(p) or p.stat().st_size > 512_000:
